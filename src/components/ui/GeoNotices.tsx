@@ -4,9 +4,9 @@ import { useCityStore } from '../../store/useCityStore';
 import { CloseIcon } from './icons';
 
 const TONE = {
-  info: 'border-teal/40 text-ink',
+  info: 'border-primary/40 text-ink',
   warning: 'border-turmeric/60 text-ink',
-  error: 'border-laterite/60 text-ink',
+  error: 'border-danger/60 text-ink',
 } as const;
 
 /**
@@ -97,7 +97,7 @@ export function GeoNotices() {
             streaming ? 'opacity-100' : 'opacity-0'
           } ${control ? 'max-md:hidden' : ''}`}
         >
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal" />
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
           Streaming map tiles…
         </div>
       )}

@@ -96,7 +96,7 @@ function Source({ osm, when }: { osm?: string; when: string | null }) {
   return (
     <p className="mt-4 text-[10.5px] leading-snug text-ink/65">
       As mapped in{' '}
-      <a className="text-teal hover:underline" href={id ? `https://www.openstreetmap.org/relation/${id}` : 'https://www.openstreetmap.org/'} target="_blank" rel="noopener noreferrer">
+      <a className="text-primary hover:underline" href={id ? `https://www.openstreetmap.org/relation/${id}` : 'https://www.openstreetmap.org/'} target="_blank" rel="noopener noreferrer">
         OpenStreetMap
       </a>{' '}
       (© OpenStreetMap contributors, ODbL){when ? `, data of ${when.slice(0, 10)}` : ''}. Volunteers map routes; one may have changed since. Check with APSRTC before you travel.

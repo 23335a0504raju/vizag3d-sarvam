@@ -26,8 +26,8 @@ export interface StopId {
 const DOTS_WITHIN = 9000;
 const NAMES_WITHIN = 1500;
 const SHOW_THROUGH = 40_000;
-const INK = Color.fromCssColorString('#1e1a15');
-const CREAM = Color.fromCssColorString('#fffaf0');
+const INK = Color.fromCssColorString('#0b1f33');
+const CREAM = Color.fromCssColorString('#ffffff');
 
 export class BusStopsLayer {
   private readonly points: PointPrimitiveCollection;

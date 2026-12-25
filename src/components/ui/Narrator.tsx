@@ -115,7 +115,7 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
           onClick={() => void toggle()}
           aria-label={`${label}: the story of ${landmark.name} in ${langName}`}
           aria-busy={status === 'loading'}
-          className="inline-flex h-[34px] max-md:h-11 flex-none items-center gap-2 rounded-full bg-laterite px-4 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(180,71,43,0.3)] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60"
+          className="inline-flex h-[34px] max-md:h-11 flex-none items-center gap-2 rounded-full bg-accent px-4 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(242,107,58,0.35)] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60"
         >
           <PlayGlyph status={status} />
           {label}
@@ -130,7 +130,7 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
               aria-label={l.name}
               onClick={() => pickLang(l.id)}
               className={`h-7 max-md:h-9 rounded-full px-2.5 text-[12.5px] font-semibold transition-all duration-200 ${
-                lang === l.id ? 'bg-card text-ink shadow-[0_1px_3px_rgba(30,26,21,0.16)]' : 'text-ink/65 hover:text-ink'
+                lang === l.id ? 'bg-card text-ink shadow-[0_1px_3px_rgba(11,31,51,0.16)]' : 'text-ink/65 hover:text-ink'
               }`}
             >
               {l.label}
@@ -139,7 +139,7 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
         </div>
       </div>
       {error && (
-        <p role="alert" className="mt-1.5 text-[12px] leading-snug text-laterite">
+        <p role="alert" className="mt-1.5 text-[12px] leading-snug text-danger">
           {error}
         </p>
       )}

@@ -51,11 +51,11 @@ export function Navbar() {
         <LogoMark className="h-8 w-8 drop-shadow-[0_2px_4px_rgba(14,52,64,0.25)]" />
         <span className="hidden items-center gap-1.5 text-[16px] leading-none font-semibold tracking-[-0.02em] whitespace-nowrap sm:inline-flex">
           Vizag
-          <b className="rounded-md bg-laterite px-1.5 py-[3px] text-[10.5px] font-bold tracking-[0.06em] text-white">3D</b>
+          <b className="rounded-md bg-primary px-1.5 py-[3px] text-[10.5px] font-bold tracking-[0.06em] text-white">3D</b>
         </span>
       </button>
 
-      <nav className="hidden gap-0.5 rounded-[14px] bg-(--glass-well) p-1 shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(30,26,21,0.06)] xl:flex">
+      <nav className="hidden gap-0.5 rounded-[14px] bg-(--glass-well) p-1 shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(11,31,51,0.06)] xl:flex">
         {links.map((l) => (
           <button
             key={l.label}
@@ -70,7 +70,7 @@ export function Navbar() {
 
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
         <SearchBox />
-        <div role="radiogroup" aria-label="Time of day" className="flex flex-none rounded-[14px] bg-(--glass-well) p-1 shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(30,26,21,0.06)]">
+        <div role="radiogroup" aria-label="Time of day" className="flex flex-none rounded-[14px] bg-(--glass-well) p-1 shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(11,31,51,0.06)]">
           {TIMES.map(({ id, label, Icon }) => {
             const active = id === timeOfDay;
             return (
@@ -84,7 +84,7 @@ export function Navbar() {
                 onClick={() => setTimeOfDay(id)}
                 className={`flex h-[30px] items-center gap-1.5 rounded-[10px] px-2 text-[13px] max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 font-semibold transition-all duration-300 sm:px-2.5 ${
                   active
-                    ? 'bg-(--glass-thumb) text-(--glass-thumb-ink) shadow-[0_1px_3px_rgba(30,26,21,0.18)]'
+                    ? 'bg-(--glass-thumb) text-(--glass-thumb-ink) shadow-[0_1px_3px_rgba(11,31,51,0.18)]'
                     : 'text-ink/65 hover:text-ink'
                 }`}
               >

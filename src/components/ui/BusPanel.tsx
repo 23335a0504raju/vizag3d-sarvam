@@ -154,9 +154,9 @@ export function BusPanel() {
             setBusOffset(Number(e.target.value) - busClock(0));
           }}
           aria-label="Time of day for the buses"
-          className="min-w-0 flex-1 accent-[#b4472b] max-md:h-8"
+          className="min-w-0 flex-1 accent-[#0e6ba8] max-md:h-8"
         />
-        <button type="button" onClick={busNow} disabled={offset === 0 && speed === 1} className="rounded-full max-md:min-h-10 px-2.5 py-1 text-[11.5px] font-semibold text-laterite hover:bg-laterite/10 disabled:cursor-default disabled:opacity-40">
+        <button type="button" onClick={busNow} disabled={offset === 0 && speed === 1} className="rounded-full max-md:min-h-10 px-2.5 py-1 text-[11.5px] font-semibold text-primary hover:bg-primary/10 disabled:cursor-default disabled:opacity-40">
           Now
         </button>
       </div>
@@ -195,7 +195,7 @@ export function BusPanel() {
         <button type="button" onClick={findNear} disabled={!schedule || near?.busy} className="rounded-full bg-ink/[0.06] max-md:min-h-10 px-3 py-1 text-[12px] font-semibold hover:bg-ink/[0.12] disabled:opacity-50">
           {near?.busy ? 'Finding you…' : 'Stops near me'}
         </button>
-        {near?.error && <p className="mt-1 text-[12px] text-laterite">{near.error}</p>}
+        {near?.error && <p className="mt-1 text-[12px] text-danger">{near.error}</p>}
         {near?.stops && (
           <ul className="mt-1">
             {near.stops.map((p) => (
@@ -265,7 +265,7 @@ export function BusPanel() {
       </div>
       <p className="mt-1.5 text-[10.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden">
         Unofficial. Timetable:{' '}
-        <a className="text-teal hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
+        <a className="text-primary hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
           reclaim.city
         </a>{' '}
         (ODbL), from APSRTC’s Live Track app. Some services don’t run every day.

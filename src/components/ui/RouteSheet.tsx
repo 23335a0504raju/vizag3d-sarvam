@@ -171,7 +171,7 @@ function Details({ route, open, schedule, timetable }: { route: number; open: bo
             {schedule.siblings(route).map((s, i) => (
               <span key={s}>
                 {i > 0 && ', '}
-                <button type="button" onClick={() => actions.selectBusRoute(s)} className="font-semibold text-teal hover:underline">
+                <button type="button" onClick={() => actions.selectBusRoute(s)} className="font-semibold text-primary hover:underline">
                   {schedule.routes[s].name}
                 </button>{' '}
                 ({schedule.tripsPerDay(s)})
@@ -271,7 +271,7 @@ function Details({ route, open, schedule, timetable }: { route: number; open: bo
 
         <p className="mt-4 text-[10.5px] leading-snug text-ink/65">
           Scheduled times, not live positions. Stops and times as published in the{' '}
-          <a className="text-teal hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
+          <a className="text-primary hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
             reclaim.city feed
           </a>{' '}
           (ODbL), from APSRTC’s Live Track app; buses may also stop in between. Where the map’s bus passes a stop at another time (2 minutes or more), it says so: the feed’s times there would need a bus faster than 55 km/h, so the map evens them out. Some services don’t run every day. The line on the map follows OpenStreetMap roads and is the usual path for this direction.
@@ -336,12 +336,12 @@ function Timeline({ trip, state, color, onStop, mapTimes }: { trip: TimetableTri
               className="flex h-full w-full items-center gap-3 rounded-xl pr-2 text-left enabled:hover:bg-ink/[0.05] disabled:cursor-default"
             >
               <span className="relative grid w-[21px] flex-none place-items-center">
-                <i className="h-[11px] w-[11px] rounded-full border-[2.5px] bg-card" style={{ borderColor: passed || upNext ? color : 'rgb(30 26 21 / 0.25)' }} />
+                <i className="h-[11px] w-[11px] rounded-full border-[2.5px] bg-card" style={{ borderColor: passed || upNext ? color : 'rgb(11 31 51 / 0.25)' }} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-[13px] ${upNext ? 'font-bold' : 'font-semibold'} ${passed ? 'text-ink/65' : ''}`}>{stop.name}</span>
                 {(upNext || !here) && <small className="block text-[10.5px] font-medium text-ink/65">{upNext ? 'Next stop' : 'Outside the map'}</small>}
-                {Math.abs(gap) >= 2 && <small className="block text-[10.5px] font-medium text-laterite" title="The feed's times would need a bus faster than 55 km/h here, so the map evens them out">On the map at {formatClock(onMap!.minute)}</small>}
+                {Math.abs(gap) >= 2 && <small className="block text-[10.5px] font-medium text-danger" title="The feed's times would need a bus faster than 55 km/h here, so the map evens them out">On the map at {formatClock(onMap!.minute)}</small>}
               </span>
               <span className={`font-mono text-[12.5px] tabular-nums ${passed ? 'text-ink/65' : 'font-semibold'}`}>{formatClock(trip.times[i])}</span>
             </button>

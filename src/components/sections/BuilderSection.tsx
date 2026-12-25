@@ -33,7 +33,7 @@ export function BuilderSection() {
 
   return (
     <section ref={ref} id="builder" className="relative scroll-mt-24 mx-auto max-w-[1120px] px-[18px] pb-14 sm:px-[clamp(20px,6vw,96px)] sm:pb-20">
-      <span className="reveal inline-block text-[13px] font-semibold text-laterite">About the builder</span>
+      <span className="reveal inline-block text-[13px] font-semibold text-primary">About the builder</span>
       <div className="reveal glass-edge mt-4 overflow-hidden rounded-[32px] bg-card">
         <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-9">
           <img
@@ -42,11 +42,11 @@ export function BuilderSection() {
             width={480}
             height={480}
             loading="lazy"
-            className="h-[120px] w-[120px] flex-none rounded-[28px] object-cover shadow-[0_10px_30px_-12px_rgba(30,26,21,0.45)] ring-1 ring-ink/10 sm:h-[152px] sm:w-[152px]"
+            className="h-[120px] w-[120px] flex-none rounded-[28px] object-cover shadow-[0_10px_30px_-12px_rgba(11,31,51,0.45)] ring-1 ring-ink/10 sm:h-[152px] sm:w-[152px]"
           />
           <div className="min-w-0">
             <h2 className="text-[clamp(30px,3.4vw,42px)] leading-[1.05] font-bold tracking-[-0.04em]">
-              Raju <em className="font-display font-medium text-laterite italic">Chowdavada</em>
+              Raju <em className="font-display font-extrabold not-italic text-primary">Chowdavada</em>
             </h2>
             <p className="mt-1.5 text-[14px] font-semibold text-ink/65">Full-Stack Developer · B.Tech CSE, MVGR College of Engineering, 2026</p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -120,10 +120,10 @@ export function BuilderSection() {
                   <li key={w.name} className="border-t border-ink/10 pt-2.5">
                     <a href={w.href} target="_blank" rel="noopener noreferrer" className="group flex items-baseline justify-between gap-3">
                       <span>
-                        <b className="block text-[14.5px] font-semibold group-hover:text-teal">{w.name}</b>
+                        <b className="block text-[14.5px] font-semibold group-hover:text-primary">{w.name}</b>
                         <span className="text-[13px] text-ink/65">{w.stack}</span>
                       </span>
-                      <ArrowIcon className="h-3.5 w-3.5 flex-none -rotate-45 text-ink/65 transition-transform group-hover:translate-x-0.5 group-hover:text-teal" />
+                      <ArrowIcon className="h-3.5 w-3.5 flex-none -rotate-45 text-ink/65 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                     </a>
                   </li>
                 ))}

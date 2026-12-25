@@ -54,7 +54,7 @@ export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: n
       ) : (
         <>
           {(!from.stops.length || !to.stops.length) && (
-            <p className="mt-3 text-[12.5px] text-laterite">No bus stop within 1.2 km of {!from.stops.length ? from.label : to.label}.</p>
+            <p className="mt-3 text-[12.5px] text-danger">No bus stop within 1.2 km of {!from.stops.length ? from.label : to.label}.</p>
           )}
           {none && from.stops.length > 0 && to.stops.length > 0 && (
             <p className="mt-3 text-[12.5px] text-ink/65">No bus runs between these in the next four hours, even with one change. Try another time or nearby stop.</p>
@@ -147,7 +147,7 @@ function Picker({ label, value, onChange, schedule }: { label: string; value: En
         <div className="flex items-center gap-2 rounded-xl border border-ink/15 bg-card px-3 py-1.5 text-[13px] max-md:min-h-10">
           <span className="w-9 flex-none text-[10.5px] font-bold tracking-[0.05em] text-ink/65 uppercase">{label}</span>
           <span className="min-w-0 flex-1 truncate font-semibold">{value.label}</span>
-          <button type="button" onClick={() => onChange(null)} aria-label={`Change ${label.toLowerCase()}`} className="max-md:tap max-md:relative text-[12px] font-semibold text-laterite">
+          <button type="button" onClick={() => onChange(null)} aria-label={`Change ${label.toLowerCase()}`} className="max-md:tap max-md:relative text-[12px] font-semibold text-primary">
             Change
           </button>
         </div>
@@ -172,7 +172,7 @@ function Picker({ label, value, onChange, schedule }: { label: string; value: En
             aria-label={`${label}: bus stop or landmark`}
             className="w-full rounded-xl border border-ink/15 bg-card px-3 py-1.5 text-[13px] max-md:min-h-10"
           />
-          {locating && <p className="mt-1 text-[12px] text-laterite">{locating}</p>}
+          {locating && <p className="mt-1 text-[12px] text-primary">{locating}</p>}
           {open && !q && (
             <ul className="glass-dark absolute top-full right-0 left-0 z-10 mt-1 max-h-[220px] overflow-auto rounded-xl p-1">
               {!q && (

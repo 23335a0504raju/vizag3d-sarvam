@@ -1,20 +1,22 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --font-display: "Plus Jakarta Sans", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
 
-  /* Coastal paper palette — sand-paper ground, warm ink, laterite red (after the
-     Erra Matti Dibbalu dunes north of the city), harbour teal and turmeric. */
-  --color-paper: #f3ece0;
-  --color-paper-2: #e9dfcd;
-  --color-card: #faf6ef;
-  --color-ink: #1e1a15;
-  --color-laterite: #b4472b;
-  --color-laterite-deep: #8f3620;
-  --color-teal: #13706e;
-  --color-turmeric: #d49a2a;
+  /* Bay of Bengal: cool white surfaces, deep-sea navy ink, ocean-blue primary and one sunrise-coral accent
+     (Listen, Explore, the guide). Danger is for errors only. */
+  --color-paper: #f4f7fa;
+  --color-paper-2: #e6edf4;
+  --color-card: #ffffff;
+  --color-ink: #0b1f33;
+  --color-primary: #0e6ba8;
+  --color-primary-deep: #0a5285;
+  --color-accent: #f26b3a;
+  --color-accent-deep: #d9541f;
+  --color-danger: #c62f2f;
+  --color-turmeric: #e8a317;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -32,8 +34,13 @@
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
   ::selection {
-    background: rgb(180 71 43 / 0.22);
+    background: rgb(14 107 168 / 0.2);
   }
   button {
     cursor: pointer;
@@ -43,7 +50,7 @@
   input:focus-visible,
   select:focus-visible,
   [role='button']:focus-visible {
-    outline: 2px solid var(--color-laterite);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 }
@@ -59,12 +66,12 @@
 }
 
 @utility glass {
-  background: rgb(250 246 239 / 0.9);
+  background: rgb(255 255 255 / 0.9);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow:
-    0 0 0 1px rgb(30 26 21 / 0.1),
-    0 10px 28px -8px rgb(60 38 18 / 0.28);
+    0 0 0 1px rgb(11 31 51 / 0.1),
+    0 10px 28px -8px rgb(16 42 72 / 0.28);
 }
 
 @utility glass-nav {
@@ -72,23 +79,23 @@
   --glass-ring: rgb(255 255 255 / 0.55);
   --glass-hover: rgb(255 255 255 / 0.65);
   --glass-thumb: rgb(255 255 255 / 0.9);
-  --glass-thumb-ink: #1e1a15;
+  --glass-thumb-ink: #0b1f33;
   color: var(--color-ink);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(250 246 239 / 0.34));
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.34));
   backdrop-filter: blur(28px) saturate(1.8);
   -webkit-backdrop-filter: blur(28px) saturate(1.8);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.7),
     inset 0 0 0 1px rgb(255 255 255 / 0.35),
-    0 0 0 0.5px rgb(30 26 21 / 0.12),
-    0 12px 32px -10px rgb(40 28 14 / 0.3);
+    0 0 0 0.5px rgb(11 31 51 / 0.12),
+    0 12px 32px -10px rgb(16 42 72 / 0.3);
 }
 
 /* Scrolled over the page sections: nearly opaque, so any content behind it stays quiet. */
 @utility glass-nav-solid {
-  --glass-well: rgb(30 26 21 / 0.05);
-  --glass-ring: rgb(30 26 21 / 0.09);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.88), rgb(250 246 239 / 0.82));
+  --glass-well: rgb(11 31 51 / 0.05);
+  --glass-ring: rgb(11 31 51 / 0.09);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.82));
 }
 
 /* Over the night map: smoked glass. Flipping --color-ink flips every text-ink/… inside it. */
@@ -97,7 +104,7 @@
   --glass-well: rgb(255 255 255 / 0.1);
   --glass-ring: rgb(255 255 255 / 0.14);
   --glass-hover: rgb(255 255 255 / 0.18);
-  background: linear-gradient(180deg, rgb(38 48 60 / 0.62), rgb(20 28 38 / 0.55));
+  background: linear-gradient(180deg, rgb(16 34 56 / 0.62), rgb(8 20 36 / 0.55));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.22),
     inset 0 0 0 1px rgb(255 255 255 / 0.1),
@@ -105,7 +112,7 @@
 
   /* The search results stay a light card. */
   & .glass-dark {
-    --color-ink: #1e1a15;
+    --color-ink: #0b1f33;
     color: var(--color-ink);
   }
 }
@@ -113,17 +120,17 @@
 @utility glass-dark {
   background: var(--color-card);
   box-shadow:
-    0 0 0 1px rgb(30 26 21 / 0.1),
-    0 24px 60px -16px rgb(60 38 18 / 0.4);
+    0 0 0 1px rgb(11 31 51 / 0.1),
+    0 24px 60px -16px rgb(16 42 72 / 0.4);
 }
 
 @utility glass-edge {
-  box-shadow: 0 0 0 1px rgb(30 26 21 / 0.12);
+  box-shadow: 0 0 0 1px rgb(11 31 51 / 0.12);
 }
 
 @utility tile {
-  background: rgb(30 26 21 / 0.035);
-  box-shadow: inset 0 0 0 1px rgb(30 26 21 / 0.08);
+  background: rgb(11 31 51 / 0.035);
+  box-shadow: inset 0 0 0 1px rgb(11 31 51 / 0.08);
 }
 
 @utility no-scrollbar {
@@ -135,7 +142,7 @@
 
 @utility thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(30 26 21 / 0.2) transparent;
+  scrollbar-color: rgb(11 31 51 / 0.2) transparent;
 }
 
 /* Scroll-triggered reveal (see useReveal). */
@@ -207,8 +214,8 @@
 .cesium-credits {
   font-size: 10px;
   line-height: 1.5;
-  color: rgba(30, 26, 21, 0.7);
-  text-shadow: 0 0 3px rgba(250, 246, 239, 0.9);
+  color: rgba(11, 31, 51, 0.7);
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.9);
 }
 .cesium-credits a {
   color: inherit;

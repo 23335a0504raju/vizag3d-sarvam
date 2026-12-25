@@ -16,6 +16,6 @@ export const CATEGORIES: Record<CategoryId, Category> = {
 };
 
 /** A category's colour, darkened enough to read as small text on the cards. */
-export const categoryText = (color: string) => `color-mix(in srgb, ${color} 65%, #1e1a15)`;
+export const categoryText = (color: string) => `color-mix(in srgb, ${color} 65%, #0b1f33)`;
 
 export const CATEGORY_ORDER: CategoryId[] = ['beach', 'heritage', 'nature', 'temple', 'modern'];

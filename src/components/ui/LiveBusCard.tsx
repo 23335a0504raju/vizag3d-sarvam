@@ -48,12 +48,12 @@ export function LiveBusCard() {
           {(bus.speed ?? 0) >= 1 && <span className="block text-[11.5px]">Movement since then is estimated.</span>}
           <div className="mt-1 flex flex-wrap gap-x-3">
             {path && (
-              <button type="button" onClick={() => useCityStore.setState({ liveRoute: drawn === bus.id ? null : bus.id, livePinned: true })} className="font-semibold text-teal hover:underline">
+              <button type="button" onClick={() => useCityStore.setState({ liveRoute: drawn === bus.id ? null : bus.id, livePinned: true })} className="font-semibold text-primary hover:underline">
                 {drawn === bus.id ? 'Hide route' : 'Show route'}
               </button>
             )}
             {city !== undefined && (
-              <button type="button" onClick={() => useCityStore.getState().selectBusRoute(city)} className="font-semibold text-teal hover:underline">
+              <button type="button" onClick={() => useCityStore.getState().selectBusRoute(city)} className="font-semibold text-primary hover:underline">
                 Timetable →
               </button>
             )}

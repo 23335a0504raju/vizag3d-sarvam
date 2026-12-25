@@ -76,7 +76,7 @@ const tickFar = (speed: number) => (speed === 1 ? 300 : speed >= 60 ? 66 : speed
 /** Parsed once: update() runs about 30 times a second for every bus on the road. */
 const DOT_COLORS = BUS_TYPE_COLORS.map((c) => Color.fromCssColorString(c));
 const FADED_COLORS = DOT_COLORS.map((c) => c.withAlpha(0.25));
-const INK = Color.fromCssColorString('#1e1a15');
+const INK = Color.fromCssColorString('#0b1f33');
 const FADED_OUTLINE = Color.WHITE.withAlpha(0.3);
 
 export interface BusId {

@@ -23,7 +23,7 @@ import { loadRoads } from './sources/roadsData';
  */
 const STYLE: { color: Color; width: number; maxHeight: number }[] = [
   { color: Color.fromCssColorString('#e8b24f').withAlpha(0.9), width: 2.6, maxHeight: Infinity }, // major
-  { color: Color.fromCssColorString('#fffaf0').withAlpha(0.95), width: 2.0, maxHeight: Infinity }, // secondary
+  { color: Color.fromCssColorString('#ffffff').withAlpha(0.95), width: 2.0, maxHeight: Infinity }, // secondary
   { color: Color.fromCssColorString('#ffffff').withAlpha(0.8), width: 1.3, maxHeight: 6000 }, // local
   { color: Color.fromCssColorString('#ffffff').withAlpha(0.6), width: 1.0, maxHeight: 3000 }, // service
   { color: Color.fromCssColorString('#7a9a6a').withAlpha(0.7), width: 1.0, maxHeight: 2500 }, // path

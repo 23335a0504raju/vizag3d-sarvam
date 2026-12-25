@@ -168,7 +168,7 @@ function Details({ place, open, schedule, timetable }: { place: StopPlace; open:
                     to {c.destination}
                     {c.buses > 1 && <small className="ml-1.5 text-[11px] font-medium text-ink/65">{c.buses} buses</small>}
                   </span>
-                  <span className={`flex-none font-mono text-[11.5px] tabular-nums ${wait(c.time) <= 5 ? 'font-bold text-laterite' : 'text-ink/65'}`}>{soon(wait(c.time))}</span>
+                  <span className={`flex-none font-mono text-[11.5px] tabular-nums ${wait(c.time) <= 5 ? 'font-bold text-primary' : 'text-ink/65'}`}>{soon(wait(c.time))}</span>
                 </button>
               </li>
             ))}
@@ -199,7 +199,7 @@ function Details({ place, open, schedule, timetable }: { place: StopPlace; open:
 
         <p className="mt-4 text-[10.5px] leading-snug text-ink/65">
           Scheduled times, not live arrivals. As published in the{' '}
-          <a className="text-teal hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
+          <a className="text-primary hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
             reclaim.city feed
           </a>{' '}
           (ODbL), from APSRTC’s Live Track app. Some services don’t run every day. Stop names and positions are the feed’s; the two sides of a road are shown as one stop.

@@ -32,12 +32,12 @@ export function LoadingScreen() {
           <LogoMark />
         </div>
         <h2 className="text-[22px] font-bold tracking-[-0.02em]">
-          Vizag <em className="font-display font-medium text-laterite italic">Explorer</em>
+          Vizag <em className="font-display font-extrabold not-italic text-primary">Explorer</em>
         </h2>
         <p className="mt-1 text-[13px] text-ink/65">Loading real terrain and buildings</p>
         <div className="mt-[26px] mb-3 h-1 overflow-hidden rounded bg-ink/[0.05]">
           <div
-            className="h-full origin-left rounded bg-laterite transition-transform duration-300 ease-[var(--ease-out-soft)]"
+            className="h-full origin-left rounded bg-primary transition-transform duration-300 ease-[var(--ease-out-soft)]"
             style={{ transform: `scaleX(${progress})` }}
           />
         </div>

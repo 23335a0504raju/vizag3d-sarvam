@@ -22,9 +22,9 @@ export function AboutSection() {
     <section ref={ref} id="about" className="relative mx-auto max-w-[1320px] px-[18px] py-[84px] sm:px-[clamp(20px,6vw,96px)] sm:py-[130px]">
       <div className="grid items-end gap-3 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
         <div>
-          <span className="reveal inline-block text-[13px] font-semibold text-laterite">About Visakhapatnam</span>
+          <span className="reveal inline-block text-[13px] font-semibold text-primary">About Visakhapatnam</span>
           <h2 className="reveal mt-3 mb-5 text-[clamp(36px,4.6vw,62px)] leading-[1.04] font-bold tracking-[-0.045em]">
-            A harbour city <em className="text-laterite font-display font-medium italic">shaped by hills and sea.</em>
+            A harbour city <em className="text-primary font-display font-extrabold not-italic">shaped by hills and sea.</em>
           </h2>
         </div>
         <p className="reveal max-w-[540px] text-lg leading-relaxed tracking-[-0.012em] text-ink/75">
@@ -44,7 +44,7 @@ export function AboutSection() {
       </div>
 
       <div className="mt-24">
-        <span className="reveal inline-block text-[13px] font-semibold text-laterite">Five ways to see the city</span>
+        <span className="reveal inline-block text-[13px] font-semibold text-primary">Five ways to see the city</span>
         <div className="mt-[22px] grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-5">
           {CATEGORY_ORDER.map((id) => {
             const c = CATEGORIES[id];
@@ -58,7 +58,7 @@ export function AboutSection() {
                   startExploring();
                   scrollToSection('world');
                 }}
-                className="reveal glass-edge group relative flex flex-col items-start justify-start overflow-hidden rounded-[26px] bg-card px-5 pt-[22px] pb-5 text-left transition-[transform,box-shadow] duration-400 ease-[var(--ease-out-soft)] hover:-translate-y-1 hover:shadow-[0_0_0_1px_rgba(30,26,21,0.14),0_18px_36px_-12px_rgba(60,38,18,0.35)]"
+                className="reveal glass-edge group relative flex flex-col items-start justify-start overflow-hidden rounded-[26px] bg-card px-5 pt-[22px] pb-5 text-left transition-[transform,box-shadow] duration-400 ease-[var(--ease-out-soft)] hover:-translate-y-1 hover:shadow-[0_0_0_1px_rgba(11,31,51,0.14),0_18px_36px_-12px_rgba(16,42,72,0.35)]"
               >
                 <span
                   className="absolute -top-8 -right-8 h-[110px] w-[110px] rounded-full opacity-15 transition-opacity duration-400 group-hover:opacity-30"

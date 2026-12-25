@@ -281,7 +281,7 @@ export function SearchBox() {
             inputRef.current?.blur();
           }
         }}
-        className="h-[38px] max-sm:h-11 w-full rounded-xl bg-(--glass-well) pr-10 pl-9 text-[16px] text-ink shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(30,26,21,0.06)] transition-[background,box-shadow] duration-200 outline-none placeholder:text-ink/65 focus:bg-(--glass-hover) focus:shadow-[inset_0_0_0_1px_rgba(180,71,43,0.6),0_0_0_4px_rgba(180,71,43,0.12)] sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="h-[38px] max-sm:h-11 w-full rounded-xl bg-(--glass-well) pr-10 pl-9 text-[16px] text-ink shadow-[inset_0_0_0_1px_var(--glass-ring),0_1px_2px_rgba(11,31,51,0.06)] transition-[background,box-shadow] duration-200 outline-none placeholder:text-ink/65 focus:bg-(--glass-hover) focus:shadow-[inset_0_0_0_1px_rgba(14,107,168,0.6),0_0_0_4px_rgba(14,107,168,0.12)] sm:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       <MicButton onHeard={onHeard} onError={onVoiceError} />
       {open && (
@@ -293,7 +293,7 @@ export function SearchBox() {
           className="glass-dark thin-scrollbar absolute top-12 right-0 left-0 max-h-[420px] max-md:fixed max-md:inset-x-2 max-md:top-[76px] max-md:max-h-[62svh] animate-[pop_0.25s_var(--ease-out-soft)] overflow-auto rounded-[18px] p-1.5 sm:min-w-[320px]"
         >
           {voiceError && (
-            <p role="alert" className="px-3 py-2 text-[12.5px] leading-snug text-laterite">
+            <p role="alert" className="px-3 py-2 text-[12.5px] leading-snug text-danger">
               {voiceError}
             </p>
           )}
@@ -333,7 +333,7 @@ export function SearchBox() {
               const l = LANDMARKS.find((x) => x.id === row.id)!;
               return (
                 <button key={l.id} {...common}>
-                  <span className="h-2.5 w-2.5 flex-none rounded-full shadow-[0_0_0_3px_rgba(30,26,21,0.09)]" style={{ background: CATEGORIES[l.category].color }} />
+                  <span className="h-2.5 w-2.5 flex-none rounded-full shadow-[0_0_0_3px_rgba(11,31,51,0.09)]" style={{ background: CATEGORIES[l.category].color }} />
                   <span className="min-w-0">
                     <span className="block truncate">{l.name}</span>
                     <small className="block truncate text-xs font-medium text-ink/65">
@@ -424,7 +424,7 @@ export function SearchBox() {
             }
             return (
               <button key={row.place.id} {...common}>
-                <span className="h-2.5 w-2.5 flex-none rounded-full bg-ink shadow-[0_0_0_3px_rgba(30,26,21,0.09)]" />
+                <span className="h-2.5 w-2.5 flex-none rounded-full bg-ink shadow-[0_0_0_3px_rgba(11,31,51,0.09)]" />
                 <span className="min-w-0">
                   <span className="block truncate">{row.place.name}</span>
                   <small className="block truncate text-xs font-medium text-ink/65">{row.place.label}</small>
@@ -433,7 +433,7 @@ export function SearchBox() {
               </button>
             );
           })}
-          {status.error && <p role="alert" className="px-3 py-2 text-[12.5px] text-laterite">{status.error}</p>}
+          {status.error && <p role="alert" className="px-3 py-2 text-[12.5px] text-danger">{status.error}</p>}
           {localHits.length > 0 && <p className="px-3 pt-1 pb-0.5 text-[10.5px] text-ink/65">Named places: © OpenStreetMap contributors</p>}
           {places && places.query === q && geocoding && (
             <p className="px-3 pt-1 pb-1.5 text-[10.5px] text-ink/65">Places: {geocoding.info.attribution}</p>

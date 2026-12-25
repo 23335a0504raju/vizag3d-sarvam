@@ -72,7 +72,7 @@ export function Directions({ target, role = 'to' }: { target: RouteEnd; role?: '
               const end = options.find((o) => endKey(o) === e.target.value);
               if (end) go(routingState.mode, end);
             }}
-            className="h-[34px] max-md:h-10 w-full rounded-xl bg-card px-2.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(30,26,21,0.12)] outline-none focus:shadow-[inset_0_0_0_1px_rgba(180,71,43,0.6)]"
+            className="h-[34px] max-md:h-10 w-full rounded-xl bg-card px-2.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(11,31,51,0.12)] outline-none focus:shadow-[inset_0_0_0_1px_rgba(14,107,168,0.6)]"
           >
             <option value="" disabled>
               {role === 'to' ? 'Start from…' : 'Go to…'}
@@ -103,7 +103,7 @@ export function Directions({ target, role = 'to' }: { target: RouteEnd; role?: '
       </div>
 
       {r?.status === 'loading' && <p className="mt-2.5 text-[12.5px] text-ink/65">Finding a route…</p>}
-      {r?.status === 'error' && <p className="mt-2.5 text-[12.5px] leading-snug text-laterite">{r.error}</p>}
+      {r?.status === 'error' && <p className="mt-2.5 text-[12.5px] leading-snug text-danger">{r.error}</p>}
       {r?.status === 'ready' && r.route && (
         <div className="mt-2.5">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">

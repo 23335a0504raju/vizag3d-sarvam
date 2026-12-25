@@ -38,7 +38,7 @@ export function drawPin(color: string, active: boolean): HTMLCanvasElement {
   const cx = PIN_W / 2;
   const r = 13;
   const cy = r + 3;
-  g.shadowColor = 'rgba(30,26,21,0.35)';
+  g.shadowColor = 'rgba(11,31,51,0.35)';
   g.shadowBlur = 4;
   g.shadowOffsetY = 1.5;
   g.beginPath();
@@ -47,15 +47,15 @@ export function drawPin(color: string, active: boolean): HTMLCanvasElement {
   g.arc(cx, cy, r, Math.PI, 0);
   g.bezierCurveTo(cx + r, cy + 8, cx + 4, PIN_H - 13, cx, PIN_H - 2);
   g.closePath();
-  g.fillStyle = active ? '#faf6ef' : color;
+  g.fillStyle = active ? '#ffffff' : color;
   g.fill();
   g.shadowColor = 'transparent';
   g.lineWidth = active ? 3 : 2;
-  g.strokeStyle = active ? color : '#faf6ef';
+  g.strokeStyle = active ? color : '#ffffff';
   g.stroke();
   g.beginPath();
   g.arc(cx, cy, 4.6, 0, Math.PI * 2);
-  g.fillStyle = active ? color : '#1e1a15';
+  g.fillStyle = active ? color : '#0b1f33';
   g.fill();
   return c;
 }
@@ -128,12 +128,12 @@ export class LandmarkLayer {
         position,
         text: landmark.shortName,
         font: '600 13px Manrope, system-ui, sans-serif',
-        fillColor: Color.fromCssColorString('#1e1a15'),
-        outlineColor: Color.fromCssColorString('#faf6ef'),
+        fillColor: Color.fromCssColorString('#0b1f33'),
+        outlineColor: Color.fromCssColorString('#ffffff'),
         outlineWidth: 3,
         style: LabelStyle.FILL_AND_OUTLINE,
         showBackground: true,
-        backgroundColor: Color.fromCssColorString('#faf6ef').withAlpha(0.86),
+        backgroundColor: Color.fromCssColorString('#ffffff').withAlpha(0.86),
         backgroundPadding: new Cartesian2(7, 4),
         horizontalOrigin: HorizontalOrigin.CENTER,
         verticalOrigin: VerticalOrigin.BOTTOM,

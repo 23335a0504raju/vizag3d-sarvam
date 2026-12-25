@@ -67,9 +67,9 @@ export default function App() {
           <Suspense fallback={null}>
             <CesiumCityViewer />
           </Suspense>
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_50%,transparent_60%,rgba(70,44,20,0.18)_100%)]" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_50%,transparent_60%,rgba(12,44,80,0.14)_100%)]" />
           <div
-            className={`pointer-events-none absolute inset-0 bg-[linear-gradient(0deg,rgba(243,236,224,0.96)_0%,rgba(243,236,224,0.7)_45%,rgba(243,236,224,0)_74%)] transition-opacity duration-1000 sm:bg-[linear-gradient(90deg,rgba(243,236,224,0.94)_0%,rgba(243,236,224,0.72)_34%,rgba(243,236,224,0)_60%)] ${
+            className={`pointer-events-none absolute inset-0 bg-[linear-gradient(0deg,rgba(244,247,250,0.96)_0%,rgba(244,247,250,0.7)_45%,rgba(244,247,250,0)_74%)] transition-opacity duration-1000 sm:bg-[linear-gradient(90deg,rgba(244,247,250,0.94)_0%,rgba(244,247,250,0.72)_34%,rgba(244,247,250,0)_60%)] ${
               isExploring ? 'opacity-0' : 'opacity-100'
             }`}
           />
@@ -101,7 +101,7 @@ export default function App() {
         <footer className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-5 border-t border-ink/10 px-[18px] py-9 text-[13px] text-ink/70 sm:px-[clamp(20px,6vw,96px)]">
           <span>
             © Vizag 3D · An interactive 3D map of Visakhapatnam ·{' '}
-            <a href="#builder" className="font-semibold text-ink/70 hover:text-teal hover:underline">
+            <a href="#builder" className="font-semibold text-ink/70 hover:text-primary hover:underline">
               Built by Raju Chowdavada
             </a>
           </span>

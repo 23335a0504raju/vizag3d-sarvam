@@ -85,7 +85,7 @@ export function ControlRail() {
                 aria-pressed={active}
                 onClick={onClick}
                 className={`grid h-11 w-11 place-items-center rounded-[13px] transition-colors duration-200 md:h-[42px] md:w-[42px] ${
-                  active ? 'bg-laterite/10 text-laterite' : 'text-ink/70 hover:bg-ink/[0.06] hover:text-ink'
+                  active ? 'bg-primary/10 text-primary' : 'text-ink/70 hover:bg-ink/[0.06] hover:text-ink'
                 }`}
               >
                 <Icon />
@@ -98,7 +98,7 @@ export function ControlRail() {
                 <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-ink">
                   {label}
                   {active !== undefined && (
-                    <span className={`rounded-full px-1.5 py-px text-[10px] tracking-wider uppercase ${active ? 'bg-laterite/15 text-laterite' : 'bg-ink/[0.06] text-ink/65'}`}>{active ? 'On' : 'Off'}</span>
+                    <span className={`rounded-full px-1.5 py-px text-[10px] tracking-wider uppercase ${active ? 'bg-primary/15 text-primary' : 'bg-ink/[0.06] text-ink/65'}`}>{active ? 'On' : 'Off'}</span>
                   )}
                 </span>
                 <span className="mt-1 block text-[12px] leading-snug font-normal text-ink/70">{desc}</span>

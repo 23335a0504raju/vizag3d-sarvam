@@ -87,7 +87,7 @@ export function DiscoverPanel() {
             type="button"
             onClick={() => setGroup(g.id)}
             aria-pressed={group === g.id}
-            className={`rounded-full max-md:min-h-10 px-2.5 py-1 text-[12px] transition-colors ${group === g.id ? 'bg-laterite/15 font-semibold text-laterite-deep' : 'bg-ink/[0.05] text-ink/70 hover:bg-ink/[0.09]'}`}
+            className={`rounded-full max-md:min-h-10 px-2.5 py-1 text-[12px] transition-colors ${group === g.id ? 'bg-primary/15 font-semibold text-primary-deep' : 'bg-ink/[0.05] text-ink/70 hover:bg-ink/[0.09]'}`}
           >
             {g.label}
           </button>

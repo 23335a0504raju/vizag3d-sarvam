@@ -62,7 +62,7 @@ export function SheetMore({ onSize, label = 'Show more' }: { onSize: (s: SheetSi
     <button
       type="button"
       onClick={() => onSize('full')}
-      className="flex h-8 flex-none items-center justify-center gap-1.5 border-t border-ink/[0.07] text-[13px] font-semibold text-teal md:hidden group-data-[sheet=full]/sheet:hidden"
+      className="flex h-8 flex-none items-center justify-center gap-1.5 border-t border-ink/[0.07] text-[13px] font-semibold text-primary md:hidden group-data-[sheet=full]/sheet:hidden"
     >
       {label} <span aria-hidden>↑</span>
     </button>

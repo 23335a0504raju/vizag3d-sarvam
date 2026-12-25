@@ -12,7 +12,7 @@ import type { Route } from '../services/types';
 
 /**
  * Draws a route returned by any RoutingProvider, draped on the terrain: a
- * laterite line on a paper-coloured casing. The layer knows nothing about the
+ * primary line on a paper-coloured casing. The layer knows nothing about the
  * provider; it only needs the coordinates.
  */
 export class RouteLayer {
@@ -30,7 +30,7 @@ export class RouteLayer {
         attributes: { color: ColorGeometryInstanceAttribute.fromColor(color) },
       });
     // Casing first, then the line: ground primitives draw in the order they are added.
-    for (const instance of [line(9, Color.fromCssColorString('#faf6ef').withAlpha(0.95)), line(5, Color.fromCssColorString('#b4472b'))]) {
+    for (const instance of [line(9, Color.fromCssColorString('#ffffff').withAlpha(0.95)), line(5, Color.fromCssColorString('#b4472b'))]) {
       const p = new GroundPolylinePrimitive({ geometryInstances: instance, appearance: new PolylineColorAppearance(), asynchronous: true });
       this.widget.scene.groundPrimitives.add(p);
       this.primitives.push(p);

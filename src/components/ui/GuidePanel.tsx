@@ -131,11 +131,11 @@ export function GuidePanel() {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls="guide-panel"
-        className={`glass-edge absolute right-3 bottom-[72px] z-[24] inline-flex h-11 items-center gap-2 rounded-full bg-ink pr-4 pl-3 text-[13.5px] font-semibold text-white shadow-[0_8px_24px_-6px_rgba(30,26,21,0.55)] transition-all duration-500 ease-[var(--ease-out-soft)] hover:scale-[1.03] md:right-6 md:bottom-[88px] ${
+        className={`glass-edge absolute right-3 bottom-[72px] z-[24] inline-flex h-11 items-center gap-2 rounded-full bg-ink pr-4 pl-3 text-[13.5px] font-semibold text-white shadow-[0_8px_24px_-6px_rgba(11,31,51,0.55)] transition-all duration-500 ease-[var(--ease-out-soft)] hover:scale-[1.03] md:right-6 md:bottom-[88px] ${
           drawerOpen ? 'md:right-[464px]' : ''
         } ${open ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
       >
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-laterite">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-primary">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
             <path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
@@ -168,7 +168,7 @@ export function GuidePanel() {
             }}
             aria-pressed={voiceOn}
             title={voiceOn ? 'Spoken replies on' : 'Spoken replies off'}
-            className={`h-8 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors ${voiceOn ? 'bg-teal/15 text-teal' : 'bg-ink/[0.06] text-ink/65'}`}
+            className={`h-8 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors ${voiceOn ? 'bg-primary/15 text-primary' : 'bg-ink/[0.06] text-ink/65'}`}
           >
             {voiceOn ? '🔊 Voice on' : '🔇 Voice off'}
           </button>
@@ -202,12 +202,12 @@ export function GuidePanel() {
               <div
                 lang={b.who === 'guide' ? replyLanguage(b.text).slice(0, 2) : undefined}
                 className={`max-w-[92%] rounded-[16px] px-3 py-2 text-[13.5px] leading-relaxed ${
-                  b.who === 'you' ? 'bg-ink text-white' : b.error ? 'bg-laterite/10 text-laterite' : 'bg-card text-ink shadow-[0_1px_3px_rgba(30,26,21,0.1)]'
+                  b.who === 'you' ? 'bg-ink text-white' : b.error ? 'bg-danger/10 text-danger' : 'bg-card text-ink shadow-[0_1px_3px_rgba(11,31,51,0.1)]'
                 }`}
               >
                 {b.text}
                 {b.who === 'guide' && !b.error && (
-                  <button type="button" onClick={() => void voice.say(b.text).catch(() => undefined)} className="ml-1.5 text-[11px] font-semibold text-teal hover:underline">
+                  <button type="button" onClick={() => void voice.say(b.text).catch(() => undefined)} className="ml-1.5 text-[11px] font-semibold text-primary hover:underline">
                     ▶ Play
                   </button>
                 )}
@@ -240,7 +240,7 @@ export function GuidePanel() {
             aria-label="Your question"
             className="h-10 min-w-0 flex-1 rounded-xl bg-(--glass-well) px-3 text-[16px] shadow-[inset_0_0_0_1px_var(--glass-ring)] outline-none sm:text-sm"
           />
-          <button type="submit" disabled={busy || !text.trim()} className="h-10 flex-none rounded-xl bg-laterite px-3.5 text-[13px] font-semibold text-white disabled:opacity-45">
+          <button type="submit" disabled={busy || !text.trim()} className="h-10 flex-none rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-white disabled:opacity-45">
             Ask
           </button>
         </form>
@@ -265,7 +265,7 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
     const l = getLandmark(card.id);
     if (!l) return null;
     return (
-      <button type="button" onClick={() => useCityStore.getState().selectLandmark(l.id)} className="mt-1.5 text-[12px] font-semibold text-teal hover:underline">
+      <button type="button" onClick={() => useCityStore.getState().selectLandmark(l.id)} className="mt-1.5 text-[12px] font-semibold text-primary hover:underline">
         Open {l.name} on the map →
       </button>
     );
@@ -291,7 +291,7 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
             if (window.innerWidth < 768) st.setGuideOpen(false);
             st.focusRoute();
           }}
-          className="mt-1 text-[12px] font-semibold text-teal hover:underline max-md:min-h-9"
+          className="mt-1 text-[12px] font-semibold text-primary hover:underline max-md:min-h-9"
         >
           Show the route →
         </button>

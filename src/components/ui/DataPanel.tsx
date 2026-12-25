@@ -153,7 +153,7 @@ function SourceGroup<K extends keyof DataSources>({
             <label
               key={s.id}
               className={`flex cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors ${
-                value === s.id ? 'bg-laterite/[0.08]' : disabled ? 'cursor-not-allowed' : 'hover:bg-ink/[0.05]'
+                value === s.id ? 'bg-primary/[0.08]' : disabled ? 'cursor-not-allowed' : 'hover:bg-ink/[0.05]'
               }`}
             >
               <input
@@ -162,7 +162,7 @@ function SourceGroup<K extends keyof DataSources>({
                 checked={value === s.id}
                 disabled={disabled}
                 onChange={() => onChange(kind, s.id)}
-                className="mt-[3px] accent-[#b4472b]"
+                className="mt-[3px] accent-[#0e6ba8]"
               />
               <span className="min-w-0">
                 <span className={`block text-[13px] font-semibold ${disabled ? 'text-ink/65' : ''}`}>{s.label}</span>
@@ -188,7 +188,7 @@ function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: (
       className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold hover:bg-ink/[0.05]"
     >
       {label}
-      <span className={`relative h-[18px] w-[32px] flex-none rounded-full transition-colors ${on ? 'bg-teal' : 'bg-ink/20'}`}>
+      <span className={`relative h-[18px] w-[32px] flex-none rounded-full transition-colors ${on ? 'bg-primary' : 'bg-ink/20'}`}>
         <span className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-card shadow transition-all ${on ? 'left-[16px]' : 'left-[2px]'}`} />
       </span>
     </button>

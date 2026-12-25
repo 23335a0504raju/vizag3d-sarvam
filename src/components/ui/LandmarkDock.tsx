@@ -66,7 +66,7 @@ export function LandmarkDock() {
                 onMouseLeave={() => setHovered(null)}
                 aria-current={active ? 'true' : undefined}
                 className={`flex h-11 flex-none snap-start items-center gap-2 rounded-[12px] px-3 text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 ${
-                  active ? 'bg-(--glass-thumb) text-(--glass-thumb-ink) shadow-[0_1px_3px_rgba(30,26,21,0.18)]' : hovered ? 'bg-(--glass-hover) text-ink' : 'text-ink/80 hover:bg-(--glass-hover) hover:text-ink'
+                  active ? 'bg-(--glass-thumb) text-(--glass-thumb-ink) shadow-[0_1px_3px_rgba(11,31,51,0.18)]' : hovered ? 'bg-(--glass-hover) text-ink' : 'text-ink/80 hover:bg-(--glass-hover) hover:text-ink'
                 }`}
               >
                 <i className="h-2 w-2 rounded-full" style={{ background: CATEGORIES[l.category].color }} />

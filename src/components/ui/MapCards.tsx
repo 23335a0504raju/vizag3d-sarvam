@@ -55,7 +55,7 @@ export function MapCards() {
               'Google Open Buildings v3 (machine-detected)'
             ) : building.osmId ? (
               <a
-                className="text-teal hover:underline"
+                className="text-primary hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
                 href={`https://www.openstreetmap.org/${building.osmId[0] === 'r' ? 'relation' : 'way'}/${building.osmId.slice(1)}`}

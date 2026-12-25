@@ -17,9 +17,9 @@ export function AttractionsSection() {
     <section ref={ref} id="attractions" className="relative mx-auto max-w-[1320px] px-[18px] pt-10 pb-[84px] sm:px-[clamp(20px,6vw,96px)] sm:pb-[130px]">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <span className="reveal inline-block text-[13px] font-semibold text-laterite">Attractions</span>
+          <span className="reveal inline-block text-[13px] font-semibold text-primary">Attractions</span>
           <h2 className="reveal mt-3 text-[clamp(36px,4.6vw,62px)] leading-[1.04] font-bold tracking-[-0.045em]">
-            Every landmark, <em className="text-laterite font-display font-medium italic">one click away.</em>
+            Every landmark, <em className="text-primary font-display font-extrabold not-italic">one click away.</em>
           </h2>
         </div>
         <p className="reveal max-w-[380px] text-ink/70">
@@ -39,7 +39,7 @@ export function AttractionsSection() {
                 select(l.id);
                 scrollToSection('world');
               }}
-              className="reveal glass-edge group overflow-hidden rounded-[26px] bg-card p-[7px] text-left transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-1.5 hover:shadow-[0_0_0_1px_rgba(30,26,21,0.14),0_22px_44px_-14px_rgba(60,38,18,0.4)]"
+              className="reveal glass-edge group overflow-hidden rounded-[26px] bg-card p-[7px] text-left transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-1.5 hover:shadow-[0_0_0_1px_rgba(11,31,51,0.14),0_22px_44px_-14px_rgba(16,42,72,0.4)]"
             >
               <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] bg-paper-2">
                 {/* Photos wait for the map: on a slow connection they took bandwidth from the terrain and buildings. */}
