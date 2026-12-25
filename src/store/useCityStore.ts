@@ -227,13 +227,30 @@ const NO_ROUTE = { busRoute: null, busTrip: null, busDirection: null, busDepartu
 
 const TIMES: readonly TimeOfDay[] = ['morning', 'sunset', 'night'];
 
+const TIME_KEY = 'vizag3d.time';
+
+/** The light for the hour on the visitor's clock: morning 05-16, sunset 16-19, night otherwise. */
+export function timeForClock(hour = new Date().getHours()): TimeOfDay {
+  return hour >= 5 && hour < 16 ? 'morning' : hour >= 16 && hour < 19 ? 'sunset' : 'night';
+}
+
+/** The light the visitor last picked, if any: it stays their default on later visits. */
+function savedTime(): TimeOfDay | null {
+  try {
+    const t = window.localStorage.getItem(TIME_KEY);
+    return TIMES.includes(t as TimeOfDay) ? (t as TimeOfDay) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Deep links: ?time=night&landmark=kailasagiri&explore&buses&route=B011&stop=RTC%20Complex */
 function initialFromUrl() {
   const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   const time = params.get('time');
   const landmark = LANDMARKS.find((l) => l.id === params.get('landmark'));
   return {
-    timeOfDay: TIMES.includes(time as TimeOfDay) ? (time as TimeOfDay) : 'morning',
+    timeOfDay: TIMES.includes(time as TimeOfDay) ? (time as TimeOfDay) : typeof window === 'undefined' ? 'morning' : (savedTime() ?? timeForClock()),
     selectedLandmarkId: landmark?.id ?? null,
     isDrawerOpen: Boolean(landmark),
     isExploring: Boolean(landmark) || params.has('explore') || params.has('buses') || params.has('route') || params.has('stop'),
@@ -321,7 +338,14 @@ export const useCityStore = create<CityState>((set, get) => ({
   setHoveredLandmark: (id) => set((s) => (s.hoveredLandmarkId === id ? {} : { hoveredLandmarkId: id })),
   setHoveredBus: (trip) => set((s) => (s.hoveredBus === trip ? {} : { hoveredBus: trip })),
 
-  setTimeOfDay: (timeOfDay) => set({ timeOfDay }),
+  setTimeOfDay: (timeOfDay) => {
+    try {
+      window.localStorage.setItem(TIME_KEY, timeOfDay);
+    } catch {
+      /* private mode: the choice lasts this visit only */
+    }
+    set({ timeOfDay });
+  },
 
   closeDrawer: () => set({ isDrawerOpen: false, selectedLandmarkId: null }),
 
