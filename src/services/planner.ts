@@ -29,13 +29,14 @@ export function stopEndpoint(place: StopPlace): Endpoint {
   return { label: place.name, stops: [{ place, metres: 0 }] };
 }
 
-export function pointEndpoint(label: string, at: { lon: number; lat: number }, schedule: BusSchedule): Endpoint {
+/** The stops within walking distance of a point; wider (maxMetres, nearest) only where nothing closer has a bus. */
+export function pointEndpoint(label: string, at: { lon: number; lat: number }, schedule: BusSchedule, maxMetres = WALK_MAX_M, nearest = NEAREST): Endpoint {
   const stops = schedule
     .places()
     .map((place) => ({ place, metres: metresBetween(place, at) }))
-    .filter((s) => s.metres <= WALK_MAX_M)
+    .filter((s) => s.metres <= maxMetres)
     .sort((a, b) => a.metres - b.metres)
-    .slice(0, NEAREST);
+    .slice(0, nearest);
   return { label, stops };
 }
 

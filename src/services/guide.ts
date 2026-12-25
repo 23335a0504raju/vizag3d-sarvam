@@ -527,6 +527,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
   const lang = replyLanguage(text);
   let nudged = false;
   let corrected = false;
+  let shortened = false;
   const system = systemPrompt(lang);
   for (let round = 0; round < 6; round++) {
     // Round 0 must call a tool: answering from memory, the model invented landmark facts (a "1920s British park").
@@ -553,6 +554,13 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
         }
         history[history.length - 1] = { role: 'assistant', content: NOT_FOUND[lang] };
         return { history: history.filter((m) => m.role !== 'system'), answer: NOT_FOUND[lang], cards };
+      }
+      // A trip plan is read in its panel; spoken, the whole list ran past a minute (Telugu, 5 days). Asked once to cut it.
+      if (!shortened && answer.length > 420 && cards.some((c) => c.kind === 'trip')) {
+        shortened = true;
+        history.pop();
+        history.push({ role: 'system', content: `Too long to speak: the trip panel already shows every place and bus. Answer again in ${LANG_NAMES[lang]} in at most three short sentences: the plan's title and number of days, then the highlight of two or three days in a few words each. No bus numbers or times.` });
+        continue;
       }
       return { history: history.filter((m) => m.role !== 'system'), answer, cards };
     }

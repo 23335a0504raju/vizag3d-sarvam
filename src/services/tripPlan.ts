@@ -6,6 +6,7 @@
  * time in the plan comes from the timetable, not from the model.
  */
 import { LANDMARKS, getLandmark } from '../data/landmarks';
+import { landmarkName } from '../data/landmarkNames';
 import type { Landmark, LonLat } from '../types';
 import { formatClock, loadBuses, metresBetween, type BusSchedule } from './buses';
 import { plan, pointEndpoint, walkMinutes, type Journey } from './planner';
@@ -26,6 +27,8 @@ export interface TripStop {
   /** Suggested time to spend there, minutes (a suggestion, not data). */
   stay: number;
   why: string;
+  /** The place's name in the plan's language, from the model (Telugu or Hindi plans only). */
+  local?: string;
   from: string;
   hop: Hop;
 }
@@ -48,6 +51,8 @@ export interface TripPlan {
 const LANG = { 'te-IN': 'Telugu (Telugu script)', 'hi-IN': 'Hindi (Devanagari script)', 'en-IN': 'English' } as const;
 /** Closer than this, walk (straight line). */
 const WALK_M = 1200;
+/** How far to look for a stop when none within the usual walk has a bus. */
+const WIDE_M = 2500;
 const DAY_START = 8 * 60 + 30;
 
 interface ModelPlan {
@@ -70,7 +75,7 @@ function prompt(days: number, lang: keyof typeof LANG, start: string, interests:
     'Use ONLY these places (id: name | area | kind | lat,lon | best time if known | what it is):',
     places,
     'Rules: each place at most once; 2 to 4 places a day (fewer when there are more days than places allow); put places that are near each other (by lat,lon) on the same day, in an order that avoids going back and forth; temples in the morning, beaches and viewpoints in the late afternoon; days start around 09:00 and end by 20:00.',
-    'For each place give a suggested arrival time (HH:MM, 24-hour), minutes to spend there, and one short sentence on what to do or see there and why at that time of day (for example the sunset, a cooler morning, lunch nearby). Do not repeat the description word for word, and use no facts that are not given: no ticket prices, opening hours or distances.',
+    'For each place give a suggested arrival time (HH:MM, 24-hour), minutes to spend there, and one short sentence on what to do or see there. Do not repeat the description word for word, and do not mention the time of day (the bus times may move the visit). Use no facts that are not given: nothing about crowds, food, ticket prices, opening hours, distances or what is nearby.',
     `Write "title", "theme" and "why" in ${LANG[lang]}; keep the ids exactly as given.`,
     'Reply with JSON only, no other text: {"title":"...","days":[{"theme":"...","stops":[{"id":"...","time":"09:00","stay_minutes":90,"why":"..."}]}]}',
   ].join('\n');
@@ -121,6 +126,24 @@ function check(m: ModelPlan | undefined, days: number): { title: string; days: {
   return { title: String(m.title ?? '').slice(0, 120), days: out };
 }
 
+/** A day the model left empty (once, day 5 of 5 had no place it had not used already) gets up to 3 of the places no
+ *  day has, nearest-next from the start; the "why" is then the place's own description. */
+function fillEmptyDays<D extends { theme: string; stops: { l: Landmark; time: number; stay: number; why: string }[] }>(days: D[], start: LonLat): D[] {
+  const used = new Set(days.flatMap((d) => d.stops.map((s) => s.l.id)));
+  const left = LANDMARKS.filter((l) => !used.has(l.id));
+  for (const d of days) {
+    if (d.stops.length || !left.length) continue;
+    let at = start;
+    for (let i = 0; i < 3 && left.length; i++) {
+      left.sort((a, b) => metresBetween(a.location, at) - metresBetween(b.location, at));
+      const l = left.shift()!;
+      d.stops.push({ l, time: 9 * 60 + i * 150, stay: 90, why: l.tagline });
+      at = l.location;
+    }
+  }
+  return days.filter((d) => d.stops.length);
+}
+
 /** If the model's plan can't be used: nearest-next order from the start, split evenly over the days. */
 function fallback(days: number, start: LonLat) {
   const left = [...LANDMARKS];
@@ -143,9 +166,14 @@ function fallback(days: number, start: LonLat) {
 function hop(from: LonLat, fromLabel: string, to: Landmark, after: number, schedule: BusSchedule, timetable: Timetable): Hop {
   const metres = metresBetween(from, to.location);
   if (metres < WALK_M) return { kind: 'walk', metres: Math.round(metres), minutes: walkMinutes(metres) };
-  const result = plan(timetable, schedule, pointEndpoint(fromLabel, from, schedule), pointEndpoint(to.name, to.location, schedule), after);
-  const best = [...result.direct, ...result.change].sort((a, b) => a.arrive + a.walkOut / 75 - (b.arrive + b.walkOut / 75))[0];
-  return best ? { kind: 'bus', journey: best } : { kind: 'none', metres: Math.round(metres) };
+  const best = (wide: boolean) => {
+    const at = (label: string, p: LonLat) => (wide ? pointEndpoint(label, p, schedule, WIDE_M, 6) : pointEndpoint(label, p, schedule));
+    const result = plan(timetable, schedule, at(fromLabel, from), at(to.name, to.location), after);
+    return [...result.direct, ...result.change].sort((a, b) => a.arrive + a.walkOut / 75 - (b.arrive + b.walkOut / 75))[0];
+  };
+  // Some landmarks (Rushikonda, Yarada) have no timetable stop within 1.2 km: then a longer walk to a bus beats none.
+  const found = best(false) ?? best(true);
+  return found ? { kind: 'bus', journey: found } : { kind: 'none', metres: Math.round(metres) };
 }
 
 let seq = 0;
@@ -163,7 +191,7 @@ export async function makeTripPlan(opts: { days: number; start: { label: string;
   let checked = check(model, days);
   // One more try if the first answer was not usable JSON.
   if (!checked && !opts.signal?.aborted) checked = check(await ask(prompt(days, opts.lang, opts.start.label, opts.interests ?? ''), opts.signal).catch(() => undefined), days);
-  const chosen = checked?.days ?? fallback(days, opts.start.location);
+  const chosen = fillEmptyDays(checked?.days ?? fallback(days, opts.start.location), opts.start.location);
 
   const out: TripDay[] = chosen.map((d) => {
     let at = opts.start.location;
@@ -175,7 +203,7 @@ export async function makeTripPlan(opts: { days: number; start: { label: string;
       const h = hop(at, atLabel, s.l, leave, schedule, timetable);
       const arrive =
         h.kind === 'bus' ? Math.round(h.journey.arrive + (h.journey.walkOut > 0 ? walkMinutes(h.journey.walkOut) : 0)) : h.kind === 'walk' ? leave + h.minutes : Math.max(t, s.time);
-      const stop: TripStop = { landmark: s.l.id, arrive, suggested: s.time, stay: s.stay, why: s.why, from: atLabel, hop: h };
+      const stop: TripStop = { landmark: s.l.id, arrive, suggested: s.time, stay: s.stay, why: s.why, local: landmarkName(s.l.id, opts.lang), from: atLabel, hop: h };
       t = Math.max(arrive, s.time) + s.stay;
       at = s.l.location;
       atLabel = s.l.name;
@@ -195,7 +223,7 @@ export function planForModel(p: TripPlan, schedule?: BusSchedule) {
       day: i + 1,
       theme: d.theme,
       places: d.stops.map((s) => ({
-        place: getLandmark(s.landmark)?.name,
+        place: s.local ?? getLandmark(s.landmark)?.name,
         arrive: formatClock(s.arrive),
         getting_there:
           s.hop.kind === 'walk'

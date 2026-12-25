@@ -177,7 +177,8 @@ function StopRow({ stop: s, index, plan, schedule }: { stop: TripStop; index: nu
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: cat.color }} />
               {index + 1} · {cat.one}
             </p>
-            <h3 className="text-[15px] leading-tight font-bold">{l.name}</h3>
+            <h3 className="text-[15px] leading-tight font-bold">{s.local ?? l.name}</h3>
+            {s.local && <p className="text-[11.5px] leading-tight text-ink/55">{l.name}</p>}
             <p className="mt-0.5 font-mono text-[11.5px] text-ink/70 tabular-nums">
               About {formatClock(s.arrive)} · spend {hours(s.stay)}
             </p>
