@@ -256,7 +256,8 @@ async function chat(request, key) {
       messages,
       // 'required' on a question's first round: the guide must look things up, not answer from memory.
       ...(tools.length ? { tools, tool_choice: body.tool_choice === 'required' ? 'required' : 'auto' } : {}),
-      max_tokens: 700,
+      // 700 for a spoken answer; the trip planner asks for up to 2000 (a multi-day plan as JSON).
+      max_tokens: Math.min(2000, Math.max(64, Number(body.max_tokens) || 700)),
       temperature: 0.3,
     }),
   });

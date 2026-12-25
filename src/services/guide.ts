@@ -11,6 +11,7 @@ import { unbackedNumbers } from './groundedNumbers';
 import { SarvamError } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
+import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
 import { busKey, describe, forModel, liveNow, liveNumbers, liveUnavailable, type LiveNow, type LiveSeen } from './guideLive';
 
 /**
@@ -40,6 +41,7 @@ export type GuideCard =
   | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
   | { kind: 'mappedRoute'; route: number; bus: string; name: string; stops: number; live: LiveSeen[] }
   | { kind: 'live'; title: string; buses: LiveSeen[]; note?: string }
+  | { kind: 'trip'; plan: TripPlan }
   | { kind: 'route'; from: string; to: string; mode: TravelMode; distanceM: number; durationS: number; ascentM?: number; attribution: string };
 
 export interface GuideTurn {
@@ -164,7 +166,7 @@ const describeJourney = (j: Journey, s: BusSchedule) => ({
 interface Tool {
   description: string;
   parameters: Record<string, unknown>;
-  run: (args: Record<string, unknown>, cards: GuideCard[]) => Promise<unknown>;
+  run: (args: Record<string, unknown>, cards: GuideCard[], ctx: { lang: 'te-IN' | 'hi-IN' | 'en-IN'; signal?: AbortSignal }) => Promise<unknown>;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -364,6 +366,33 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
+  plan_trip: {
+    description:
+      'Plan a visit of 1 to 7 days around Visakhapatnam, day by day: which of the 14 landmarks to see each day, at about what time, and the city buses between them from the published timetable (or walking when close). Opens the whole plan in a panel with every bus step by step. Use for "N days in Vizag", "trip plan", "itinerary", "what should I see in 2 days".',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', description: 'Number of days, 1 to 7' },
+        start_from: { type: 'string', description: 'Where they stay or start each day, in English; omit if not said (RTC Complex is used)' },
+        interests: { type: 'string', description: 'Optional: what they like, in English (beaches, history, temples, nature...)' },
+      },
+      required: ['days'],
+    },
+    run: async (args, cards, ctx) => {
+      const days = Math.min(7, Math.max(1, Math.round(Number(args.days) || 0)));
+      if (!days) return { error: 'How many days was not given.' };
+      const schedule = await loadBuses();
+      const startName = str(args.start_from) || 'RTC Complex';
+      const start = (await resolvePlace(ALIASES[norm(startName)] ?? startName, schedule)) ?? (await resolvePlace('RTC Complex', schedule));
+      if (!start) return { error: `Could not find ${startName} in Visakhapatnam.` };
+      const trip = await makeTripPlan({ days, start: { label: start.label, location: start.location }, interests: str(args.interests), lang: ctx.lang, signal: ctx.signal });
+      // Beside the guide on a wide screen; on a phone the card under the answer opens it.
+      useCityStore.getState().setTrip(trip, window.matchMedia('(min-width: 768px)').matches);
+      cards.push({ kind: 'trip', plan: trip });
+      return planForModel(trip, schedule);
+    },
+  },
+
   live_buses: {
     description:
       'City buses live by GPS right now, with where each one is in words (area and next stop). Give "near" to list the live buses whose route passes that place, still coming towards it (how many stops away), or "number" for one bus number. Shows them on the 3D map. Use for "which buses are coming", "where is my bus", "live buses".',
@@ -447,6 +476,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
     'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
     'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses.',
+    'For a visit of several days, an itinerary or "what to see in N days", call plan_trip; then sum the plan up in two or three sentences (the panel shows the rest).',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
     routing
       ? 'When the user asks about going on foot, by cycle, car, bike, scooter, auto or taxi, or how far or how long the road is, call get_directions (walk, cycle or drive) instead of plan_bus_trip, and give the distance and time it returns. Use plan_bus_trip for buses, and whenever no way of travelling is named: "how do I get to", "how to reach" or "how do I go from A to B" means by city bus, so call plan_bus_trip, not get_directions.'
@@ -531,7 +561,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
       let result: unknown;
       try {
         const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
-        result = tool ? await tool.run(args, cards) : { error: `Unknown tool ${call.function.name}` };
+        result = tool ? await tool.run(args, cards, { lang, signal }) : { error: `Unknown tool ${call.function.name}` };
       } catch (e) {
         result = { error: e instanceof Error ? e.message : String(e) };
       }

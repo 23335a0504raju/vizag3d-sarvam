@@ -68,7 +68,9 @@ const SHEET_SHARE = 0.33;
 const GUIDE_SHARE = 0.68;
 
 /** What covers part of the map while flying: a card (landmark, bus) or the guide's panel, or nothing. */
-export type PanelCover = boolean | 'guide';
+export type PanelCover = boolean | 'guide' | 'trip';
+/** The trip plan panel on the left on desktop (TripPanel.tsx, plus margins). */
+const TRIP_PX = 480;
 const NAVBAR_PX = 64;
 
 export class CameraController {
@@ -219,7 +221,7 @@ export class CameraController {
     const centre = { lon: (w + e) / 2, lat: (s + n) / 2 };
     const spanM = Math.max((e - w) * 111_320 * Math.cos((centre.lat * Math.PI) / 180), (n - s) * 110_574);
     const heading = CMath.toDegrees(this.widget.camera.heading);
-    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * (opts.panel === 'guide' && !isDesktop() ? 5 : 1.9)) }, { panel: opts.panel });
+    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * ((opts.panel === 'guide' || opts.panel === 'trip') && !isDesktop() ? 5 : 1.9)) }, { panel: opts.panel });
   }
 
   /**
@@ -280,7 +282,9 @@ export class CameraController {
         // Cesium's fov is horizontal when the view is wider than tall.
         const hfov = aspect >= 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) * aspect);
         const metresPerPx = (2 * view.range * Math.tan(hfov / 2)) / width;
-        pose.moveRight((PANEL_PX / 2) * metresPerPx);
+        // A panel on the right moves the target left of centre; the trip panel, on the left, moves it right.
+        if (panel === 'trip') pose.moveLeft((TRIP_PX / 2) * metresPerPx);
+        else pose.moveRight((PANEL_PX / 2) * metresPerPx);
       }
     } else if (panel) {
       const frustum = scene.camera.frustum;
@@ -291,7 +295,7 @@ export class CameraController {
         const vfov = aspect < 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) / aspect);
         // Tilt down (rather than move down) so the camera keeps its height above the target.
         const focalPx = height / 2 / Math.tan(vfov / 2);
-        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
+        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' || panel === 'trip' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
         pose.lookDown(Math.atan((height / 2 - visibleCentre) / focalPx));
       }
     }

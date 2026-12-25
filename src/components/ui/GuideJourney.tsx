@@ -53,7 +53,7 @@ export function JourneyGuide({ from, to, journeys, live, schedule, minute }: { f
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>
-            {expanded && <Steps journey={j} live={live[i]} schedule={schedule} from={from} to={to} />}
+            {expanded && <JourneySteps journey={j} live={live[i]} schedule={schedule} from={from} to={to} />}
           </section>
         );
       })}
@@ -62,7 +62,7 @@ export function JourneyGuide({ from, to, journeys, live, schedule, minute }: { f
   );
 }
 
-function Steps({ journey: j, live, schedule, from, to }: { journey: Journey; live?: LiveSeen; schedule: BusSchedule; from: string; to: string }) {
+export function JourneySteps({ journey: j, live, schedule, from, to }: { journey: Journey; live?: LiveSeen; schedule: BusSchedule; from: string; to: string }) {
   const steps: ReactNode[] = [];
   const first = j.legs[0];
   steps.push(

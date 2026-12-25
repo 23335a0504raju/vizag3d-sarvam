@@ -5,6 +5,7 @@ import { useCityStore } from '../store/useCityStore';
 function closeTop(): boolean {
   const s = useCityStore.getState();
   if (s.guideOpen) s.setGuideOpen(false);
+  else if (s.tripOpen) s.setTrip(s.tripPlan, false);
   else if (s.dataPanelOpen) s.setDataPanelOpen(false);
   // A stop opened from a route goes back to the route first.
   else if (s.busStop !== null) s.selectBusStop(null);

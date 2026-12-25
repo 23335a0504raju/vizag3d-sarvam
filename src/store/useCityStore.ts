@@ -8,6 +8,7 @@ import {
 } from '../geo/config';
 import { busClock, realClock, setPlayback, type BusPath } from '../services/buses';
 import type { LiveBus, LiveStatus } from '../services/liveBuses';
+import type { TripPlan } from '../services/tripPlan';
 import type { Place, Route, TravelMode } from '../services/types';
 import type { CategoryId, LonLat, TimeOfDay } from '../types';
 
@@ -22,6 +23,8 @@ export type CameraRequest = (
   | { kind: 'landmark'; id: string }
   | { kind: 'place'; location: LonLat }
   | { kind: 'route' }
+  /** Several points in view at once (a day of a trip plan). */
+  | { kind: 'fit'; points: LonLat[] }
 ) & { key: number };
 
 export interface DataSources {
@@ -154,6 +157,12 @@ interface CityState {
   discoverOpen: boolean;
   /** The "Ask Vizag" guide panel (Sarvam 105B). */
   guideOpen: boolean;
+  /** The latest multi-day plan the guide made, and whether its panel is open. */
+  tripPlan: TripPlan | null;
+  tripOpen: boolean;
+  setTrip: (plan: TripPlan | null, open: boolean) => void;
+  /** Frames several points (the stops of a day). */
+  fitPoints: (points: LonLat[]) => void;
   setGuideOpen: (open: boolean) => void;
   viewCentre: LonLat | null;
   toggleDiscover: () => void;
@@ -366,6 +375,10 @@ export const useCityStore = create<CityState>((set, get) => ({
   discoverOpen: false,
   guideOpen: false,
   setGuideOpen: (guideOpen) => set({ guideOpen }),
+  tripPlan: null,
+  tripOpen: false,
+  setTrip: (tripPlan, tripOpen) => set({ tripPlan, tripOpen: Boolean(tripPlan) && tripOpen }),
+  fitPoints: (points) => set((s) => ({ isExploring: true, autoRotate: false, cameraRequest: { kind: 'fit', points, key: s.cameraRequest.key + 1 } })),
   viewCentre: null,
   toggleDiscover: () => set((s) => ({ discoverOpen: !s.discoverOpen })),
   setViewCentre: (viewCentre) => set({ viewCentre }),

@@ -503,6 +503,40 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
       </div>
     );
   }
+  if (card.kind === 'trip') {
+    const p = card.plan;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          const st = useCityStore.getState();
+          st.setTrip(p, true);
+          // On a phone the plan is a sheet of its own; the guide steps aside (its conversation is kept).
+          if (!window.matchMedia('(min-width: 768px)').matches) st.setGuideOpen(false);
+        }}
+        className={`${cardBox} group block w-full text-left transition-shadow hover:shadow-[0_0_0_1px_rgba(14,107,168,0.4)]`}
+      >
+        <span className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-primary uppercase">
+          Trip plan · {p.days.length} {p.days.length === 1 ? 'day' : 'days'}
+        </span>
+        <span lang={p.lang.slice(0, 2)} className="mt-0.5 block text-[14px] leading-tight font-bold">
+          {p.title}
+        </span>
+        <span className="mt-1.5 block space-y-0.5">
+          {p.days.slice(0, 7).map((d, i) => (
+            <span key={i} className="flex gap-2 text-[11.5px] leading-snug text-ink/70">
+              <b className="w-[42px] flex-none font-semibold text-ink/85">Day {i + 1}</b>
+              <span className="min-w-0 truncate">{d.stops.map((x) => getLandmark(x.landmark)?.shortName).join(' · ')}</span>
+            </span>
+          ))}
+        </span>
+        <span className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] bg-primary/[0.08] text-[13px] font-semibold text-primary group-hover:bg-primary/[0.14]">
+          Open the full plan, with buses
+          <ArrowIcon className="h-4 w-4" />
+        </span>
+      </button>
+    );
+  }
   if (card.kind === 'live') {
     return card.buses.length ? <LiveRows title={card.title} buses={card.buses} /> : <p className={`${cardBox} text-[12.5px] text-ink/65`}>{card.title}: {card.note ?? 'none right now.'}</p>;
   }

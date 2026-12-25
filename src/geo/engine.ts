@@ -733,6 +733,10 @@ export class GeoEngine {
     } else if (req.kind === 'place') {
       const h = this.heightAt(req.location.lon, req.location.lat);
       this.camera.flyTo(req.location, h, { heading: 0, pitch: -40, range: st.busRoute === null && st.busStop === null && st.mappedStop === null ? 1400 : 500 }, { panel: cover(st.busRoute !== null || st.busStop !== null || st.mappedStop !== null || st.mappedRoute !== null) });
+    } else if (req.kind === 'fit') {
+      if (!req.points.length) return;
+      const mid = req.points[Math.floor(req.points.length / 2)];
+      this.camera.flyToFit(req.points, this.heightAt(mid.lon, mid.lat), { panel: st.tripOpen ? 'trip' : cover(false), minRange: 1500 });
     } else if (req.kind === 'route') {
       const route = st.routing.route;
       if (!route) return;
