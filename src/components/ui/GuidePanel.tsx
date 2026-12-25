@@ -39,7 +39,7 @@ function useVoice() {
     const mine = run.current;
     const lang = replyLanguage(text);
     for (const part of chunkText(text, 1500)) {
-      const blob = await speak(part, lang);
+      const blob = await speak(part, lang, undefined, true);
       if (mine !== run.current) return;
       const url = URL.createObjectURL(blob);
       clip.current = playClip(url);

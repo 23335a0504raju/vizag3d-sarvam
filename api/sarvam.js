@@ -2,7 +2,7 @@
  * Proxy for Sarvam AI as a Vercel Function, also run by the Vite dev server (see vite.config.ts). It keeps the Sarvam
  * key off the browser and forwards only the three calls Vizag 3D makes:
  *
- *   POST /api/sarvam/tts        JSON { text, lang }          -> audio/mpeg   (Bulbul text-to-speech)
+ *   POST /api/sarvam/tts        JSON { text, lang, fast? }   -> audio/mpeg   (Bulbul v3; fast: v4 Flash)
  *   POST /api/sarvam/translate  JSON { text, to }            -> { text }     (Sarvam Translate, from English)
  *   POST /api/sarvam/stt        raw audio body (webm/mp4/…)  -> { transcript, english, language }
  *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English)
@@ -15,6 +15,7 @@
  * Environment (server-side only, no VITE_ prefix):
  *   SARVAM_API_KEY      from https://dashboard.sarvam.ai (required)
  *   SARVAM_SPEAKER      optional Bulbul v3 voice, e.g. kavya, shubh (default: Sarvam's default voice)
+ *   SARVAM_SPEAKER_V4   optional Bulbul v4 Flash voice for the guide's replies (default: Sarvam's default voice)
  *   ALLOWED_ORIGIN      optional, e.g. https://vizag-city.vercel.app (default: same host only)
  *   SARVAM_DAILY_LIMIT_TTS / _TRANSLATE / _STT / _CHAT   optional caps per instance (default 400 / 400 / 300 / 1500)
  *
@@ -81,20 +82,28 @@ async function tts(request, key) {
   if (!LANGS.has(lang)) return json(400, { error: 'Unsupported language.' });
   if (!spend('tts')) return json(429, { error: 'Daily narration cap of this server reached.' });
 
-  const speaker = (process.env.SARVAM_SPEAKER || '').trim();
-  const res = await fetch(`${UPSTREAM}/text-to-speech`, {
-    method: 'POST',
-    headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text,
-      language_code: lang,
-      model: 'bulbul:v3',
-      ...(speaker ? { speaker } : {}),
-      pace: 0.95,
-      speech_sample_rate: 24000,
-      output_audio_codec: 'mp3',
-    }),
-  });
+  // fast: the guide's spoken replies on Bulbul v4 Flash (measured 1.7-2.3 s against v3's 3.4-4.8 s for a 212-character
+  // Telugu reply, and Rs 20 against Rs 30 per 10,000 characters). Narration stays on v3, the voice it was made in.
+  const fast = body?.fast === true;
+  const synth = (model) => {
+    const speaker = (model === 'bulbul:v3' ? process.env.SARVAM_SPEAKER : process.env.SARVAM_SPEAKER_V4 || '')?.trim();
+    return fetch(`${UPSTREAM}/text-to-speech`, {
+      method: 'POST',
+      headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        language_code: lang,
+        model,
+        ...(speaker ? { speaker } : {}),
+        pace: 0.95,
+        speech_sample_rate: 24000,
+        output_audio_codec: 'mp3',
+      }),
+    });
+  };
+  let res = await synth(fast ? 'bulbul:v4-flash' : 'bulbul:v3');
+  // If v4 Flash refuses (a speaker it lacks, an outage), the reply is still spoken, in v3.
+  if (fast && !res.ok && res.status !== 429) res = await synth('bulbul:v3');
   if (!res.ok) return upstreamError(res, 'Text-to-speech');
   const data = await res.json();
   const audio = data?.audios?.[0];

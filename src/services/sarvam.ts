@@ -52,8 +52,9 @@ export async function translate(text: string, to: Exclude<NarrationLang, 'en-IN'
   return ((await res.json()) as { text: string }).text;
 }
 
-export async function speak(text: string, lang: NarrationLang, signal?: AbortSignal): Promise<Blob> {
-  const res = await postJson('tts', { text, lang }, signal);
+/** `fast`: Bulbul v4 Flash, about twice as quick to answer, for the guide's live replies (see api/sarvam.js). */
+export async function speak(text: string, lang: NarrationLang, signal?: AbortSignal, fast = false): Promise<Blob> {
+  const res = await postJson('tts', fast ? { text, lang, fast } : { text, lang }, signal);
   return res.blob();
 }
 
