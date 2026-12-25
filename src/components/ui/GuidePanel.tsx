@@ -3,6 +3,7 @@ import { getLandmark } from '../../data/landmarks';
 import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
 import { chunkText, SarvamError, speak } from '../../services/sarvam';
+import { playClip, type Clip } from '../../services/voicePlayer';
 import { useCityStore } from '../../store/useCityStore';
 import { CloseIcon } from './icons';
 import { JourneyList } from './PlanTab';
@@ -19,12 +20,12 @@ const EXAMPLES = ['గాజువాక నుండి రుషికొం�
 
 /** Plays a reply aloud with Bulbul, piece by piece; returns a stop function. */
 function useVoice() {
-  const audio = useRef<HTMLAudioElement | null>(null);
+  const clip = useRef<Clip | null>(null);
   const run = useRef(0);
   const stop = () => {
     run.current++;
-    audio.current?.pause();
-    audio.current = null;
+    clip.current?.stop();
+    clip.current = null;
   };
   const say = async (text: string) => {
     stop();
@@ -34,14 +35,10 @@ function useVoice() {
       const blob = await speak(part, lang);
       if (mine !== run.current) return;
       const url = URL.createObjectURL(blob);
-      const a = new Audio(url);
-      audio.current = a;
-      await new Promise<void>((done) => {
-        a.onended = a.onerror = () => done();
-        a.play().catch(() => done());
-      });
+      clip.current = playClip(url);
+      const end = await clip.current.done;
       URL.revokeObjectURL(url);
-      if (mine !== run.current) return;
+      if (mine !== run.current || end === 'stopped') return;
     }
   };
   useEffect(() => stop, []);

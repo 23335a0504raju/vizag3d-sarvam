@@ -1,12 +1,13 @@
 import type { Landmark } from '../types';
 import { narration, NARRATION_LANGS, type NarrationLang } from './sarvam';
+import { playClip, type Clip } from './voicePlayer';
 
 /**
  * The cinematic tour's narrator: at each landmark it plays the landmark's story (Bulbul, pre-made where possible) in
  * the language picked in the landmark panel, and the camera keeps circling until the story ends.
  */
 let run = 0;
-let current: HTMLAudioElement | null = null;
+let current: Clip | null = null;
 
 export const tourLang = (): NarrationLang => {
   const v = localStorage.getItem('vizag.narrationLang');
@@ -15,7 +16,7 @@ export const tourLang = (): NarrationLang => {
 
 export function stopTourVoice() {
   run++;
-  current?.pause();
+  current?.stop();
   current = null;
 }
 
@@ -27,12 +28,8 @@ export async function narrateStop(l: Landmark): Promise<void> {
     const n = await narration(l, tourLang());
     for (const url of n.urls) {
       if (mine !== run) return;
-      const audio = new Audio(url);
-      current = audio;
-      await new Promise<void>((done) => {
-        audio.onended = audio.onerror = audio.onpause = () => done();
-        audio.play().catch(() => done());
-      });
+      current = playClip(url);
+      if ((await current.done) !== 'ended') return;
     }
   } catch {
     /* no voice: the tour carries on silently */

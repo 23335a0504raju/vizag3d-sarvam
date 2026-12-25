@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { narration, NARRATION_LANGS, SarvamError, type Narration, type NarrationLang } from '../../services/sarvam';
+import { playClip, type Clip } from '../../services/voicePlayer';
 import type { Landmark } from '../../types';
 
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
@@ -21,12 +22,12 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
   const [error, setError] = useState<string>();
   const [story, setStory] = useState<Narration>();
   const [part, setPart] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = useRef<Clip | null>(null);
   const runRef = useRef(0); // bumps on every stop, so a slow build can't start playing after it
 
   const stop = () => {
     runRef.current += 1;
-    audioRef.current?.pause();
+    audioRef.current?.stop();
     audioRef.current = null;
     setStatus('idle');
     setStory(undefined);
@@ -49,21 +50,25 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
       setPart(0);
       return;
     }
-    const audio = new Audio(n.urls[i]);
-    audioRef.current = audio;
+    const clip = playClip(n.urls[i]);
+    audioRef.current = clip;
     setPart(i);
-    audio.onended = () => playFrom(n, i + 1, run);
-    audio.onerror = () => {
-      setError('The audio could not be played.');
-      stop();
-    };
-    audio.play().then(
-      () => setStatus('playing'),
-      () => {
-        // Autoplay refused (rare: this runs from a tap) — leave it paused so the next tap resumes.
-        setStatus('paused');
-      },
-    );
+    setStatus('playing');
+    void clip.done.then((end) => {
+      if (run !== runRef.current) return;
+      if (end === 'ended') playFrom(n, i + 1, run);
+      else if (end === 'refused') setStatus('paused'); // the browser wants a tap: Resume plays it
+      else if (end === 'error') {
+        setError('The audio could not be played.');
+        stop();
+      } else {
+        // Another voice (the guide, the tour) took over the speaker.
+        audioRef.current = null;
+        setStatus('idle');
+        setStory(undefined);
+        setPart(0);
+      }
+    });
   };
 
   const toggle = async () => {
@@ -74,9 +79,9 @@ export function Narrator({ landmark, active }: { landmark: Landmark; active: boo
       setStatus('paused');
       return;
     }
-    if (status === 'paused' && audio) {
-      await audio.play().catch(() => undefined);
-      setStatus('playing');
+    if (status === 'paused' && audio && story) {
+      if (audio.paused && !(await audio.resume())) playFrom(story, part, runRef.current);
+      else setStatus('playing');
       return;
     }
     if (status === 'loading') return;

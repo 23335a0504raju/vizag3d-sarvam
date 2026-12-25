@@ -61,14 +61,15 @@ type State = 'idle' | 'asking' | 'recording' | 'working';
 /**
  * Calls `onQuiet` once the speaker has said something and then been quiet for SILENCE_MS. The level that counts as
  * speech is set from the first 300 ms (the room's own noise), so a noisy street needs a louder voice than a quiet room.
+ * `ctx` must be made inside the tap: iPhone Safari starts an AudioContext made after an await suspended, and a
+ * suspended one reads pure silence (the mic would then always run the full 8 s).
  */
-function watchSilence(stream: MediaStream, onQuiet: () => void): () => void {
-  let ctx: AudioContext;
-  try {
-    ctx = new AudioContext();
-  } catch {
-    return () => undefined;
-  }
+/** Loudest room noise (RMS) the floor may take; speech is three times the floor. Noisy street mics measure ~0.01-0.03. */
+const MAX_FLOOR = 0.04;
+
+function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuiet: () => void): () => void {
+  if (!ctx) return () => undefined;
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
   ctx.createMediaStreamSource(stream).connect(analyser);
@@ -85,7 +86,9 @@ function watchSilence(stream: MediaStream, onQuiet: () => void): () => void {
     const level = Math.sqrt(sum / buf.length);
     const now = performance.now();
     if (now - started < 300) {
-      floor = (floor * samples + level) / ++samples;
+      // Skip the zeros before the stream flows. Capped: someone who starts talking at once would otherwise set the
+      // "room noise" to their own voice, and nothing after it would count as speech (the mic then ran the full 8 s).
+      if (level > 0.0005) floor = Math.min(MAX_FLOOR, (floor * samples + level) / ++samples);
       return;
     }
     const speech = level > Math.max(0.012, floor * 3);
@@ -124,10 +127,18 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
 
   const start = async () => {
     setState('asking');
+    // Made before the first await, while this still counts as the user's tap (see watchSilence).
+    let ctx: AudioContext | undefined;
+    try {
+      ctx = new AudioContext();
+    } catch {
+      ctx = undefined;
+    }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     } catch {
+      void ctx?.close().catch(() => undefined);
       setState('idle');
       onError('Microphone access was refused. Allow it in the browser to search by voice.');
       return;
@@ -137,7 +148,7 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    const stopListening = watchSilence(stream, () => rec.state === 'recording' && rec.stop());
+    const stopListening = watchSilence(ctx, stream, () => rec.state === 'recording' && rec.stop());
     rec.onstop = async () => {
       window.clearTimeout(timerRef.current);
       stopListening();
