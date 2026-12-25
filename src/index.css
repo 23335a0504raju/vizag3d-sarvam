@@ -22,6 +22,12 @@
 }
 
 @layer base {
+  :root {
+    /* The right-hand slot (a card or the guide) on a wide screen: narrower on a laptop, so the map keeps most of it.
+       --slot-clear is how far from the right edge the rail and the landmark strip stay while the slot is taken. */
+    --sheet-w: clamp(340px, 29vw, 420px);
+    --slot-clear: calc(var(--sheet-w) + 36px);
+  }
   html {
     scroll-behavior: smooth;
   }

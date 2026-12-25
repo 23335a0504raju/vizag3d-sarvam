@@ -8,7 +8,7 @@ import {
 } from '../../geo/config';
 import { onUsageChange } from '../../services/quota';
 import { servicesStatus, usageGuards } from '../../services/registry';
-import { useCityStore, type DataSources } from '../../store/useCityStore';
+import { selectSlotTaken, useCityStore, type DataSources } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { CloseIcon } from './icons';
 
@@ -30,7 +30,7 @@ export function DataPanel() {
   const toggleOutlines = useCityStore((s) => s.toggleOutlines);
   const buildingData = useCityStore((s) => s.buildingData);
   const toggleBuildingData = useCityStore((s) => s.toggleBuildingData);
-  const isDrawerOpen = useCityStore((s) => s.isDrawerOpen || s.busRoute !== null || s.busStop !== null || s.mappedRoute !== null || s.mappedStop !== null);
+  const slotTaken = useCityStore(selectSlotTaken);
 
   const usageVersion = useSyncExternalStore(onUsageChange, () => usageGuards.map((g) => g.usedToday()).join(','));
   const [proxyUsage, setProxyUsage] = useState<Record<string, { used: number; limit: number }> | null>(null);
@@ -55,8 +55,8 @@ export function DataPanel() {
       data-panel
       role="dialog"
       aria-label="Map data"
-      className={`glass-dark thin-scrollbar outline-none absolute top-[84px] right-2.5 bottom-[104px] z-[21] w-[min(360px,calc(100%-20px))] animate-[pop_0.25s_var(--ease-out-soft)] overflow-y-auto rounded-[24px] p-4 md:top-[96px] md:right-[84px] md:bottom-auto md:max-h-[calc(100%-190px)] ${
-        isDrawerOpen ? 'md:right-[524px]' : ''
+      className={`glass-dark thin-scrollbar outline-none absolute top-[84px] right-2.5 bottom-[104px] z-[21] w-[min(360px,calc(100%-20px))] animate-[pop_0.25s_var(--ease-out-soft)] overflow-y-auto rounded-[24px] p-4 md:top-[96px]  md:bottom-auto md:max-h-[calc(100%-190px)] ${
+        slotTaken ? 'md:right-[calc(var(--slot-clear)+64px)]' : 'md:right-[84px]'
       }`}
     >
       <div className="mb-2 flex items-center justify-between">

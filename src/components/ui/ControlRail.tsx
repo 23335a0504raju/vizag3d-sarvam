@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from 'react';
-import { useCityStore } from '../../store/useCityStore';
+import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
 import { BuildingIcon, BusIcon, ControlIcon, DiscoverIcon, TourIcon, WalkIcon, LayersIcon, LensIcon, OrbitIcon, ResetIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 
 interface RailButton {
@@ -20,7 +20,7 @@ interface RailButton {
 export function ControlRail() {
   const isExploring = useCityStore((s) => s.isExploring);
   // The landmark drawer and the bus route panel take the same place on the right.
-  const isDrawerOpen = useCityStore((s) => s.isDrawerOpen || s.busRoute !== null || s.busStop !== null || s.mappedRoute !== null || s.mappedStop !== null);
+  const slotTaken = useCityStore(selectSlotTaken);
   const autoRotate = useCityStore((s) => s.autoRotate);
   const lens = useCityStore((s) => s.lens);
   const dataPanelOpen = useCityStore((s) => s.dataPanelOpen);
@@ -69,8 +69,8 @@ export function ControlRail() {
     <div
       aria-hidden={!isExploring}
       inert={!isExploring}
-      className={`glass max-md:no-scrollbar absolute right-2.5 bottom-[104px] z-[6] flex flex-col max-md:max-h-[calc(100svh-180px)] max-md:overflow-y-auto gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:right-6 md:bottom-auto md:-translate-y-1/2 ${
-        isDrawerOpen ? 'max-md:pointer-events-none max-md:opacity-0 md:right-[464px]' : ''
+      className={`glass max-md:no-scrollbar absolute right-2.5 bottom-[104px] z-[6] flex flex-col max-md:max-h-[calc(100svh-180px)] max-md:overflow-y-auto gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
+        slotTaken ? 'max-md:pointer-events-none max-md:opacity-0 md:right-(--slot-clear)' : 'md:right-6'
       } ${isExploring ? 'opacity-100' : 'pointer-events-none translate-x-4 opacity-0'}`}
     >
       {groups.map((group, gi) => (

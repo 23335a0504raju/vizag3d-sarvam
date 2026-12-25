@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLocalPlaces, type LocalPlaces } from '../../services/localPlaces';
 import type { Place } from '../../services/types';
-import { useCityStore } from '../../store/useCityStore';
+import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { CloseIcon } from './icons';
 import { LoadError } from './LoadError';
@@ -49,7 +49,7 @@ export function DiscoverPanel() {
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, open && isExploring);
   // The card or bus sheet on the right: beside this panel on a wide screen, instead of it on a phone.
-  const sheetOpen = useCityStore((s) => s.isDrawerOpen || s.busRoute !== null || s.busStop !== null || s.mappedRoute !== null || s.mappedStop !== null);
+  const slotTaken = useCityStore(selectSlotTaken);
 
   if (!open || !isExploring) return null;
   const kinds = group === 'all' ? GROUPS.flatMap((g) => g.kinds).filter((k) => !['Hospital', 'Place of worship'].includes(k)) : GROUPS.find((g) => g.id === group)!.kinds;
@@ -68,7 +68,7 @@ export function DiscoverPanel() {
       data-panel
       aria-label="Discover places"
       className={`glass thin-scrollbar pointer-events-auto absolute right-[72px] bottom-[104px] left-2.5 z-[9] max-h-[56svh] overflow-y-auto rounded-[20px] p-4 outline-none md:top-1/2 md:bottom-auto md:left-auto md:max-h-[70svh] md:w-[320px] md:-translate-y-1/2 ${
-        sheetOpen ? 'max-md:hidden md:right-[528px]' : 'md:right-[88px]'
+        slotTaken ? 'max-md:hidden md:right-[calc(var(--slot-clear)+64px)]' : 'md:right-[88px]'
       }`}
     >
       <div className="flex items-center justify-between gap-2">

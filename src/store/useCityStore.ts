@@ -498,3 +498,24 @@ export const useCityStore = create<CityState>((set, get) => ({
 
   setWorldVisible: (isWorldVisible) => set({ isWorldVisible }),
 }));
+
+/**
+ * A card on the right (landmark, bus route, bus stop, mapped route or stop). On a wide screen these and the guide share
+ * one slot on the right; on a phone they are bottom sheets. Only one shows at a time.
+ */
+export const selectSheetOpen = (s: CityState) =>
+  s.isDrawerOpen || s.busRoute !== null || s.busStop !== null || s.mappedRoute !== null || s.mappedStop !== null;
+
+/** The right-hand slot is taken (a card or the guide): the rail, the landmark strip and the popovers move beside it. */
+export const selectSlotTaken = (s: CityState) => s.guideOpen || selectSheetOpen(s);
+
+/** Which card is open, so a different landmark or route counts as a new card. */
+const sheetKey = (s: CityState) =>
+  selectSheetOpen(s) ? `${s.isDrawerOpen ? s.selectedLandmarkId : ''}|${s.busRoute}|${s.busStop}|${s.mappedRoute}|${s.mappedStop}` : '';
+
+// A card that opens (from the map, search, or one of the guide's own tools) takes the slot: the guide folds to its bar,
+// conversation kept. Opening the guide again only hides the card, so its landmark and route line stay on the map.
+useCityStore.subscribe((s, prev) => {
+  const key = sheetKey(s);
+  if (s.guideOpen && prev.guideOpen && key && key !== sheetKey(prev)) useCityStore.setState({ guideOpen: false });
+});

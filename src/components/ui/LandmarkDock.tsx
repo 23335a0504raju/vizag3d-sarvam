@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react';
 import { CATEGORIES } from '../../data/categories';
 import { LANDMARKS } from '../../data/landmarks';
 import { CloseIcon } from './icons';
-import { useCityStore } from '../../store/useCityStore';
+import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
 import { scrollBehavior } from '../../utils/scroll';
 
 /** Bottom dock: one slim quick-jump row of the landmarks (narrowed by the category picked in the About section). */
 export function LandmarkDock() {
   const isExploring = useCityStore((s) => s.isExploring);
-  const isDrawerOpen = useCityStore((s) => s.isDrawerOpen || s.busRoute !== null || s.busStop !== null || s.mappedRoute !== null || s.mappedStop !== null);
+  const slotTaken = useCityStore(selectSlotTaken);
   // On phones a card takes the strip's place, so the two don't stack up over the map.
   const hasCard = useCityStore((s) => s.busesOn || s.place !== null || s.pickedBuilding !== null);
   const night = useCityStore((s) => s.timeOfDay === 'night');
@@ -37,7 +37,7 @@ export function LandmarkDock() {
       aria-label="Landmarks"
       inert={!isExploring}
       className={`pointer-events-none absolute inset-x-0 bottom-6 z-[6] flex justify-center px-3 transition-all duration-700 ease-[var(--ease-out-soft)] sm:bottom-7 sm:px-4 ${
-        isDrawerOpen ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-[464px]' : ''
+        slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-(--slot-clear)' : ''
       } ${isExploring ? 'opacity-100' : 'translate-y-5 opacity-0'} ${hasCard ? 'max-md:invisible' : ''} ${street ? 'invisible opacity-0' : ''}`}
     >
       <div className={`glass-nav ${night ? 'glass-nav-night' : ''} max-w-full rounded-[16px] p-1 ${isExploring ? 'pointer-events-auto' : ''}`}>

@@ -197,7 +197,7 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
       title={label}
       aria-pressed={state === 'recording'}
       className={`tap grid place-items-center rounded-full transition-colors duration-200 ${className ?? 'absolute top-1/2 right-1.5 h-7 w-7 -translate-y-1/2'} ${
-        state === 'recording' ? 'animate-pulse bg-primary text-white' : 'text-ink/65 hover:bg-ink/[0.07] hover:text-ink'
+        state === 'recording' ? 'animate-pulse bg-danger text-white' : 'text-ink/65 hover:bg-ink/[0.07] hover:text-ink'
       }`}
     >
       {state === 'working' || state === 'asking' ? (

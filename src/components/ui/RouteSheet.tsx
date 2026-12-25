@@ -22,7 +22,8 @@ export function RouteSheet() {
   const isExploring = useCityStore((s) => s.isExploring);
   const busStop = useCityStore((s) => s.busStop);
   // A stop's panel lies over this one; the route stays selected and drawn.
-  const open = route !== null && busStop === null && busesOn && isExploring;
+  const guideOpen = useCityStore((s) => s.guideOpen);
+  const open = route !== null && busStop === null && busesOn && isExploring && !guideOpen;
 
   const [data, setData] = useState<{ schedule: BusSchedule; timetable: Timetable }>();
   const [failed, setFailed] = useState(false);
@@ -53,7 +54,7 @@ export function RouteSheet() {
       aria-hidden={!open}
       inert={!open}
       data-sheet={size}
-      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${SHEET_HEIGHT[size]} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-[420px] md:rounded-[32px] ${
+      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${SHEET_HEIGHT[size]} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >
