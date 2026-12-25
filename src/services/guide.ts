@@ -7,6 +7,7 @@ import { routing } from './registry';
 import { runRoute } from './routeRunner';
 import type { TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
+import { unbackedNumbers } from './groundedNumbers';
 import { SarvamError } from './sarvam';
 import { loadTimetable } from './timetable';
 
@@ -272,12 +273,23 @@ const TOOL_LIST = Object.entries(TOOLS)
 
 const LANG_NAMES = { 'te-IN': 'Telugu (Telugu script)', 'hi-IN': 'Hindi (Devanagari script)', 'en-IN': 'English' } as const;
 
+/** Said instead when the model keeps stating numbers no tool gave it. */
+const NOT_FOUND = {
+  'te-IN': 'క్షమించండి, ఆ వివరాలు ఇప్పుడు నాకు దొరకలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+  'hi-IN': 'माफ़ कीजिए, अभी मुझे यह जानकारी नहीं मिल पाई। कृपया फिर से पूछिए।',
+  'en-IN': "Sorry, I couldn't get that information just now. Please try again.",
+} as const;
+
+/** A failed tool's result: the error, and a reminder that nothing may be made up in its place. */
+const failed = (error: string) => ({ error, note: 'Nothing was found or calculated. Tell the user you could not get it; do not estimate any distance, time, fare or number.' });
+
 function systemPrompt(lang: keyof typeof LANG_NAMES): string {
   return [
     'You are "Vizag Guide", a friendly local guide inside a 3D map app of Visakhapatnam (Vizag), Andhra Pradesh, India.',
     `Current time in Vizag: ${formatClock(realClock())} IST.`,
     `The user's latest message is in ${LANG_NAMES[lang]}: reply only in ${LANG_NAMES[lang]}. Pass place names to tools in English.`,
-    'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis.',
+    'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
+    'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
     routing
       ? 'When the user asks about going on foot, by cycle, car, bike, scooter, auto or taxi, or how far or how long the road is, call get_directions (walk, cycle or drive) instead of plan_bus_trip, and give the distance and time it returns. Use plan_bus_trip for buses, or when no way of travelling is named.'
@@ -326,9 +338,11 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
   const cards: GuideCard[] = [];
   const lang = replyLanguage(text);
   let nudged = false;
-  for (let round = 0; round < 5; round++) {
+  let corrected = false;
+  const system = systemPrompt(lang);
+  for (let round = 0; round < 6; round++) {
     // Round 0 must call a tool: answering from memory, the model invented landmark facts (a "1920s British park").
-    const { message } = await chat([{ role: 'system', content: systemPrompt(lang) }, ...history], round === 0, signal);
+    const { message } = await chat([{ role: 'system', content: system }, ...history], round === 0, signal);
     history.push({ role: 'assistant', content: message.content ?? null, ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}) });
     if (!message.tool_calls?.length) {
       const answer = (message.content ?? '').trim();
@@ -338,6 +352,19 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
         history.pop();
         history.push({ role: 'system', content: `Now answer the user in two to four plain spoken sentences in ${LANG_NAMES[lang]}. No JSON, no tool calls.` });
         continue;
+      }
+      // Numbers no tool returned are refused: once the model said "15 km, 20 minutes" after the map service failed.
+      const sources = [system, ...history.filter((m) => m.role === 'tool' || m.role === 'user').map((m) => m.content ?? '')];
+      const unbacked = unbackedNumbers(answer, sources);
+      if (unbacked.length) {
+        if (!corrected) {
+          corrected = true;
+          history.pop();
+          history.push({ role: 'system', content: `Your answer stated ${unbacked.join(', ')}, which no tool returned. Answer again in ${LANG_NAMES[lang]} using only numbers from the tool results; if a tool failed, say you could not get that information, with no numbers for it.` });
+          continue;
+        }
+        history[history.length - 1] = { role: 'assistant', content: NOT_FOUND[lang] };
+        return { history: history.filter((m) => m.role !== 'system'), answer: NOT_FOUND[lang], cards };
       }
       return { history: history.filter((m) => m.role !== 'system'), answer, cards };
     }
@@ -350,6 +377,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
       } catch (e) {
         result = { error: e instanceof Error ? e.message : String(e) };
       }
+      if (result && typeof result === 'object' && 'error' in result) result = failed(String((result as { error: unknown }).error));
       history.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
     }
   }
