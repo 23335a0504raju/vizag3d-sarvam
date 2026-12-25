@@ -21,6 +21,7 @@ import { Navbar } from './components/ui/Navbar';
 import { PinLabel } from './components/ui/PinLabel';
 import { RouteSheet } from './components/ui/RouteSheet';
 import { StopSheet } from './components/ui/StopSheet';
+import { SiteFooter } from './components/ui/SiteFooter';
 import { StreetPad } from './components/ui/StreetPad';
 import { MappedSheet } from './components/ui/MappedSheet';
 import { BusLinks } from './components/ui/BusLinks';
@@ -98,23 +99,7 @@ export default function App() {
         <AboutSection />
         <AttractionsSection />
         <BuilderSection />
-        <footer className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-5 border-t border-ink/10 px-[18px] py-9 text-[13px] text-ink/70 sm:px-[clamp(20px,6vw,96px)]">
-          <span>
-            © Vizag 3D · An interactive 3D map of Visakhapatnam ·{' '}
-            <a href="#builder" className="font-semibold text-ink/70 hover:text-primary hover:underline">
-              Built by Raju Chowdavada
-            </a>
-          </span>
-          <span className="max-w-[720px]">
-            Map data, roads, landmark coordinates and building footprints © OpenStreetMap contributors (ODbL). Additional
-            footprints: Microsoft Global ML Building Footprints (CDLA-Permissive-2.0) and Google Open Buildings v3 (CC BY 4.0).
-            Building heights: Google Open Buildings
-            2.5D Temporal (CC BY 4.0). Terrain: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space
-            GmbH 2014-2018, provided under COPERNICUS by the EU and ESA. Imagery and Cesium ion layers are credited on the map.
-            Photos: Wikimedia Commons, credited on each landmark. Bus timetables, stops and live positions (unofficial): reclaim.city,
-            github.com/reclaimchennai/apsrtc (ODbL), collected from APSRTC’s Live Track app. Population density (Control Room): Meta High Resolution Population Density Maps, Meta Data for Good and CIESIN Columbia University (CC BY 4.0).
-          </span>
-        </footer>
+        <SiteFooter />
       </main>
       <LoadingScreen />
     </>
