@@ -56,14 +56,42 @@ interface Resolved {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Finds a named place: a landmark first, then a bus stop of that exact name, then the OSM place index, then any stop. */
+/**
+ * What people in Vizag call a place, mapped to its name in the data. "Complex" is the RTC Complex (Dwaraka bus
+ * station); asked for buses "to Complex", the guide matched "Thotlakonda Buddhist Complex" instead.
+ */
+const ALIASES: Record<string, string> = {
+  complex: 'RTC Complex',
+  'bus complex': 'RTC Complex',
+  'rtc bus stand': 'RTC Complex',
+  'dwaraka bus station': 'RTC Complex',
+  'dwarakanagar bus station': 'RTC Complex',
+  'dwaraka nagar bus station': 'RTC Complex',
+};
+
+/** Words that say what kind of place it is, not which: on their own they must not pick a landmark. */
+const GENERIC = new Set('the a of at in near to beach beaches museum park temple complex memorial sanctuary buddhist sea hill hills area road bus stop station'.split(' '));
+
+/** True when the query names a landmark only in part ("Thotlakonda" for "Thotlakonda Buddhist Complex"), by a distinctive word. */
+function partlyNames(q: string, l: Landmark): boolean {
+  if (!q.split(' ').some((w) => !GENERIC.has(w))) return false;
+  return [l.name, l.shortName].some((n) => norm(n).includes(q) || (q.length > 5 && q.includes(norm(n))));
+}
+
+/**
+ * Finds a named place: a landmark of that exact name, then a bus stop of that exact name, then a landmark named in
+ * part, then the OSM place index, then any stop.
+ */
 async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
-  const q = norm(name);
-  if (!q) return undefined;
-  const lm = LANDMARKS.find((l) => [l.name, l.shortName, l.id].some((n) => norm(n) === q)) ?? LANDMARKS.find((l) => [l.name, l.shortName].some((n) => norm(n).includes(q) || (q.length > 5 && q.includes(norm(n)))));
-  if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
+  const asked = norm(name);
+  if (!asked) return undefined;
+  const q = norm(ALIASES[asked] ?? asked);
+  const exactLm = LANDMARKS.find((l) => [l.name, l.shortName, l.id].some((n) => norm(n) === q));
+  if (exactLm) return { label: exactLm.name, location: exactLm.location, landmark: exactLm, kind: 'landmark' };
   const exactStop = schedule?.places().find((p) => norm(p.name) === q);
   if (exactStop) return { label: exactStop.name, location: exactStop, stop: exactStop, kind: 'bus stop' };
+  const lm = LANDMARKS.find((l) => partlyNames(q, l));
+  if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
   try {
     const hit = (await loadLocalPlaces()).search(name, 1)[0];
     if (hit) return { label: hit.name, location: hit.location, kind: hit.kind ?? 'place' };
@@ -144,7 +172,7 @@ const TOOLS: Record<string, Tool> = {
       type: 'object',
       properties: {
         from: { type: 'string', description: 'Start: a place, area, landmark or bus stop name in English, e.g. "Gajuwaka"' },
-        to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda"' },
+        to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda". In Vizag "Complex" means RTC Complex, the main bus station.' },
         leave_at: { type: 'string', description: 'Optional departure time, 24-hour "HH:MM" IST; omit for now' },
       },
       required: ['from', 'to'],
@@ -153,8 +181,8 @@ const TOOLS: Record<string, Tool> = {
       const [schedule, timetable] = await Promise.all([loadBuses(), loadTimetable()]);
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
       if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
-      const from = endpointFor(a, str(args.from), schedule);
-      const to = endpointFor(b, str(args.to), schedule);
+      const from = endpointFor(a, ALIASES[norm(str(args.from))] ?? str(args.from), schedule);
+      const to = endpointFor(b, ALIASES[norm(str(args.to))] ?? str(args.to), schedule);
       if (!from.stops.length || !to.stops.length) return { error: `No bus stop within 1.2 km of ${!from.stops.length ? a.label : b.label}.` };
       const minute = parseTime(args.leave_at) ?? Math.floor(realClock());
       const result = plan(timetable, schedule, from, to, minute);
@@ -297,6 +325,8 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'You are "Vizag Guide", a friendly local guide inside a 3D map app of Visakhapatnam (Vizag), Andhra Pradesh, India.',
     `Current time in Vizag: ${formatClock(realClock())} IST.`,
     `The user's latest message is in ${LANG_NAMES[lang]}: reply only in ${LANG_NAMES[lang]}. Pass place names to tools in English.`,
+    lang === 'en-IN' ? '' : `In your reply write every place name in ${LANG_NAMES[lang]} letters, never in English letters or half in each.`,
+    'In Vizag "Complex" means RTC Complex, the main bus station at Dwaraka Nagar.',
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
     'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
