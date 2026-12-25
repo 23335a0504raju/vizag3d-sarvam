@@ -23,7 +23,9 @@ export function RouteSheet() {
   const busStop = useCityStore((s) => s.busStop);
   // A stop's panel lies over this one; the route stays selected and drawn.
   const guideOpen = useCityStore((s) => s.guideOpen);
-  const open = route !== null && busStop === null && busesOn && isExploring && !guideOpen;
+  // The route is drawn while the guide is open too (it shows routes itself), only the panel waits for it to close.
+  const drawn = route !== null && busStop === null && busesOn && isExploring;
+  const open = drawn && !guideOpen;
 
   const [data, setData] = useState<{ schedule: BusSchedule; timetable: Timetable }>();
   const [failed, setFailed] = useState(false);
@@ -58,7 +60,7 @@ export function RouteSheet() {
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >
-      {shown !== null && data && <Details key={shown} route={shown} open={open} {...data} />}
+      {shown !== null && data && <Details key={shown} route={shown} open={open} drawn={drawn} {...data} />}
       {shown !== null && !data && (failed ? <LoadError className="p-6">The bus timetable could not be loaded.</LoadError> : <p className="p-6 text-[13px] text-ink/65">Loading the timetable…</p>)}
       <SheetGrip size={size} onSize={setSize} />
       <SheetMore onSize={setSize} />
@@ -66,7 +68,7 @@ export function RouteSheet() {
   );
 }
 
-function Details({ route, open, schedule, timetable }: { route: number; open: boolean; schedule: BusSchedule; timetable: Timetable }) {
+function Details({ route, open, drawn, schedule, timetable }: { route: number; open: boolean; drawn: boolean; schedule: BusSchedule; timetable: Timetable }) {
   const offset = useCityStore((s) => s.busOffset);
   const speed = useCityStore((s) => s.busSpeed);
   const busTrip = useCityStore((s) => s.busTrip);
@@ -118,8 +120,8 @@ function Details({ route, open, schedule, timetable }: { route: number; open: bo
     };
   }, [schedule, direction, route, index]);
   useEffect(() => {
-    if (open) useCityStore.getState().setBusPath(path);
-  }, [open, path]);
+    if (drawn) useCityStore.getState().setBusPath(path);
+  }, [drawn, path]);
 
   const state = progress(trip, minute);
   const running = direction.trips.filter((t) => progress(t, minute).state === 'running').length;

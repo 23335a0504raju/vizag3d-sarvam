@@ -1,5 +1,5 @@
 import { getLandmark, LANDMARKS } from '../data/landmarks';
-import { useCityStore, type RouteEnd } from '../store/useCityStore';
+import { useCityStore, withGuideKept, type RouteEnd } from '../store/useCityStore';
 import type { Landmark, LonLat } from '../types';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces } from './localPlaces';
@@ -35,6 +35,7 @@ export type GuideCard =
   | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number }
   | { kind: 'place'; name: string; note: string }
   | { kind: 'landmark'; id: string }
+  | { kind: 'busRoute'; route: number; bus: string; name: string }
   | { kind: 'route'; from: string; to: string; mode: TravelMode; distanceM: number; durationS: number; ascentM?: number; attribution: string };
 
 export interface GuideTurn {
@@ -283,12 +284,14 @@ const TOOLS: Record<string, Tool> = {
   show_bus_route: {
     description: 'Show one city bus route on the 3D map by its number or code as the user gives it, with its stops and the buses running now. Only route numbers returned by plan_bus_trip or given by the user exist; never suggest other numbers.',
     parameters: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] },
-    run: async (args) => {
+    run: async (args, cards) => {
       const schedule = await loadBuses();
       const route = schedule.search(str(args.number))[0];
       if (route === undefined) return { error: `No route numbered ${args.number} in the open timetable.` };
-      useCityStore.getState().selectBusRoute(route);
+      // The route is drawn and framed with the guide kept open (its panel would fold the guide and hide the answer).
+      withGuideKept(() => useCityStore.getState().selectBusRoute(route));
       const r = schedule.routes[route];
+      cards.push({ kind: 'busRoute', route, bus: busNumber(r), name: r.name });
       return { bus: busNumber(r), route: r.name, trips_per_day: schedule.tripsPerDay(route), shown_on_map: true };
     },
   },

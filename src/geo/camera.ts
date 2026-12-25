@@ -224,9 +224,9 @@ export class CameraController {
 
   /**
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
-   * list and the route panel on wide screens, above the bottom sheet on phones.
+   * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number) {
+  frameRoute(points: LonLat[], height: number, guide = false) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -243,7 +243,7 @@ export class CameraController {
     const left = desktop && width >= 1024 ? LIST_PX : 0;
     const right = desktop ? PANEL_PX : 0;
     const top = 90;
-    const bottom = desktop ? 130 : tall * SHEET_SHARE;
+    const bottom = desktop ? 130 : tall * (guide ? GUIDE_SHARE : SHEET_SHARE);
     const aspect = width / Math.max(1, tall);
     const tanH = aspect >= 1 ? Math.tan(frustum.fov / 2) : Math.tan(frustum.fov / 2) * aspect;
     const tanV = tanH / aspect;
@@ -252,7 +252,7 @@ export class CameraController {
     const fitY = (spanY * Math.sin(CMath.toRadians(-pitch))) / (2 * tanV * Math.max(0.2, (tall - top - bottom) / tall));
     const range = Math.max(700, Math.max(fitX, fitY) * 1.3);
 
-    const pose = this.pose(centre, height, { heading: 0, pitch, range }, !desktop);
+    const pose = this.pose(centre, height, { heading: 0, pitch, range }, desktop ? false : guide ? 'guide' : true);
     if (desktop) {
       const metresPerPx = (2 * range * tanH) / width;
       pose.moveRight(((right - left) / 2) * metresPerPx);

@@ -541,7 +541,7 @@ export class GeoEngine {
       .then((points) => {
         if (this.destroyed || !points?.length) return;
         const mid = points[Math.floor(points.length / 2)];
-        this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat));
+        this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen);
       })
       .catch((e) => this.notice('mapped-buses', 'warning', `The mapped bus routes could not be loaded (${e instanceof Error ? e.message : String(e)}).`));
   }
@@ -550,7 +550,7 @@ export class GeoEngine {
     const points = await this.buses.routePoints(shapes);
     if (this.destroyed || !points.length) return;
     const mid = points[Math.floor(points.length / 2)];
-    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat));
+    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen);
   }
 
   /**

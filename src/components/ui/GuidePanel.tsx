@@ -5,7 +5,7 @@ import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../..
 import { chunkText, SarvamError, sayUrl, speak } from '../../services/sarvam';
 import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
-import { selectSheetOpen, useCityStore } from '../../store/useCityStore';
+import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyList } from './PlanTab';
 import { useVoiceCapture } from './VoiceSearch';
@@ -23,7 +23,7 @@ const EXAMPLES = [
   'గాజువాక నుండి ఆర్కే బీచ్‌కు బస్సు ఉందా?',
   'कैलासगिरी के बारे में बताइए',
   'Which bus goes from RK Beach to Simhachalam?',
-  routing ? 'How long is the walk from Kailasagiri to Tenneti Park?' : 'Show me bus route 28',
+  routing ? 'How long is the walk from Kailasagiri to Tenneti Park?' : 'Show me bus route 10K',
 ];
 
 /** Plays a reply aloud with Bulbul, piece by piece; returns a stop function. */
@@ -442,6 +442,31 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-semibold">{l.name}</span>
           <span className="block text-[12px] text-ink/60">Open its card on the map</span>
+        </span>
+        <ArrowIcon className="h-4 w-4 text-ink/30 group-hover:text-primary" />
+      </button>
+    );
+  }
+  if (card.kind === 'busRoute') {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          // Closing the guide shows the route panel; select the route again if another one was opened since.
+          const s = useCityStore.getState();
+          if (s.busRoute !== card.route) withGuideKept(() => s.selectBusRoute(card.route));
+          s.setGuideOpen(false);
+        }}
+        className={`${cardBox} group flex w-full items-center gap-3 text-left transition-shadow hover:shadow-[0_0_0_1px_rgba(14,107,168,0.4)]`}
+      >
+        <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-primary/[0.08] text-primary">
+          <BusIcon className="h-[18px] w-[18px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-semibold">
+            Bus {card.bus} <span className="font-medium text-ink/65">· {card.name}</span>
+          </span>
+          <span className="block text-[12px] text-ink/60">Open its stops and times</span>
         </span>
         <ArrowIcon className="h-4 w-4 text-ink/30 group-hover:text-primary" />
       </button>

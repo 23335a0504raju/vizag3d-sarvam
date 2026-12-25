@@ -538,9 +538,21 @@ export const selectSlotTaken = (s: CityState) => s.guideOpen || selectSheetOpen(
 const sheetKey = (s: CityState) =>
   selectSheetOpen(s) ? `${s.isDrawerOpen ? s.selectedLandmarkId : ''}|${s.busRoute}|${s.busStop}|${s.mappedRoute}|${s.mappedStop}` : '';
 
-// A card that opens (from the map, search, or one of the guide's own tools) takes the slot: the guide folds to its bar,
-// conversation kept. Opening the guide again only hides the card, so its landmark and route line stay on the map.
+// A card that opens (from the map or search) takes the slot: the guide folds to its bar, conversation kept. Opening the
+// guide again only hides the card, so its landmark and route line stay on the map. The guide's own tools open cards
+// without folding it (`withGuideKept`): it used to hide the answer the user was waiting for.
+let keepGuide = false;
 useCityStore.subscribe((s, prev) => {
   const key = sheetKey(s);
-  if (s.guideOpen && prev.guideOpen && key && key !== sheetKey(prev)) useCityStore.setState({ guideOpen: false });
+  if (!keepGuide && s.guideOpen && prev.guideOpen && key && key !== sheetKey(prev)) useCityStore.setState({ guideOpen: false });
 });
+
+/** Runs a store change that opens a card (a bus route) without folding the open guide; the card shows once it closes. */
+export function withGuideKept(change: () => void) {
+  keepGuide = true;
+  try {
+    change();
+  } finally {
+    keepGuide = false;
+  }
+}
