@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/prefetch';
 /**
  * OpenStreetMap land use for Vizag (public/data/landuse, built by scripts/data/build_landuse.py): the sea
  * from the OSM coastline and 17 land-use classes, in drawing order. Used by the drawn map (fills) and the
@@ -261,7 +262,7 @@ let loading: Promise<LanduseIndex | undefined> | undefined;
 export function loadLanduse(): Promise<LanduseIndex | undefined> {
   loading ??= (async () => {
     try {
-      const res = await fetch(URL);
+      const res = await fetchWithTimeout(URL);
       if (!res.ok) return undefined;
       return new LanduseIndex((await res.json()) as LanduseData);
     } catch (e) {

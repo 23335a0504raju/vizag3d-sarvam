@@ -1,4 +1,5 @@
 import type { LonLat } from '../../types';
+import { fetchWithTimeout } from '../../utils/prefetch';
 
 /**
  * Copernicus GLO-30 terrain for Vizag, pre-processed by scripts/data/build_terrain.py
@@ -77,7 +78,8 @@ async function fetchRetry(url: string): Promise<Response> {
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 1500 * 2 ** (attempt - 1)));
     try {
-      const res = await fetch(url);
+      // A stalled download (seen on a cold CDN edge) used to hang the loading screen at "Loading terrain" for good.
+      const res = await fetchWithTimeout(url);
       if (res.ok || res.status < 500) return res;
       last = new Error(`HTTP ${res.status}`);
     } catch (e) {

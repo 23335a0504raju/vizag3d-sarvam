@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/prefetch';
 /**
  * The OpenStreetMap road network (public/data/roads, built by scripts/data/build_roads.py), decoded once and
  * indexed on a grid so a map tile can find the roads that cross it. Used by the drawn map, which paints the
@@ -110,7 +111,7 @@ let loading: Promise<RoadsIndex> | undefined;
 /** The decoded road network (cached; rejects if the file can't be loaded). */
 export function loadRoads(): Promise<RoadsIndex> {
   loading ??= (async () => {
-    const res = await fetch(URL);
+    const res = await fetchWithTimeout(URL);
     if (!res.ok) throw new Error(`roads: HTTP ${res.status}`);
     return new RoadsIndex((await res.json()) as RoadsDoc);
   })();

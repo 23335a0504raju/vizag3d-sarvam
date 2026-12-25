@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/prefetch';
 /**
  * Land cover for ground the OpenStreetMap land use leaves blank: ESA WorldCover 2021 (CC BY 4.0), cut down and
  * cleared of everything OSM already paints by scripts/data/build_cover.py into an 8-bit PNG
@@ -79,7 +80,7 @@ let loading: Promise<CoverIndex> | undefined;
 
 export function loadCover(): Promise<CoverIndex> {
   loading ??= (async () => {
-    const res = await fetch(URL);
+    const res = await fetchWithTimeout(URL);
     if (!res.ok) throw new Error(`cover: HTTP ${res.status}`);
     const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' });
     const { width, height } = bitmap; // read before close(), which zeroes them

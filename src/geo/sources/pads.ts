@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/prefetch';
 /**
  * Building pads: the terrain is levelled under buildings on uneven ground, the way a real site is cut into a
  * slope. The data (scripts/data/build_pads.py) gives each pad's footprint and its ground height, the same
@@ -148,7 +149,7 @@ let loading: Promise<PadIndex | undefined> | undefined;
 export function loadPads(): Promise<PadIndex | undefined> {
   loading ??= (async () => {
     try {
-      const res = await fetch(URL);
+      const res = await fetchWithTimeout(URL);
       if (!res.ok) return undefined;
       return new PadIndex((await res.json()) as { pads: number[][] });
     } catch (e) {

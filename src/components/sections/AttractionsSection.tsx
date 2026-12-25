@@ -10,6 +10,7 @@ import { scrollToSection } from '../../utils/scroll';
 export function AttractionsSection() {
   const ref = useRef<HTMLElement>(null);
   const select = useCityStore((s) => s.selectLandmark);
+  const mapReady = useCityStore((s) => s.isSceneReady);
   useReveal(ref);
 
   return (
@@ -41,7 +42,8 @@ export function AttractionsSection() {
               className="reveal glass-edge group overflow-hidden rounded-[26px] bg-card p-[7px] text-left transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-1.5 hover:shadow-[0_0_0_1px_rgba(30,26,21,0.14),0_22px_44px_-14px_rgba(60,38,18,0.4)]"
             >
               <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] bg-paper-2">
-                {photo ? (
+                {/* Photos wait for the map: on a slow connection they took bandwidth from the terrain and buildings. */}
+                {photo && !mapReady ? null : photo ? (
                   <Photo
                     fallback={<span className="grid h-full place-items-center px-6 text-center text-[12.5px] text-ink/65">The photo could not be loaded</span>}
                     src={photo.src}

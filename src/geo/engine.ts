@@ -10,6 +10,7 @@ import {
   sampleTerrainMostDetailed,
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
+  SkyBox,
   TextureMagnificationFilter,
   TextureMinificationFilter,
   TextureUniform,
@@ -117,6 +118,8 @@ export class GeoEngine {
 
     this.widget = new CesiumWidget(container, {
       baseLayer: false,
+      // The star skybox is 870 kB of images that only show when looking up: added once the city is on screen.
+      skyBox: false,
       terrainProvider: new EllipsoidTerrainProvider(),
       creditContainer,
       shouldAnimate: false,
@@ -640,13 +643,22 @@ export class GeoEngine {
 
   // ---------------------------------------------------------------- loading
 
+  private addSkyBox() {
+    if (this.destroyed || this.widget.scene.skyBox) return;
+    this.widget.scene.skyBox = SkyBox.createEarthSkyBox();
+    this.widget.scene.requestRender();
+  }
+
   /** Progress after the setup stages comes from the real tile queues; the loader closes when they empty. */
   private watchTiles() {
     const { scene } = this.widget;
     const store = useCityStore.getState();
     let globeQueue = 0;
     this.disposers.push(scene.globe.tileLoadProgressEvent.addEventListener((q: number) => (globeQueue = q)));
-    this.loaderTimer = window.setTimeout(() => useCityStore.getState().setSceneReady(false), LOADER_TIMEOUT_MS);
+    this.loaderTimer = window.setTimeout(() => {
+      useCityStore.getState().setSceneReady(false);
+      this.addSkyBox();
+    }, LOADER_TIMEOUT_MS);
 
     let settledFrames = 0;
     this.disposers.push(
@@ -661,6 +673,7 @@ export class GeoEngine {
         if (settledFrames > 2) {
           window.clearTimeout(this.loaderTimer);
           store.setSceneReady(true);
+          this.addSkyBox();
         } else {
           scene.requestRender();
         }
