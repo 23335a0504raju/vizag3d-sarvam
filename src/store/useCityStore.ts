@@ -413,8 +413,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleBuses: () => {
     setPlayback(1);
     set((s) =>
-      // On a phone in the Control Room the buses are already on with the sheet folded away: the button shows it.
-      s.busesOn && !s.busSheet && s.control && window.matchMedia('(max-width: 767px)').matches
+      // In the Control Room the buses are already on with their panel folded away: the button shows it.
+      s.busesOn && !s.busSheet && s.control
         ? { busSheet: true }
         : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, busOffset: 0, busSpeed: 1 },
     );

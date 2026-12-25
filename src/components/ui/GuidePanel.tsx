@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, useId } from 'react';
 import { getLandmark } from '../../data/landmarks';
 import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
@@ -77,6 +77,8 @@ export function GuidePanel() {
   const open = useCityStore((s) => s.guideOpen);
   const setOpen = useCityStore((s) => s.setGuideOpen);
   const sheetOpen = useCityStore(selectSheetOpen);
+  // On a phone the bus sheet fills the bottom left; the launcher shrinks to its orb in the column beside it.
+  const busSheet = useCityStore((s) => s.busesOn && s.isExploring && !(s.control && !s.busSheet));
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -187,10 +189,11 @@ export function GuidePanel() {
         aria-label={empty ? 'Open Ask Vizag, the voice guide' : `Open Ask Vizag: ${lastReply?.text.slice(0, 80) ?? ''}`}
         className={`glass absolute right-3 bottom-[72px] z-[24] flex max-w-[min(360px,calc(100%-24px))] items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left transition-all duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35),0_14px_32px_-10px_rgba(16,42,72,0.45)] md:bottom-[88px] ${
           sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto md:right-(--slot-clear)' : 'md:right-6'
+        } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px] max-md:p-0.5' : ''
         } ${open ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
       >
         {open ? <span className="h-11 w-11 flex-none" /> : <VoiceOrb getActivity={busy ? activity : undefined} calm={0.35} className="w-11 flex-none" />}
-        <span className="min-w-0">
+        <span className={`min-w-0 ${busSheet && !sheetOpen ? 'max-md:hidden' : ''}`}>
           <span className="block text-[14px] leading-tight font-bold text-ink">
             Ask Vizag
             {!empty && <span className="ml-1.5 text-[11px] font-semibold text-primary">{busy ? 'thinking…' : 'reply'}</span>}
@@ -212,7 +215,7 @@ export function GuidePanel() {
         }`}
       >
         <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4">
-          <MiniOrb className="h-8 w-8" />
+          <MiniOrb className="h-9 w-9" />
           <div className="min-w-0 flex-1">
             <h2 className="text-[16px] leading-tight font-bold">Ask Vizag</h2>
             <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink/60">
@@ -288,7 +291,7 @@ export function GuidePanel() {
                 ) : (
                   <div key={i} data-msg="guide">
                     <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
-                      <MiniOrb className="h-4 w-4" />
+                      <MiniOrb className="h-[18px] w-[18px]" />
                       Ask Vizag
                     </p>
                     <p lang={replyLanguage(b.text).slice(0, 2)} className={`text-[14.5px] leading-relaxed ${b.error ? 'rounded-[14px] bg-danger/[0.07] px-3 py-2 text-danger' : 'text-ink'}`}>
@@ -307,7 +310,7 @@ export function GuidePanel() {
               {busy && (
                 <div role="status">
                   <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
-                    <MiniOrb className="h-4 w-4" />
+                    <MiniOrb className="h-[18px] w-[18px]" />
                     Ask Vizag
                   </p>
                   <span className="inline-flex items-center gap-1 py-1" aria-label="Thinking">
@@ -385,8 +388,25 @@ const PHASE: Record<Phase, { title: string; detail: string; action: string }> = 
 };
 
 /** A small still orb (CSS), for avatars and the header: one live WebGL orb on screen is enough. */
+/** Ask Vizag's mark: a speech bubble with a voice in it, on the sea-blue tile. Drawn here, sharp at 16-32 px. */
 function MiniOrb({ className = '' }: { className?: string }) {
-  return <span aria-hidden className={`inline-block flex-none rounded-full bg-[radial-gradient(circle_at_35%_30%,#b8ecff,#1683c9_48%,#0a2d52)] shadow-[0_2px_8px_-2px_rgba(22,131,201,0.6)] ${className}`} />;
+  const id = useId();
+  return (
+    <svg aria-hidden viewBox="0 0 32 32" className={`inline-block flex-none drop-shadow-[0_3px_6px_rgba(14,107,168,0.35)] ${className}`}>
+      <defs>
+        <linearGradient id={id} x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#1d8fd6" />
+          <stop offset="1" stopColor="#0a3a66" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="10" fill={`url(#${id})`} />
+      <path d="M9 9.5h14a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-7.5L11 25v-3.5H9A2.5 2.5 0 0 1 6.5 19v-7A2.5 2.5 0 0 1 9 9.5Z" fill="#fff" />
+      <g stroke="#0e6ba8" strokeWidth="1.9" strokeLinecap="round">
+        <path d="M11.5 14.2v2.6M14.5 12.6v5.8M17.5 13.6v3.8M20.5 14.6v1.8" />
+      </g>
+      <circle cx="25.5" cy="6.5" r="3" fill="#f26b3a" stroke="#fff" strokeWidth="1.4" />
+    </svg>
+  );
 }
 
 /** Sarvam's name only, as text with a dot mark of ours: no logo artwork is copied. */

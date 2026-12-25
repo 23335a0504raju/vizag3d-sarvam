@@ -19,6 +19,7 @@ const CITY = [
  */
 export function ControlRoom() {
   const control = useCityStore((s) => s.control);
+  const busPanel = useCityStore((s) => s.busesOn && s.busSheet);
   const tour = useCityStore((s) => s.tour);
   const tourStop = useCityStore((s) => s.tourStop);
   const tourVoice = useCityStore((s) => s.tourVoice);
@@ -33,12 +34,12 @@ export function ControlRoom() {
   // Phones show the live figures only; the city table and the sources fold behind "Details".
   const [more, setMore] = useState(false);
   const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-  // On a phone the panel starts folded to one line, so the map stays visible; a tap opens it.
-  const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
-  const [open, setOpen] = useState(!phone);
+  // The panel starts with the live figures only (folded to one line on a phone), so the map stays visible.
+  const [open, setOpen] = useState(true);
   useEffect(() => {
     if (control) setOpen(!window.matchMedia('(max-width: 767px)').matches);
   }, [control]);
+  const left = busPanel ? 'md:left-[356px]' : 'md:left-6';
   useEffect(() => {
     if (control && !pop) loadPopulation().then(setPop, () => undefined);
   }, [control, pop]);
@@ -63,7 +64,7 @@ export function ControlRoom() {
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded={false}
-          className="pointer-events-auto absolute top-[72px] left-2.5 z-[6] flex min-h-11 max-w-[calc(100%-84px)] items-center gap-2 rounded-full border border-cyan-300/25 bg-[#04162b]/80 px-3.5 py-2 text-left text-[12px] text-cyan-50 shadow-[0_0_24px_rgba(30,160,255,0.25)] backdrop-blur-md"
+          className={`pointer-events-auto absolute top-[72px] left-2.5 z-[6] md:top-[96px] ${left} flex min-h-11 max-w-[calc(100%-84px)] items-center gap-2 rounded-full border border-cyan-300/25 bg-[#04162b]/80 px-3.5 py-2 text-left text-[12px] text-cyan-50 shadow-[0_0_24px_rgba(30,160,255,0.25)] backdrop-blur-md`}
         >
           <span className="flex-none text-[10px] font-semibold tracking-[0.12em] text-cyan-300 uppercase">Control room</span>
           <span className="truncate font-mono tabular-nums">
@@ -73,10 +74,10 @@ export function ControlRoom() {
         </button>
       )}
       {control && open && (
-        <aside className="pointer-events-auto absolute top-[84px] left-4 lg:left-[372px] z-[6] w-[290px] rounded-2xl border border-cyan-300/25 bg-[#04162b]/80 p-4 text-cyan-50 shadow-[0_0_40px_rgba(30,160,255,0.25)] backdrop-blur-md max-md:top-[72px] max-md:left-2.5 max-md:max-h-[calc(100svh-72px-200px)] max-md:w-[196px] max-md:overflow-y-auto max-md:p-3">
+        <aside className={`pointer-events-auto absolute top-[96px] ${left} z-[6] w-[270px] max-h-[calc(100svh-220px)] overflow-y-auto thin-scrollbar rounded-2xl border border-cyan-300/25 bg-[#04162b]/80 p-4 text-cyan-50 shadow-[0_0_40px_rgba(30,160,255,0.25)] backdrop-blur-md max-md:top-[72px] max-md:left-2.5 max-md:max-h-[calc(100svh-72px-200px)] max-md:w-[196px] max-md:p-3`}>
           <div className="flex items-start justify-between gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-cyan-300 uppercase max-md:text-[10px] max-md:tracking-[0.12em]">Vizag City Control Room</p>
-            <button type="button" onClick={() => setOpen(false)} aria-expanded aria-label="Fold the Control Room panel" className="tap relative -mt-1 -mr-1 grid h-6 w-6 flex-none place-items-center rounded-full text-cyan-300 hover:bg-cyan-300/15 md:hidden">
+            <button type="button" onClick={() => setOpen(false)} aria-expanded aria-label="Fold the Control Room panel" className="tap relative -mt-1 -mr-1 grid h-6 w-6 flex-none place-items-center rounded-full text-cyan-300 hover:bg-cyan-300/15">
               ▴
             </button>
           </div>
@@ -112,11 +113,11 @@ export function ControlRoom() {
             type="button"
             onClick={() => setMore((m) => !m)}
             aria-expanded={more}
-            className="tap relative mt-3 text-[11px] tracking-wider text-cyan-200/80 uppercase underline-offset-2 hover:underline md:hidden"
+            className="tap relative mt-3 text-[11px] tracking-wider text-cyan-200/80 uppercase underline-offset-2 hover:underline"
           >
             {more ? 'Less' : 'Details and sources'}
           </button>
-          <div className={more ? '' : 'max-md:hidden'}>
+          <div className={more ? '' : 'hidden'}>
             <div className="mt-3 text-[11px] tracking-wider text-cyan-200/80 uppercase">City data</div>
             <dl className="mt-1 text-[13px]">
               {CITY.map(([k, v]) => (

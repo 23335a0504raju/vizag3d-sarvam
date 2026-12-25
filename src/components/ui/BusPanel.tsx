@@ -36,6 +36,8 @@ export function BusPanel() {
   const [query, setQuery] = useState('');
   const [near, setNear] = useState<{ busy?: boolean; error?: string; stops?: { id: number; name: string; metres: number }[] }>();
   const [tab, setTab] = useState<'live' | 'routes' | 'plan'>('routes');
+  // On a wider screen the panel opens small (the clock and a way in); its lists drop down on demand.
+  const [mini, setMini] = useState(true);
   // On a phone the panel opens compact (time and search); the grip, the search box or a tab opens it fully.
   const [size, setSize] = useSheet(on);
   // Whole minutes only: the panel shows no seconds, so it re-renders once a minute of bus time, not on a timer.
@@ -100,8 +102,9 @@ export function BusPanel() {
       role="region"
       aria-label="City buses (scheduled)"
       data-sheet={size}
-      className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex max-h-[62svh] flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] ${
-        isDrawerOpen || folded ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
+      data-mini={mini}
+      className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex max-h-[62svh] flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] md:data-[mini=true]:p-3 ${
+        folded ? 'hidden' : isDrawerOpen ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
       }`}
     >
       <SheetGrip size={size} onSize={setSize} />
@@ -113,7 +116,7 @@ export function BusPanel() {
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
       </div>
-      <p className="mt-0.5 text-[11.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden">Green-ringed buses are live GPS from an unofficial feed. The rest are worked out from the timetable.</p>
+      <p className="mt-0.5 text-[11.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">Green-ringed buses are live GPS from an unofficial feed. The rest are worked out from the timetable.</p>
 
       <div className="mt-2 flex items-baseline justify-between gap-2">
         <span className="font-mono text-[20px] font-semibold tabular-nums">
@@ -124,7 +127,7 @@ export function BusPanel() {
           {schedule ? `${total} timetabled` : failed ? '' : 'Loading…'}
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-1 max-md:group-data-[sheet=peek]/sheet:hidden" role="group" aria-label="Playback speed">
+      <div className="mt-1 flex items-center gap-1 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden" role="group" aria-label="Playback speed">
         {[
           [0, 'Pause'],
           [1, '1×'],
@@ -143,7 +146,7 @@ export function BusPanel() {
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2 max-md:group-data-[sheet=peek]/sheet:hidden">
+      <div className="flex items-center gap-2 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
         <input
           type="range"
           min={0}
@@ -163,7 +166,17 @@ export function BusPanel() {
 
       {failed && <LoadError className="mt-2">The bus timetable could not be loaded.</LoadError>}
 
-      <div className="mt-2 flex gap-1.5 max-md:group-data-[sheet=peek]/sheet:hidden" role="tablist" aria-label="Buses">
+      <button
+        type="button"
+        onClick={() => setMini((m) => !m)}
+        aria-expanded={!mini}
+        className="mt-2 hidden w-full items-center justify-between rounded-xl bg-ink/[0.05] px-3 py-2 text-left text-[12.5px] font-semibold text-ink/80 hover:bg-ink/[0.09] md:flex"
+      >
+        {mini ? 'Routes, live buses, plan a trip' : 'Fold the lists'}
+        <span aria-hidden className={`transition-transform ${mini ? '' : 'rotate-180'}`}>▾</span>
+      </button>
+
+      <div className="mt-2 flex gap-1.5 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden" role="tablist" aria-label="Buses">
         {(['routes', 'live', 'plan'] as const).map((t) => (
           <button
             key={t}
@@ -181,17 +194,17 @@ export function BusPanel() {
         ))}
       </div>
       {tab === 'plan' && schedule && (
-        <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden">
+        <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
           <PlanTab schedule={schedule} minute={minute} />
         </div>
       )}
       {tab === 'live' && (
-        <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden">
+        <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
           <LiveList />
         </div>
       )}
       {tab === 'routes' && (<>
-      <div className="mt-2 max-md:group-data-[sheet=peek]/sheet:hidden">
+      <div className="mt-2 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
         <button type="button" onClick={findNear} disabled={!schedule || near?.busy} className="rounded-full bg-ink/[0.06] max-md:min-h-10 px-3 py-1 text-[12px] font-semibold hover:bg-ink/[0.12] disabled:opacity-50">
           {near?.busy ? 'Finding you…' : 'Stops near me'}
         </button>
@@ -218,9 +231,9 @@ export function BusPanel() {
         onKeyDown={(e) => e.key === 'Enter' && list[0] && selectBusRoute(list[0].id)}
         placeholder="Route number or stop name"
         aria-label="Find a bus route"
-        className="mt-2 w-full rounded-xl border border-ink/15 bg-card px-3 py-1.5 text-[13px] max-md:min-h-10"
+        className="mt-2 w-full rounded-xl border border-ink/15 bg-card px-3 py-1.5 text-[13px] max-md:min-h-10 md:group-data-[mini=true]/sheet:hidden"
       />
-      <ul className="thin-scrollbar mt-1.5 min-h-[72px] max-md:min-h-[120px] flex-1 overflow-y-auto max-md:group-data-[sheet=peek]/sheet:hidden">
+      <ul className="thin-scrollbar mt-1.5 min-h-[72px] max-md:min-h-[120px] flex-1 overflow-y-auto max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
         {list.map((r) => (
           <li key={r.id}>
             <button
@@ -256,14 +269,14 @@ export function BusPanel() {
         ))}
       </ul>
 
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
         {schedule?.types.map((t, i) => (
           <span key={t} className="flex items-center gap-1">
             <Dot type={i} /> {t}
           </span>
         ))}
       </div>
-      <p className="mt-1.5 text-[10.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden">
+      <p className="mt-1.5 text-[10.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
         Unofficial. Timetable:{' '}
         <a className="text-primary hover:underline" href="https://github.com/reclaimchennai/apsrtc" target="_blank" rel="noopener noreferrer">
           reclaim.city
