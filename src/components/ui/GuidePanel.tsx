@@ -8,7 +8,7 @@ import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyList } from './PlanTab';
-import { useVoiceCapture } from './VoiceSearch';
+import { LONG, useVoiceCapture } from './VoiceSearch';
 import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 
 interface Bubble {
@@ -142,6 +142,7 @@ export function GuidePanel() {
   const lastReply = [...bubbles].reverse().find((b) => b.who === 'guide');
   const mic = useVoiceCapture({
     spokenOnly: true,
+    ...LONG,
     onHeard: (h) => void ask(h.transcript || h.english),
     onError: (m) => setBubbles((b) => [...b, { who: 'guide', text: m, error: true }]),
   });

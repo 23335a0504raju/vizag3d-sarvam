@@ -25,6 +25,8 @@ interface Entry {
   keys: string[];
   /** Initials of the name's words ("nsrit"), without small joining words. */
   initials: string;
+  /** The keys as they sound (see `sound`), for spellings that differ. */
+  sounds: string[];
 }
 
 /** Visakhapatnam's centre, only to order places that match equally. */
@@ -32,6 +34,24 @@ const CITY = { lon: 83.3, lat: 17.72 };
 const fromCentre = (e: { lon: number; lat: number }) => Math.hypot((e.lon - CITY.lon) * 0.95, e.lat - CITY.lat);
 const SMALL_WORDS = new Set(['of', 'the', 'and', 'for', 'in', 'at', 'a']);
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * A spelling-blind key for Indian place names, written in English letters many ways: "Urvashi" / "Urvasi",
+ * "Sinhachalam" / "Simhachalam", "Seethammadhara" / "Sitammadara", "Waltair" / "Valtair". The guide passes names as the
+ * model or Saaras spelled them, and "Urvashi" found nothing though the index has "Urvasi Theater".
+ */
+export function sound(s: string): string {
+  return norm(s)
+    .replace(/[mn]h/g, 'nh')
+    .replace(/([bcdgkpst])h/g, '$1')
+    .replace(/ee|ie/g, 'i')
+    .replace(/oo|ou/g, 'u')
+    .replace(/aa/g, 'a')
+    .replace(/w/g, 'v')
+    .replace(/z/g, 'j')
+    .replace(/y\b/g, 'i')
+    .replace(/([a-z])\1+/g, '$1');
+}
 
 export class LocalPlaces {
   private constructor(private readonly entries: Entry[]) {}
@@ -53,6 +73,7 @@ export class LocalPlaces {
           osm,
           keys: [norm(name), ...alias.map(norm)],
           initials: words.length > 2 ? words.filter((w) => !SMALL_WORDS.has(w)).map((w) => w[0]).join('') : '',
+          sounds: [name, ...alias].map(sound),
         };
       }),
     );
@@ -71,6 +92,14 @@ export class LocalPlaces {
       if (s !== undefined && (best === undefined || s < best)) best = s;
     }
     if (q.length >= 3 && !q.includes(' ') && e.initials === q) best = Math.min(best ?? 2, 2);
+    // Spelled differently: matched by sound, after every exact-spelling match.
+    if (best === undefined && q.length >= 4) {
+      const sq = sound(q);
+      for (const key of e.sounds) {
+        const s = key === sq ? 5 : key.startsWith(sq) || key.split(' ').some((w) => w.startsWith(sq)) ? 6 : undefined;
+        if (s !== undefined && (best === undefined || s < best)) best = s;
+      }
+    }
     return best;
   }
 

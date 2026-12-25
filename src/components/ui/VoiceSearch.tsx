@@ -2,9 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { LANDMARKS } from '../../data/landmarks';
 import { SarvamError, transcribe, type Heard } from '../../services/sarvam';
 
+/** Search: a place or a short question. */
 const MAX_MS = 8000;
 /** Quiet after speech for this long ends the recording, so one tap is enough. */
 const SILENCE_MS = 1200;
+/**
+ * The guide: whole questions ("I have 5 days, plan Vizag with buses") run past 8 s, and people pause mid-sentence; a
+ * Telugu question was cut off and answered half-heard. Saaras REST takes up to 30 s.
+ */
+export const LONG = { maxMs: 25_000, silenceMs: 1800 } as const;
+/** Never stopped for quiet sooner than this after the tap. */
+const MIN_MS = 1500;
 
 /**
  * Names Saaras should expect: the landmarks and well-known Vizag areas, so "Simhachalam" isn't heard as something
@@ -65,9 +73,9 @@ type State = 'idle' | 'asking' | 'recording' | 'working';
  * suspended one reads pure silence (the mic would then always run the full 8 s).
  */
 /** Loudest room noise (RMS) the floor may take; speech is three times the floor. Noisy street mics measure ~0.01-0.03. */
-const MAX_FLOOR = 0.04;
+const MAX_FLOOR = 0.025;
 
-function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuiet: () => void, onLevel?: (rms: number) => void): () => void {
+function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuiet: () => void, onLevel?: (rms: number) => void, silenceMs = SILENCE_MS): () => void {
   if (!ctx) return () => undefined;
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   const analyser = ctx.createAnalyser();
@@ -98,7 +106,7 @@ function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuie
       quietSince = 0;
     } else if (spoke) {
       quietSince ||= now;
-      if (now - quietSince > SILENCE_MS) onQuiet();
+      if (now - quietSince > silenceMs && now - started > MIN_MS) onQuiet();
     }
   }, 100);
   return () => {
@@ -114,7 +122,19 @@ export type VoiceState = State;
  * loudness (RMS, about 0-0.3) while recording, for a visual that follows the voice; it is read, not rendered.
  * `spokenOnly`: the caller needs only the words as spoken, not an English version (see transcribe).
  */
-export function useVoiceCapture({ onHeard, onError, spokenOnly = false }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; spokenOnly?: boolean }) {
+export function useVoiceCapture({
+  onHeard,
+  onError,
+  spokenOnly = false,
+  maxMs = MAX_MS,
+  silenceMs = SILENCE_MS,
+}: {
+  onHeard: (heard: Heard) => void;
+  onError: (message: string) => void;
+  spokenOnly?: boolean;
+  maxMs?: number;
+  silenceMs?: number;
+}) {
   const [state, setState] = useState<State>('idle');
   const recRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -157,7 +177,7 @@ export function useVoiceCapture({ onHeard, onError, spokenOnly = false }: { onHe
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    const stopListening = watchSilence(ctx, stream, () => rec.state === 'recording' && rec.stop(), (rms) => (level.current = rms));
+    const stopListening = watchSilence(ctx, stream, () => rec.state === 'recording' && rec.stop(), (rms) => (level.current = rms), silenceMs);
     rec.onstop = async () => {
       window.clearTimeout(timerRef.current);
       stopListening();
@@ -185,7 +205,7 @@ export function useVoiceCapture({ onHeard, onError, spokenOnly = false }: { onHe
     recRef.current = rec;
     rec.start();
     setState('recording');
-    timerRef.current = window.setTimeout(() => rec.state === 'recording' && rec.stop(), MAX_MS);
+    timerRef.current = window.setTimeout(() => rec.state === 'recording' && rec.stop(), maxMs);
   };
 
   /** Tap: start listening, or stop early while listening. */
