@@ -12,7 +12,7 @@ import { useCityStore } from '../../store/useCityStore';
 import { scrollToSection } from '../../utils/scroll';
 import { SearchIcon } from './icons';
 import { MicButton, toQuery } from './VoiceSearch';
-import type { Heard } from '../../services/sarvam';
+import { hasIndicScript, toLatin, type Heard } from '../../services/sarvam';
 
 type Row =
   | { kind: 'landmark'; id: string }
@@ -59,7 +59,21 @@ export function SearchBox() {
   const abortRef = useRef<AbortController | null>(null);
 
   const busesOnNow = useCityStore((st) => st.busesOn);
-  const q = query.trim();
+  const typed = query.trim();
+  // Typed in Telugu or Hindi script: search with its Roman spelling (Sarvam transliteration) once it arrives.
+  const [latin, setLatin] = useState<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    if (!hasIndicScript(typed)) return;
+    const ctl = new AbortController();
+    const t = window.setTimeout(() => {
+      toLatin(typed, ctl.signal).then((to) => !ctl.signal.aborted && to && setLatin({ from: typed, to }), () => undefined);
+    }, 300);
+    return () => {
+      window.clearTimeout(t);
+      ctl.abort();
+    };
+  }, [typed]);
+  const q = latin && latin.from === typed ? latin.to : typed;
   const hits = useMemo(() => {
     const lq = q.toLowerCase();
     if (!lq) return LANDMARKS.slice(0, 6);
@@ -281,6 +295,11 @@ export function SearchBox() {
           {voiceError && (
             <p role="alert" className="px-3 py-2 text-[12.5px] leading-snug text-laterite">
               {voiceError}
+            </p>
+          )}
+          {latin && latin.from === typed && !heard && (
+            <p className="px-3 pt-1.5 pb-1 text-[12px] text-ink/65">
+              Searching for “{latin.to}” · Sarvam transliteration
             </p>
           )}
           {heard && (

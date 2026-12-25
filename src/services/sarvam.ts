@@ -57,6 +57,20 @@ export async function speak(text: string, lang: NarrationLang, signal?: AbortSig
   return res.blob();
 }
 
+/** Indic-script text (Telugu, Devanagari, …), which the English place index can't match until it is spelled in Roman. */
+export const hasIndicScript = (text: string) => /[\u0900-\u0DFF]/.test(text);
+
+const latinCache = new Map<string, Promise<string>>();
+/** "సింహాచలం" -> "Simhachalam" (Sarvam transliteration), once per text. */
+export function toLatin(text: string, signal?: AbortSignal): Promise<string> {
+  const hit = latinCache.get(text);
+  if (hit) return hit;
+  const job = postJson('translit', { text }, signal).then(async (r) => ((await r.json()) as { text: string }).text.trim());
+  latinCache.set(text, job);
+  job.catch(() => latinCache.delete(text));
+  return job;
+}
+
 export interface Heard {
   /** The words as spoken, in their own script. */
   transcript: string;

@@ -3,6 +3,8 @@ import { LANDMARKS } from '../../data/landmarks';
 import { SarvamError, transcribe, type Heard } from '../../services/sarvam';
 
 const MAX_MS = 8000;
+/** Quiet after speech for this long ends the recording, so one tap is enough. */
+const SILENCE_MS = 1200;
 
 /**
  * Names Saaras should expect: the landmarks and well-known Vizag areas, so "Simhachalam" isn't heard as something
@@ -56,6 +58,51 @@ export function toQuery(english: string): { query: string; bus: boolean } {
 
 type State = 'idle' | 'asking' | 'recording' | 'working';
 
+/**
+ * Calls `onQuiet` once the speaker has said something and then been quiet for SILENCE_MS. The level that counts as
+ * speech is set from the first 300 ms (the room's own noise), so a noisy street needs a louder voice than a quiet room.
+ */
+function watchSilence(stream: MediaStream, onQuiet: () => void): () => void {
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContext();
+  } catch {
+    return () => undefined;
+  }
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  const started = performance.now();
+  let floor = 0;
+  let samples = 0;
+  let spoke = false;
+  let quietSince = 0;
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    const level = Math.sqrt(sum / buf.length);
+    const now = performance.now();
+    if (now - started < 300) {
+      floor = (floor * samples + level) / ++samples;
+      return;
+    }
+    const speech = level > Math.max(0.012, floor * 3);
+    if (speech) {
+      spoke = true;
+      quietSince = 0;
+    } else if (spoke) {
+      quietSince ||= now;
+      if (now - quietSince > SILENCE_MS) onQuiet();
+    }
+  }, 100);
+  return () => {
+    window.clearInterval(timer);
+    void ctx.close().catch(() => undefined);
+  };
+}
+
 /** Microphone button: tap to speak (up to 8 s), tap again to stop early. Calls `onHeard` with what Saaras heard. */
 export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string }) {
   const [state, setState] = useState<State>('idle');
@@ -90,8 +137,10 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const stopListening = watchSilence(stream, () => rec.state === 'recording' && rec.stop());
     rec.onstop = async () => {
       window.clearTimeout(timerRef.current);
+      stopListening();
       stream.getTracks().forEach((t) => t.stop());
       const audio = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
       if (audio.size < 2000) {
@@ -124,7 +173,7 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
   };
 
   const label =
-    state === 'recording' ? 'Listening… tap to stop' : state === 'working' ? 'Understanding…' : idleLabel;
+    state === 'recording' ? 'Listening… stops when you pause, or tap' : state === 'working' ? 'Understanding…' : idleLabel;
 
   return (
     <button

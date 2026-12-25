@@ -7,6 +7,7 @@
  *   POST /api/sarvam/stt        raw audio body (webm/mp4/…)  -> { transcript, english, language }
  *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English)
  *   POST /api/sarvam/chat       JSON { messages, tools }     -> { message, usage }
+ *   POST /api/sarvam/translit   JSON { text }                -> { text, language } (Indic script -> Roman, for search)
  *                               (Sarvam 105B chat with tool calling: the "Ask Vizag" guide; the app runs the tools)
  *
  * vercel.json rewrites /api/sarvam/<path> to /api/sarvam?path=<path>.
@@ -25,8 +26,8 @@ const LANGS = new Set(['te-IN', 'hi-IN', 'en-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn
 const MAX_TTS_CHARS = 2500; // Bulbul's own limit per request
 const MAX_TRANSLATE_CHARS = 2000; // sarvam-translate:v1's limit
 const MAX_AUDIO_BYTES = 2_000_000; // ~30 s of browser opus is well under 1 MB; Saaras REST takes 30 s at most
-const DEFAULT_LIMITS = { tts: 400, translate: 400, stt: 300, chat: 1500 };
-const used = { day: '', tts: 0, translate: 0, stt: 0, chat: 0 };
+const DEFAULT_LIMITS = { tts: 400, translate: 400, stt: 300, chat: 1500, translit: 3000 };
+const used = { day: '', tts: 0, translate: 0, stt: 0, chat: 0, translit: 0 };
 // The guide's model: no reasoning pass, so it answers in well under a second (measured 126 ms for a tool call).
 const CHAT_MODEL = 'sarvam-105b-conversations';
 const MAX_CHAT_BYTES = 64_000;
@@ -45,7 +46,7 @@ function originAllowed(request) {
 
 function spend(kind) {
   const day = new Date().toISOString().slice(0, 10);
-  if (used.day !== day) Object.assign(used, { day, tts: 0, translate: 0, stt: 0, chat: 0 });
+  if (used.day !== day) Object.assign(used, { day, tts: 0, translate: 0, stt: 0, chat: 0, translit: 0 });
   const limit = Number(process.env[`SARVAM_DAILY_LIMIT_${kind.toUpperCase()}`]) || DEFAULT_LIMITS[kind];
   if (used[kind] >= limit) return false;
   used[kind] += 1;
@@ -211,6 +212,22 @@ async function chat(request, key) {
   return json(200, { message: { role: 'assistant', content: message.content ?? null, tool_calls: message.tool_calls ?? undefined }, finish: data.choices[0].finish_reason, usage: data.usage ?? null });
 }
 
+/** "సింహాచలం" -> "Simhachalam": search terms typed in an Indic script, spelled in Roman letters for the place index. */
+async function translit(request, key) {
+  const body = await readJson(request);
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  if (!text || text.length > 120) return json(400, { error: 'Text must be 1-120 characters.' });
+  if (!spend('translit')) return json(429, { error: 'Daily transliteration cap of this server reached.' });
+  const res = await fetch(`${UPSTREAM}/transliterate`, {
+    method: 'POST',
+    headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input: text, source_language_code: 'auto', target_language_code: 'en-IN' }),
+  });
+  if (!res.ok) return upstreamError(res, 'Transliteration');
+  const data = await res.json();
+  return json(200, { text: data?.transliterated_text ?? '', language: data?.source_language_code ?? null });
+}
+
 async function handle(request) {
   const key = (process.env.SARVAM_API_KEY || '').trim();
   if (!key) return json(503, { error: 'Voice features are not configured on this server (SARVAM_API_KEY is missing).' });
@@ -225,6 +242,7 @@ async function handle(request) {
     if (path === 'translate') return await translate(request, key);
     if (path === 'stt') return await stt(request, key, url);
     if (path === 'chat') return await chat(request, key);
+    if (path === 'translit') return await translit(request, key);
     return json(404, { error: 'Not an allowed Sarvam call.' });
   } catch (e) {
     return json(502, { error: `Sarvam unreachable: ${e instanceof Error ? e.message : String(e)}` });
