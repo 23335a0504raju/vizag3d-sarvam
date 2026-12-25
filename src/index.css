@@ -242,3 +242,8 @@
   display: block;
   padding: 0;
 }
+
+/* The thin bar along the top while map tiles stream for long. */
+@keyframes tile-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.tile-bar { animation: tile-bar 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tile-bar { animation: none; width: 100%; opacity: .5; } }

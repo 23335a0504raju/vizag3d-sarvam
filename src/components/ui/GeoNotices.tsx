@@ -36,9 +36,9 @@ export function GeoNotices() {
   const exploring = useCityStore((s) => s.isExploring);
   const autoRotate = useCityStore((s) => s.autoRotate);
   const tour = useCityStore((s) => s.tour);
-  const control = useCityStore((s) => s.control);
+  // Only a long download shows: a fly to a landmark streams tiles for a few seconds, which is normal and needs no notice.
   // While the camera moves on its own (hero, auto-rotate, tour), tiles stream without end; the indicator would only be noise.
-  const streaming = useSteady(ready && tilesLoading && exploring && !autoRotate && !tour, 1500, 1200);
+  const streaming = useSteady(ready && tilesLoading && exploring && !autoRotate && !tour, 5000, 800);
 
   // Info notices are background status: they fade after a few seconds. Warnings and errors stay until dismissed.
   const infoIds = notices.filter((n) => n.level === 'info').map((n) => n.id).join('|');
@@ -49,6 +49,17 @@ export function GeoNotices() {
   }, [infoIds, dismiss]);
 
   return (
+    <>
+    {ready && (
+      <div
+        role="status"
+        aria-hidden={!streaming}
+        className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] overflow-hidden transition-opacity duration-500 ${streaming ? 'opacity-100' : 'opacity-0'}`}
+      >
+        <span className="sr-only">Streaming map tiles</span>
+        <span className="tile-bar block h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-primary to-transparent" />
+      </div>
+    )}
     <div className={`pointer-events-none absolute top-[72px] left-1/2 z-[8] flex w-[min(640px,calc(100%-20px))] -translate-x-1/2 flex-col items-center gap-2 sm:top-[84px] ${
         drawerOpen ? 'lg:left-[calc((100%-460px)/2)] lg:w-[min(600px,calc(100%-500px))]' : ''
       }`}>
@@ -89,18 +100,7 @@ export function GeoNotices() {
           </span>
         </div>
       )}
-      {ready && (
-        <div
-          role="status"
-          aria-hidden={!streaming}
-          className={`glass inline-flex h-7 items-center gap-2 rounded-full px-3 text-[12px] font-medium text-ink/70 transition-opacity duration-500 ${
-            streaming ? 'opacity-100' : 'opacity-0'
-          } ${control ? 'max-md:hidden' : ''}`}
-        >
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-          Streaming map tiles…
-        </div>
-      )}
     </div>
+    </>
   );
 }
