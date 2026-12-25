@@ -21,6 +21,8 @@ const WORK = [
   { name: 'Smart Stock', stack: 'React · Django REST · ML forecasting', href: 'https://inventory-pi-smoky.vercel.app/' },
 ];
 
+const SKILLS = ['React', 'TypeScript', 'Node.js', 'Python', 'Java', 'FastAPI', 'Django REST', 'PostgreSQL', 'Docker', 'AWS'];
+
 const EXPERIENCE = [
   { role: 'Full-Stack Developer Intern', org: 'Spotmies', when: 'Dec 2025 – Jun 2026' },
   { role: 'Frontend Development Intern', org: 'Pit Solutions', when: 'Dec 2022 – May 2023' },
@@ -44,7 +46,8 @@ export function BuilderSection() {
         <Sparkles count={12} seed={11} size={11} />
       </div>
 
-      <div ref={card} className="reveal glow-border spotlight overflow-hidden rounded-[26px] shadow-[0_24px_60px_-36px_rgba(16,42,72,0.45)]">
+      <span className="reveal inline-block text-[13px] font-semibold text-primary">About the builder</span>
+      <div ref={card} className="reveal glow-border spotlight mt-3 overflow-hidden rounded-[26px] shadow-[0_24px_60px_-36px_rgba(16,42,72,0.45)]">
         <div className="flex flex-col gap-5 px-5 py-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             <div className="relative flex-none">
@@ -59,7 +62,6 @@ export function BuilderSection() {
               />
             </div>
             <div className="min-w-0">
-              <span className="text-[12px] font-semibold text-primary">Built by</span>
               <h2 className="text-[26px] leading-tight font-bold tracking-[-0.04em]">
                 Raju <span className="shine-text font-display font-extrabold">Chowdavada</span>
               </h2>
@@ -84,24 +86,52 @@ export function BuilderSection() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-ink/10 bg-paper/60 px-5 py-3 text-[12.5px] sm:px-8">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink/45 uppercase">Work</span>
-            {WORK.map((w) => (
-              <a key={w.name} href={w.href} target="_blank" rel="noopener noreferrer" title={w.stack} className="group inline-flex items-center gap-1 font-semibold text-ink/75 hover:text-primary">
-                {w.name}
-                <ArrowIcon className="h-3 w-3 -rotate-45 opacity-50 transition-transform group-hover:rotate-0" />
-              </a>
-            ))}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink/45 uppercase">Interned at</span>
-            {EXPERIENCE.map((e) => (
-              <span key={e.org} title={`${e.role}, ${e.when}`} className="font-semibold text-ink/75">
-                {e.org}
-              </span>
-            ))}
-          </span>
+        <div className="grid gap-x-10 gap-y-7 border-t border-ink/10 bg-paper/60 px-5 py-6 sm:px-8 lg:grid-cols-[1.35fr_1fr_1fr]">
+          <div>
+            <p className="text-[14px] leading-relaxed text-ink/75">
+              Full-stack software engineer and AI builder crafting scalable digital products and interactive web
+              experiences. Builds REST APIs and full-stack systems with Java, Python, Node.js and React, deploys
+              them on AWS and Vercel, and has solved 450+ problems on LeetCode and CodeChef. Built this map of Vizag
+              from open data.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {SKILLS.map((sk) => (
+                <span key={sk} className="rounded-full border border-ink/10 bg-card px-2.5 py-0.5 text-[12px] font-semibold text-ink/70 transition-colors hover:border-primary/40 hover:text-primary">
+                  {sk}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-2 font-mono text-[10.5px] tracking-[0.12em] text-ink/45 uppercase">Experience</h3>
+            <ul className="space-y-2">
+              {EXPERIENCE.map((e) => (
+                <li key={e.org} className="border-t border-ink/10 pt-2">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <b className="text-[14px] font-semibold">{e.org}</b>
+                    <span className="flex-none font-mono text-[11px] text-ink/55 tabular-nums">{e.when}</span>
+                  </span>
+                  <span className="text-[12.5px] text-ink/65">{e.role}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-2 font-mono text-[10.5px] tracking-[0.12em] text-ink/45 uppercase">Selected work</h3>
+            <ul className="space-y-2">
+              {WORK.map((w) => (
+                <li key={w.name} className="border-t border-ink/10 pt-2">
+                  <a href={w.href} target="_blank" rel="noopener noreferrer" className="group flex items-baseline justify-between gap-3">
+                    <span>
+                      <b className="block text-[14px] font-semibold group-hover:text-primary">{w.name}</b>
+                      <span className="text-[12.5px] text-ink/65">{w.stack}</span>
+                    </span>
+                    <ArrowIcon className="h-3.5 w-3.5 flex-none -rotate-45 text-ink/55 transition-transform group-hover:rotate-0 group-hover:text-primary" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </section>
