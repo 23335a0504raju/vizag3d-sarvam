@@ -3,6 +3,8 @@
  * key off the browser and forwards only the three calls Vizag 3D makes:
  *
  *   POST /api/sarvam/tts        JSON { text, lang, fast? }   -> audio/mpeg   (Bulbul v3; fast: v4 Flash)
+ *   GET  /api/sarvam?path=say&text=…&lang=te-IN  -> audio/mpeg, streamed (Bulbul v4 Flash: the guide's replies;
+ *                               the first sound arrives in ~0.3 s, not after the whole clip; an <audio src> plays it)
  *   POST /api/sarvam/translate  JSON { text, to }            -> { text }     (Sarvam Translate, from English)
  *   POST /api/sarvam/stt        raw audio body (webm/mp4/…)  -> { transcript, english, language }
  *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English)
@@ -109,6 +111,41 @@ async function tts(request, key) {
   const audio = data?.audios?.[0];
   if (!audio) return json(502, { error: 'Text-to-speech returned no audio.' });
   return new Response(Buffer.from(audio, 'base64'), { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
+}
+
+const MAX_SAY_CHARS = 900;
+
+/**
+ * The guide's reply as a stream. It is a GET so that an <audio> element can take it as its src and play while it
+ * downloads, in every browser (iPhone Safari has no MediaSource for a POST body). Measured straight to Sarvam, a
+ * 212-character Telugu reply: first audio after 0.26-0.47 s, all of it after 1.6-1.9 s.
+ */
+async function say(request, key, url) {
+  // Media requests carry no Origin header; Sec-Fetch-Site still tells another site's page from ours.
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') return json(403, { error: 'Origin not allowed.' });
+  const text = (url.searchParams.get('text') || '').trim();
+  const lang = url.searchParams.get('lang');
+  if (!text || text.length > MAX_SAY_CHARS) return json(400, { error: `Text must be 1-${MAX_SAY_CHARS} characters.` });
+  if (!LANGS.has(lang)) return json(400, { error: 'Unsupported language.' });
+  if (!spend('tts')) return json(429, { error: 'Daily narration cap of this server reached.' });
+  const speaker = (process.env.SARVAM_SPEAKER_V4 || '').trim();
+  const res = await fetch(`${UPSTREAM}/text-to-speech/stream`, {
+    method: 'POST',
+    headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text,
+      language_code: lang,
+      model: 'bulbul:v4-flash',
+      ...(speaker ? { speaker } : {}),
+      pace: 0.95,
+      speech_sample_rate: 24000,
+      output_audio_codec: 'mp3',
+      output_audio_bitrate: '64k',
+    }),
+  });
+  if (!res.ok || !res.body) return upstreamError(res, 'Text-to-speech');
+  return new Response(res.body, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
 }
 
 async function translate(request, key) {
@@ -241,11 +278,18 @@ async function handle(request) {
   const key = (process.env.SARVAM_API_KEY || '').trim();
   if (!key) return json(503, { error: 'Voice features are not configured on this server (SARVAM_API_KEY is missing).' });
   if (!originAllowed(request)) return json(403, { error: 'Origin not allowed.' });
-  if (request.method !== 'POST') return json(405, { error: 'POST only.' });
 
   const url = new URL(request.url);
   // Vercel passes the sub-path as ?path= (see vercel.json); the Vite dev server passes the real path.
   const path = (url.searchParams.get('path') || url.pathname.replace(/^\/api\/sarvam\/?/, '')).replace(/^\/+|\/+$/g, '');
+  if (request.method === 'GET' && path === 'say') {
+    try {
+      return await say(request, key, url);
+    } catch (e) {
+      return json(502, { error: `Sarvam unreachable: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  }
+  if (request.method !== 'POST') return json(405, { error: 'POST only.' });
   try {
     if (path === 'tts') return await tts(request, key);
     if (path === 'translate') return await translate(request, key);
@@ -259,3 +303,4 @@ async function handle(request) {
 }
 
 export const POST = handle;
+export const GET = handle;

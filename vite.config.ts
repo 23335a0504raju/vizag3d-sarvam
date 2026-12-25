@@ -76,11 +76,13 @@ function sarvamDevApi(key: string): Plugin {
           headers,
           body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
         });
-        const { POST } = (await server.ssrLoadModule('/api/sarvam.js')) as { POST: (r: Request) => Promise<Response> };
-        const answer = await POST(request);
+        const mod = (await server.ssrLoadModule('/api/sarvam.js')) as Record<'GET' | 'POST', (r: Request) => Promise<Response>>;
+        const answer = await (req.method === 'GET' ? mod.GET : mod.POST)(request);
         res.statusCode = answer.status;
         answer.headers.forEach((value, name) => res.setHeader(name, value));
-        res.end(Buffer.from(await answer.arrayBuffer()));
+        // Passed on as it arrives, so the streamed reply (?path=say) starts playing in development as on Vercel.
+        if (answer.body) for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) res.write(chunk);
+        res.end();
         server.config.logger.info(`[sarvam] ${req.method} ${req.url} ${answer.status}`, { timestamp: true });
       });
     },

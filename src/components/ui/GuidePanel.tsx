@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getLandmark } from '../../data/landmarks';
 import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
-import { chunkText, SarvamError, speak } from '../../services/sarvam';
+import { chunkText, SarvamError, sayUrl, speak } from '../../services/sarvam';
 import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
 import { useCityStore } from '../../store/useCityStore';
@@ -38,14 +38,22 @@ function useVoice() {
     stop();
     const mine = run.current;
     const lang = replyLanguage(text);
-    for (const part of chunkText(text, 1500)) {
-      const blob = await speak(part, lang, undefined, true);
-      if (mine !== run.current) return;
-      const url = URL.createObjectURL(blob);
-      clip.current = playClip(url);
-      const end = await clip.current.done;
-      URL.revokeObjectURL(url);
+    // Pieces under the stream route's 900 characters (a Telugu piece of 600 is ~5 kB of URL).
+    for (const part of chunkText(text, 600)) {
+      // Streamed: the voice starts while Bulbul is still speaking the rest.
+      clip.current = playClip(sayUrl(part, lang));
+      let end = await clip.current.done;
       if (mine !== run.current || end === 'stopped') return;
+      if (end === 'error') {
+        // The stream failed (an old proxy, a refused request): download the clip whole instead.
+        const blob = await speak(part, lang, undefined, true);
+        if (mine !== run.current) return;
+        const url = URL.createObjectURL(blob);
+        clip.current = playClip(url);
+        end = await clip.current.done;
+        URL.revokeObjectURL(url);
+        if (mine !== run.current || end === 'stopped') return;
+      }
     }
   };
   useEffect(() => stop, []);

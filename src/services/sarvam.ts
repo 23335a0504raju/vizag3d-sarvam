@@ -58,6 +58,9 @@ export async function speak(text: string, lang: NarrationLang, signal?: AbortSig
   return res.blob();
 }
 
+/** A streamed reply for an <audio src> (GET, see api/sarvam.js "say"): it starts playing ~0.3 s after the request. */
+export const sayUrl = (text: string, lang: NarrationLang) => `${BASE}?path=say&lang=${lang}&text=${encodeURIComponent(text)}`;
+
 /** Indic-script text (Telugu, Devanagari, …), which the English place index can't match until it is spelled in Roman. */
 export const hasIndicScript = (text: string) => /[\u0900-\u0DFF]/.test(text);
 
