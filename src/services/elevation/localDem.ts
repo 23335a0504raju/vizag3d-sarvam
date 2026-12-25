@@ -79,7 +79,7 @@ async function fetchRetry(url: string): Promise<Response> {
     if (attempt) await new Promise((r) => setTimeout(r, 1500 * 2 ** (attempt - 1)));
     try {
       // A stalled download (seen on a cold CDN edge) used to hang the loading screen at "Loading terrain" for good.
-      const res = await fetchWithTimeout(url);
+      const res = await fetchWithTimeout(url, 12_000, 1);
       if (res.ok || res.status < 500) return res;
       last = new Error(`HTTP ${res.status}`);
     } catch (e) {
