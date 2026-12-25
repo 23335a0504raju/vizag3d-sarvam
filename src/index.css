@@ -247,3 +247,93 @@
 @keyframes tile-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .tile-bar { animation: tile-bar 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .tile-bar { animation: none; width: 100%; opacity: .5; } }
+
+/* ------------------------------------------------------------------ Below the map: light effects
+   Sparkles (twinkling four-point stars), aurora glows that drift, a shine that sweeps headings, a cursor
+   spotlight on cards and a slowly turning gradient border. All of it stops under prefers-reduced-motion. */
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  45%, 55% { opacity: var(--o, 0.9); transform: scale(1) rotate(45deg); }
+}
+.sparkle {
+  position: absolute;
+  pointer-events: none;
+  animation: twinkle var(--d, 3.2s) ease-in-out var(--delay, 0s) infinite both;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+@keyframes aurora-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6%, -8%, 0) scale(1.12); }
+  66% { transform: translate3d(-5%, 6%, 0) scale(0.94); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+.aurora {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  animation: aurora-drift 18s ease-in-out infinite;
+}
+
+@keyframes shine-sweep { from { background-position: 200% 50%; } to { background-position: -200% 50%; } }
+.shine-text {
+  background: linear-gradient(100deg, var(--color-primary) 0%, var(--color-primary) 38%, #7fd3ff 48%, var(--color-accent) 54%, var(--color-primary) 64%, var(--color-primary) 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine-sweep 7s linear infinite;
+}
+
+/* A light under the cursor: the element sets --mx and --my (see useSpotlight). */
+.spotlight { position: relative; isolation: isolate; }
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out-soft);
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), rgb(14 107 168 / 0.10), rgb(242 107 58 / 0.05) 40%, transparent 65%);
+}
+.spotlight:hover::before { opacity: 1; }
+
+/* A gradient border that turns slowly: ocean, sky and sunrise coral. */
+@property --glow-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes glow-turn { to { --glow-angle: 360deg; } }
+.glow-border {
+  position: relative;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--color-card), var(--color-card)) padding-box,
+    conic-gradient(from var(--glow-angle), rgb(14 107 168 / 0.55), rgb(127 211 255 / 0.5), rgb(242 107 58 / 0.55), rgb(11 31 51 / 0.08) 60%, rgb(14 107 168 / 0.55)) border-box;
+  animation: glow-turn 9s linear infinite;
+}
+.glow-ring {
+  background: conic-gradient(from var(--glow-angle), #0e6ba8, #7fd3ff, #f26b3a, #0e6ba8);
+  animation: glow-turn 6s linear infinite;
+}
+
+/* Children rise one after another once their parent is revealed. */
+.reveal .rise-in { opacity: 0; transform: translateY(14px); transition: opacity 0.7s var(--ease-out-soft), transform 0.7s var(--ease-out-soft); }
+.reveal.in .rise-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkle, .aurora, .shine-text, .glow-border, .glow-ring { animation: none; }
+  .sparkle { opacity: 0.5; }
+}
+
+/* The footer's large name: faint, with a band of light crossing it. */
+.footer-wordmark {
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0.06) 40%, rgb(127 211 255 / 0.45) 50%, rgb(242 107 58 / 0.35) 55%, rgb(255 255 255 / 0.06) 65%, rgb(255 255 255 / 0.06) 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine-sweep 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .footer-wordmark { animation: none; } }
