@@ -18,7 +18,8 @@
  * Environment (server-side only, no VITE_ prefix):
  *   SARVAM_API_KEY      from https://dashboard.sarvam.ai (required)
  *   SARVAM_SPEAKER      optional Bulbul v3 voice, e.g. kavya, shubh (default: Sarvam's default voice)
- *   SARVAM_SPEAKER_V4   optional Bulbul v4 Flash voice for the guide's replies (default: Sarvam's default voice)
+ *   SARVAM_SPEAKER_V4   optional Bulbul v4 Flash voice for the guide's replies, for every language (default: a
+ *                       conversational voice per language, V4_VOICES below)
  *   ALLOWED_ORIGIN      optional, e.g. https://vizag-city.vercel.app (default: same host only)
  *   SARVAM_DAILY_LIMIT_TTS / _TRANSLATE / _STT / _CHAT   optional caps per instance (default 400 / 400 / 300 / 1500)
  *
@@ -89,7 +90,8 @@ async function tts(request, key) {
   // Telugu reply, and Rs 20 against Rs 30 per 10,000 characters). Narration stays on v3, the voice it was made in.
   const fast = body?.fast === true;
   const synth = (model) => {
-    const speaker = (model === 'bulbul:v3' ? process.env.SARVAM_SPEAKER : process.env.SARVAM_SPEAKER_V4 || '')?.trim();
+    const v3Speaker = (process.env.SARVAM_SPEAKER || '').trim();
+    const voice = model === 'bulbul:v3' ? (v3Speaker ? { speaker: v3Speaker } : {}) : v4Voice(lang);
     return fetch(`${UPSTREAM}/text-to-speech`, {
       method: 'POST',
       headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
@@ -97,7 +99,7 @@ async function tts(request, key) {
         text,
         language_code: lang,
         model,
-        ...(speaker ? { speaker } : {}),
+        ...voice,
         pace: 0.95,
         speech_sample_rate: 24000,
         output_audio_codec: 'mp3',
@@ -116,6 +118,16 @@ async function tts(request, key) {
 
 const MAX_SAY_CHARS = 900;
 
+// The guide's v4 Flash voice per language. Sarvam's default (shubh_enhi_ads) is an advertising voice and sounded
+// like a machine reading an ad; these are Sarvam's conversational personas. Languages not listed keep the default.
+const V4_VOICES = { 'te-IN': 'kavitha_te_conversation', 'hi-IN': 'kavya_hi_conversational', 'en-IN': 'roopa_en_conversational' };
+// Temperature below Sarvam's 0.6: steadier, less sing-song delivery.
+const V4_TEMPERATURE = 0.5;
+function v4Voice(lang) {
+  const speaker = (process.env.SARVAM_SPEAKER_V4 || '').trim() || V4_VOICES[lang];
+  return { ...(speaker ? { speaker } : {}), temperature: V4_TEMPERATURE };
+}
+
 /**
  * The guide's reply as a stream. It is a GET so that an <audio> element can take it as its src and play while it
  * downloads, in every browser (iPhone Safari has no MediaSource for a POST body). Measured straight to Sarvam, a
@@ -130,7 +142,6 @@ async function say(request, key, url) {
   if (!text || text.length > MAX_SAY_CHARS) return json(400, { error: `Text must be 1-${MAX_SAY_CHARS} characters.` });
   if (!LANGS.has(lang)) return json(400, { error: 'Unsupported language.' });
   if (!spend('tts')) return json(429, { error: 'Daily narration cap of this server reached.' });
-  const speaker = (process.env.SARVAM_SPEAKER_V4 || '').trim();
   const res = await fetch(`${UPSTREAM}/text-to-speech/stream`, {
     method: 'POST',
     headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
@@ -138,7 +149,7 @@ async function say(request, key, url) {
       text,
       language_code: lang,
       model: 'bulbul:v4-flash',
-      ...(speaker ? { speaker } : {}),
+      ...v4Voice(lang),
       pace: 0.95,
       speech_sample_rate: 24000,
       output_audio_codec: 'mp3',
