@@ -228,6 +228,7 @@ export function GuidePanel() {
           <MicButton
             idleLabel="Speak your question in Telugu, Hindi or English"
             className="relative h-10 w-10 flex-none bg-ink/[0.06]"
+            spokenOnly
             onHeard={(h) => void ask(h.transcript || h.english)}
             onError={(m) => setBubbles((b) => [...b, { who: 'guide', text: m, error: true }])}
           />

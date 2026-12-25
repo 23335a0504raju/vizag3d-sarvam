@@ -7,7 +7,8 @@
  *                               the first sound arrives in ~0.3 s, not after the whole clip; an <audio src> plays it)
  *   POST /api/sarvam/translate  JSON { text, to }            -> { text }     (Sarvam Translate, from English)
  *   POST /api/sarvam/stt        raw audio body (webm/mp4/…)  -> { transcript, english, language }
- *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English)
+ *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English;
+ *                               &only=transcribe: as spoken only, one Saaras call instead of two)
  *   POST /api/sarvam/chat       JSON { messages, tools }     -> { message, usage }
  *   POST /api/sarvam/translit   JSON { text }                -> { text, language } (Indic script -> Roman, for search)
  *                               (Sarvam 105B chat with tool calling: the "Ask Vizag" guide; the app runs the tools)
@@ -204,6 +205,14 @@ async function stt(request, key, url) {
   if (!spend('stt')) return json(429, { error: 'Daily voice search cap of this server reached.' });
 
   const keyterms = parseKeyterms(url.searchParams.get('keyterms'));
+  // ?only=transcribe: the words as spoken and nothing else (the guide's model reads Telugu and Hindi itself, so an
+  // English pass would be paid for and thrown away).
+  if (url.searchParams.get('only') === 'transcribe') {
+    const spoken = await saaras(key, audio, type, 'transcribe', keyterms);
+    if (!spoken.ok) return upstreamError(spoken, 'Speech-to-text');
+    const native = await spoken.json();
+    return json(200, { transcript: native?.transcript ?? '', english: '', language: native?.language_code ?? null });
+  }
   // Two passes at once: the words as spoken (shown back to the user) and an English version (what the map searches).
   const [spoken, english] = await Promise.all([
     saaras(key, audio, type, 'transcribe', keyterms),

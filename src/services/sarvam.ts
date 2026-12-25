@@ -84,8 +84,12 @@ export interface Heard {
   language: string | null;
 }
 
-export async function transcribe(audio: Blob, keyterms: string[], signal?: AbortSignal): Promise<Heard> {
-  const qs = keyterms.length ? `?keyterms=${encodeURIComponent(JSON.stringify(keyterms.slice(0, 50)))}` : '';
+/** `spokenOnly`: skip the English pass (one Saaras call, half the cost); `english` then comes back empty. */
+export async function transcribe(audio: Blob, keyterms: string[], signal?: AbortSignal, spokenOnly = false): Promise<Heard> {
+  const params = new URLSearchParams();
+  if (keyterms.length) params.set('keyterms', JSON.stringify(keyterms.slice(0, 50)));
+  if (spokenOnly) params.set('only', 'transcribe');
+  const qs = params.size ? `?${params}` : '';
   const res = await call(`stt${qs}`, { headers: { 'Content-Type': audio.type.split(';')[0] || 'audio/webm' }, body: audio, signal });
   return (await res.json()) as Heard;
 }

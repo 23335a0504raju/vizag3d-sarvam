@@ -107,7 +107,8 @@ function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuie
 }
 
 /** Microphone button: tap to speak (up to 8 s), tap again to stop early. Calls `onHeard` with what Saaras heard. */
-export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string }) {
+/** `spokenOnly`: the caller needs only the words as spoken, not an English version (see transcribe). */
+export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className, spokenOnly = false }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string; spokenOnly?: boolean }) {
   const [state, setState] = useState<State>('idle');
   const recRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -163,8 +164,8 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
       const ctl = new AbortController();
       abortRef.current = ctl;
       try {
-        const heard = await transcribe(audio, KEYTERMS, ctl.signal);
-        if (!heard.english.trim()) onError('No words were heard. Try again a little louder.');
+        const heard = await transcribe(audio, KEYTERMS, ctl.signal, spokenOnly);
+        if (!(spokenOnly ? heard.transcript : heard.english).trim()) onError('No words were heard. Try again a little louder.');
         else onHeard(heard);
       } catch (e) {
         if (!ctl.signal.aborted) onError(e instanceof SarvamError ? e.message : 'Voice search failed. Try again.');
