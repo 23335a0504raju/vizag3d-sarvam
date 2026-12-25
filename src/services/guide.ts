@@ -80,10 +80,18 @@ async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resol
  */
 function endpointFor(p: Resolved, asked: string, schedule: BusSchedule): Endpoint {
   const near = pointEndpoint(p.label, p.location, schedule).stops;
+  // A stop carrying the place's name as a whole word ("Old Gajuwaka" for "Gajuwaka") is in that area: someone "in
+  // Gajuwaka" may be at any of them, so no walk is counted (it said "walk 2284 m to Old Gajuwaka" from the Gajuwaka
+  // stop). "Pedarushikonda" is not "Rushikonda", and a far one (a depot 3 km off) keeps its walk.
+  const area = norm(asked); // letters, digits and spaces only, so safe inside a RegExp
+  const word = new RegExp(`(^| )${area}( |$)`);
   const named = [...schedule.searchStops(asked), ...(p.stop ? [p.stop] : [])]
     .filter((s) => metresBetween(s, p.location) < 4000)
     .slice(0, 4)
-    .map((place) => ({ place, metres: p.stop?.id === place.id ? 0 : metresBetween(place, p.location) }));
+    .map((place) => {
+      const metres = metresBetween(place, p.location);
+      return { place, metres: p.stop?.id === place.id || (area && word.test(norm(place.name)) && metres < 2500) ? 0 : metres };
+    });
   const seen = new Set<number>();
   const stops = [...named, ...near].filter((s) => !seen.has(s.place.id) && seen.add(s.place.id)).slice(0, 6);
   return stops.length === 1 && stops[0].metres === 0 ? stopEndpoint(stops[0].place) : { label: p.label, stops };

@@ -3,6 +3,7 @@ import { getLandmark } from '../../data/landmarks';
 import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
 import { chunkText, SarvamError, speak } from '../../services/sarvam';
+import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
 import { useCityStore } from '../../store/useCityStore';
 import { CloseIcon } from './icons';
@@ -16,7 +17,13 @@ interface Bubble {
   error?: boolean;
 }
 
-const EXAMPLES = ['గాజువాక నుండి రుషికొండకు బస్సు ఉందా?', 'कैलासगिरी के बारे में बताइए', 'How do I get from RK Beach to Simhachalam?', 'Show me bus route 28'];
+// Pairs with buses all day in the timetable: Gajuwaka -> Rushikonda has trips only around 6 am, so it answered "no bus".
+const EXAMPLES = [
+  'గాజువాక నుండి ఆర్కే బీచ్‌కు బస్సు ఉందా?',
+  'कैलासगिरी के बारे में बताइए',
+  'How do I get from RK Beach to Simhachalam?',
+  routing ? 'How long is the walk from Kailasagiri to Tenneti Park?' : 'Show me bus route 28',
+];
 
 /** Plays a reply aloud with Bulbul, piece by piece; returns a stop function. */
 function useVoice() {
