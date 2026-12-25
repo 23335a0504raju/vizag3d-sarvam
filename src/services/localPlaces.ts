@@ -32,6 +32,7 @@ interface Entry {
 /** Visakhapatnam's centre, only to order places that match equally. */
 const CITY = { lon: 83.3, lat: 17.72 };
 const fromCentre = (e: { lon: number; lat: number }) => Math.hypot((e.lon - CITY.lon) * 0.95, e.lat - CITY.lat);
+const AREA_KINDS = new Set(['Neighbourhood', 'Suburb', 'Village', 'Hamlet', 'Town', 'Locality']);
 const SMALL_WORDS = new Set(['of', 'the', 'and', 'for', 'in', 'at', 'a']);
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -123,6 +124,21 @@ export class LocalPlaces {
         kind: x.kind,
         distance: d,
       })) as Place[];
+  }
+
+  /**
+   * The named area a point is in or nearest (neighbourhood, suburb, village...), within 3 km: "where is that bus" in
+   * words people know.
+   */
+  area(p: { lon: number; lat: number }): { name: string; metres: number } | undefined {
+    const kx = Math.cos((p.lat * Math.PI) / 180);
+    let best: { name: string; metres: number } | undefined;
+    for (const e of this.entries) {
+      if (!AREA_KINDS.has(e.kind)) continue;
+      const metres = Math.hypot((e.lon - p.lon) * kx, e.lat - p.lat) * 111_320;
+      if (metres < 3000 && (!best || metres < best.metres)) best = { name: e.name, metres: Math.round(metres) };
+    }
+    return best;
   }
 
   /** Places matching the typed text, best first. Settlements and institutions come before small features. */

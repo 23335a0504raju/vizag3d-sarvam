@@ -10,6 +10,8 @@ import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Jou
 import { unbackedNumbers } from './groundedNumbers';
 import { SarvamError } from './sarvam';
 import { loadTimetable } from './timetable';
+import { loadMappedBuses } from './osmBuses';
+import { busKey, describe, forModel, liveNow, liveNumbers, liveUnavailable, type LiveNow, type LiveSeen } from './guideLive';
 
 /**
  * "Ask Vizag": a city guide on Sarvam 105B with tool calling. The model never answers bus questions from memory:
@@ -35,7 +37,9 @@ export type GuideCard =
   | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number }
   | { kind: 'place'; name: string; note: string }
   | { kind: 'landmark'; id: string }
-  | { kind: 'busRoute'; route: number; bus: string; name: string }
+  | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
+  | { kind: 'mappedRoute'; route: number; bus: string; name: string; stops: number; live: LiveSeen[] }
+  | { kind: 'live'; title: string; buses: LiveSeen[]; note?: string }
   | { kind: 'route'; from: string; to: string; mode: TravelMode; distanceM: number; durationS: number; ascentM?: number; attribution: string };
 
 export interface GuideTurn {
@@ -282,17 +286,109 @@ const TOOLS: Record<string, Tool> = {
   },
 
   show_bus_route: {
-    description: 'Show one city bus route on the 3D map by its number or code as the user gives it, with its stops and the buses running now. Only route numbers returned by plan_bus_trip or given by the user exist; never suggest other numbers.',
-    parameters: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] },
+    description:
+      'Show one city bus route on the 3D map by the number on the bus or its APSRTC code (e.g. "28A", "10K", "F091"), with its stops and the buses on it live by GPS right now and where each one is. Looks in the published timetable, the routes mapped in OpenStreetMap and the live GPS feed. Only numbers returned by a tool or given by the user exist; never suggest other numbers.',
+    parameters: { type: 'object', properties: { number: { type: 'string', description: 'The bus number or code exactly as the user says it ("28" stays "28"; never add or change letters)' } }, required: ['number'] },
     run: async (args, cards) => {
-      const schedule = await loadBuses();
-      const route = schedule.search(str(args.number))[0];
-      if (route === undefined) return { error: `No route numbered ${args.number} in the open timetable.` };
-      // The route is drawn and framed with the guide kept open (its panel would fold the guide and hide the answer).
-      withGuideKept(() => useCityStore.getState().selectBusRoute(route));
-      const r = schedule.routes[route];
-      cards.push({ kind: 'busRoute', route, bus: busNumber(r), name: r.name });
-      return { bus: busNumber(r), route: r.name, trips_per_day: schedule.tripsPerDay(route), shown_on_map: true };
+      const asked = str(args.number);
+      const key = busKey(asked);
+      if (!key) return { error: 'No bus number given.' };
+      const [schedule, mapped, live] = await Promise.all([loadBuses(), loadMappedBuses().catch(() => undefined), liveNow().catch(() => undefined)]);
+      const onRoute = (match: (numbers: string[], code: string) => boolean) =>
+        live ? live.buses.filter((b) => { const i = live.routes.info(b); return match(liveNumbers(i.number), busKey(i.code)); }).map((b) => describe(b, live)) : [];
+      const liveFacts = (buses: LiveSeen[]) => ({
+        live_now_count: buses.length,
+        live_now: buses.slice(0, 6).map(forModel),
+        ...(live ? (liveUnavailable(live.status) ? { live_note: liveUnavailable(live.status) } : {}) : { live_note: 'Live GPS could not be reached.' }),
+      });
+      const store = useCityStore.getState();
+      store.busesOn || store.toggleBuses(); // green-ringed live buses show on the map
+
+      // 1. The published timetable, by the number on the bus or APSRTC's code (exact only: "28" is not "28A").
+      const route = schedule.routes.findIndex((r) => busKey(r.osmRef) === key || busKey(r.code) === key);
+      if (route >= 0) {
+        const r = schedule.routes[route];
+        // The route is drawn and framed with the guide kept open (its panel would fold the guide and hide the answer).
+        withGuideKept(() => store.selectBusRoute(route));
+        const buses = onRoute((numbers, code) => code === busKey(r.code) || (r.osmRef !== '' && numbers.includes(busKey(r.osmRef))));
+        cards.push({ kind: 'busRoute', route, bus: busNumber(r), name: r.name, live: buses });
+        return { bus: busNumber(r), route: r.name, source: 'published APSRTC timetable', trips_per_day: schedule.tripsPerDay(route), shown_on_map: true, ...liveFacts(buses) };
+      }
+      // 2. Routes mapped in OpenStreetMap (public numbers such as 28A; their stops, no times).
+      const m = mapped?.routes.find((r) => r.ref && busKey(r.ref) === key);
+      if (mapped && m) {
+        withGuideKept(() => store.selectMappedRoute(m.id));
+        const buses = onRoute((numbers) => numbers.includes(key));
+        cards.push({ kind: 'mappedRoute', route: m.id, bus: m.ref, name: `${m.from} – ${m.to}`, stops: m.stops.length, live: buses });
+        return {
+          bus: m.ref,
+          route: `${m.from} – ${m.to}`,
+          stops: m.stops.length,
+          source: 'mapped in OpenStreetMap; the open timetable has no times for it',
+          shown_on_map: true,
+          ...liveFacts(buses),
+        };
+      }
+      // 3. Only in the live feed: buses with this number on the road now.
+      const buses = onRoute((numbers, code) => numbers.includes(key) || code === key);
+      if (buses.length) {
+        cards.push({ kind: 'live', title: `Bus ${asked.toUpperCase()} live now`, buses });
+        return { bus: asked.toUpperCase(), source: 'live GPS feed only (not in the open timetable or OpenStreetMap)', ...liveFacts(buses) };
+      }
+      const similar = [
+        ...new Set([
+          ...schedule.routes.map((r) => r.osmRef).filter((n) => n && busKey(n).startsWith(key)),
+          ...(mapped?.routes.map((r) => r.ref).filter((n) => n && busKey(n).startsWith(key)) ?? []),
+        ]),
+      ].slice(0, 6);
+      return { error: `No bus numbered ${asked} in the open timetable, OpenStreetMap or the live GPS feed right now.${similar.length ? ` Numbers that exist: ${similar.join(', ')}.` : ''}` };
+    },
+  },
+
+  live_buses: {
+    description:
+      'City buses live by GPS right now, with where each one is in words (area and next stop). Give "near" to list the live buses whose route passes that place, still coming towards it (how many stops away), or "number" for one bus number. Shows them on the 3D map. Use for "which buses are coming", "where is my bus", "live buses".',
+    parameters: {
+      type: 'object',
+      properties: {
+        near: { type: 'string', description: 'A place, area or bus stop in English' },
+        number: { type: 'string', description: 'Optional bus number, e.g. "28A"' },
+      },
+    },
+    run: async (args, cards) => {
+      let now: LiveNow;
+      try {
+        now = await liveNow();
+      } catch {
+        return { error: 'Live GPS could not be reached.' };
+      }
+      const off = liveUnavailable(now.status);
+      if (off) return { error: off };
+      const store = useCityStore.getState();
+      store.busesOn || store.toggleBuses();
+      const key = busKey(str(args.number));
+      let buses = key ? now.buses.filter((b) => liveNumbers(now.routes.info(b).number).includes(key) || busKey(now.routes.info(b).code) === key) : now.buses;
+      let where: Resolved | undefined;
+      if (str(args.near)) {
+        where = await resolvePlace(str(args.near), await loadBuses().catch(() => undefined));
+        if (!where) return { error: `Could not find ${args.near} in Visakhapatnam.` };
+        store.showPlace({ id: `guide:${where.label}`, name: where.label, label: where.kind, location: where.location, kind: where.kind });
+      }
+      const seen = buses.map((b) => describe(b, now, where?.location));
+      const list = where ? seen.filter((b) => b.toPlace).sort((a, b) => a.toPlace!.metres - b.toPlace!.metres) : seen;
+      const shown = list.slice(0, 8);
+      cards.push({
+        kind: 'live',
+        title: where ? `Live buses coming to ${where.label}` : key ? `Bus ${str(args.number).toUpperCase()} live now` : 'Live buses now',
+        buses: shown,
+        note: list.length ? undefined : 'None right now.',
+      });
+      return {
+        ...(where ? { place: where.label } : {}),
+        live_buses_found: list.length,
+        buses: shown.map(forModel),
+        note: 'Unofficial live GPS, positions a few seconds to minutes old; no arrival times are predicted.',
+      };
     },
   },
 };
@@ -316,11 +412,10 @@ const failed = (error: string) => ({ error, note: 'Nothing was found or calculat
 
 /** What the guide may say about live GPS: the feed can be offline for hours, and then no bus on the map is live. */
 function liveNote(): string {
-  const { liveStatus, liveBuses } = useCityStore.getState();
-  if (liveBuses.length) return `${liveBuses.length} buses inside the map show live GPS from an unofficial feed; the bus tools still use only the published timetable.`;
-  if (liveStatus.state === 'offline' || liveStatus.state === 'error' || liveStatus.state === 'quiet')
-    return 'Live bus GPS is not available right now: every bus moving on the map is where the published timetable puts it. Never say a bus is live, tracked or running late; if asked, say live tracking is offline and the times are the published timetable.';
-  return 'Never say a bus is live or tracked: the bus tools give the published timetable.';
+  const { liveStatus } = useCityStore.getState();
+  if (liveStatus.state === 'offline' || liveStatus.state === 'error')
+    return 'Live bus GPS is not available right now: never say a bus is live, tracked or running late; if asked, say live tracking is offline and give the published timetable.';
+  return 'Bus times from plan_bus_trip are the published timetable. Live positions come only from live_buses and from show_bus_route (live_now): say a bus is live only when they return it, give where it is (area, next stop) as they say, and never predict an arrival time.';
 }
 
 function systemPrompt(lang: keyof typeof LANG_NAMES): string {
@@ -332,6 +427,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'In Vizag "Complex" means RTC Complex, the main bus station at Dwaraka Nagar.',
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
     'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
+    'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses.',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
     routing
       ? 'When the user asks about going on foot, by cycle, car, bike, scooter, auto or taxi, or how far or how long the road is, call get_directions (walk, cycle or drive) instead of plan_bus_trip, and give the distance and time it returns. Use plan_bus_trip for buses, and whenever no way of travelling is named: "how do I get to", "how to reach" or "how do I go from A to B" means by city bus, so call plan_bus_trip, not get_directions.'

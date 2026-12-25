@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode, useId } from 'react';
 import { getLandmark } from '../../data/landmarks';
 import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
+import type { LiveSeen } from '../../services/guideLive';
+import { ageText } from '../../services/liveBuses';
 import { chunkText, SarvamError, sayUrl, speak } from '../../services/sarvam';
 import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
@@ -450,6 +452,7 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
   }
   if (card.kind === 'busRoute') {
     return (
+      <>
       <button
         type="button"
         onClick={() => {
@@ -471,7 +474,34 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
         </span>
         <ArrowIcon className="h-4 w-4 text-ink/30 group-hover:text-primary" />
       </button>
+      {card.live.length > 0 && <LiveRows title={`Live now on this route (${card.live.length})`} buses={card.live} />}
+      </>
     );
+  }
+  if (card.kind === 'mappedRoute') {
+    return (
+      <div className={cardBox}>
+        <div className="flex items-center gap-3">
+          <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-primary/[0.08] text-primary">
+            <BusIcon className="h-[18px] w-[18px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13.5px] font-semibold">
+              Bus {card.bus} <span className="font-medium text-ink/65">· {card.name}</span>
+            </span>
+            <span className="block text-[12px] text-ink/60">{card.stops} stops mapped in OpenStreetMap · no published times</span>
+          </span>
+        </div>
+        {card.live.length > 0 ? (
+          <LiveRows title={`Live now (${card.live.length})`} buses={card.live} bare />
+        ) : (
+          <p className="mt-2 text-[11.5px] text-ink/60">No bus with this number is reporting live GPS right now.</p>
+        )}
+      </div>
+    );
+  }
+  if (card.kind === 'live') {
+    return card.buses.length ? <LiveRows title={card.title} buses={card.buses} /> : <p className={`${cardBox} text-[12.5px] text-ink/65`}>{card.title}: {card.note ?? 'none right now.'}</p>;
   }
   if (card.kind === 'route') {
     const km = card.distanceM >= 1000 ? `${(card.distanceM / 1000).toFixed(1)} km` : `${Math.round(card.distanceM / 10) * 10} m`;
@@ -518,6 +548,42 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
         <b className="font-semibold text-ink">{card.name}</b> ({card.note}) is shown on the map
       </span>
     </p>
+  );
+}
+
+/** Live GPS buses, each with where it is in words; a tap shows it on the map. */
+function LiveRows({ title, buses, bare = false }: { title: string; buses: LiveSeen[]; bare?: boolean }) {
+  return (
+    <div className={bare ? 'mt-2.5' : `${cardBox} px-2.5 pt-2 pb-1.5`}>
+      <p className="flex items-center gap-1.5 px-0.5 text-[12px] font-bold">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e]/60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#16a34a]" />
+        </span>
+        {title}
+      </p>
+      <ul className="mt-1">
+        {buses.map((b) => (
+          <li key={b.id}>
+            <button
+              type="button"
+              onClick={() => useCityStore.getState().focusLive(b.id)}
+              className="flex w-full items-center gap-2.5 rounded-[10px] px-1 py-1.5 text-left hover:bg-ink/[0.05] max-md:min-h-11"
+            >
+              <span className="w-[50px] flex-none truncate rounded-md bg-[#16a34a]/[0.12] py-0.5 text-center font-mono text-[11.5px] font-bold text-[#166534]">{b.number}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-[12.5px] font-semibold">{b.area ?? b.name}</span>
+                <span className="block truncate text-[11px] text-ink/65">
+                  {b.toPlace ? (b.toPlace.stops === 0 ? `Next stop ${b.toPlace.stop}` : `${b.toPlace.stops} ${b.toPlace.stops === 1 ? 'stop' : 'stops'} before ${b.toPlace.stop}`) : b.nextStop ? `Next stop ${b.nextStop}` : b.name}
+                </span>
+              </span>
+              <span className="flex-none text-[10.5px] text-ink/55 tabular-nums">{ageText(b.ageS)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="px-0.5 pb-0.5 text-[10.5px] text-ink/50">Unofficial live GPS. Tap a bus to see it on the map.</p>
+    </div>
   );
 }
 
