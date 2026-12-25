@@ -67,7 +67,7 @@ type State = 'idle' | 'asking' | 'recording' | 'working';
 /** Loudest room noise (RMS) the floor may take; speech is three times the floor. Noisy street mics measure ~0.01-0.03. */
 const MAX_FLOOR = 0.04;
 
-function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuiet: () => void): () => void {
+function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuiet: () => void, onLevel?: (rms: number) => void): () => void {
   if (!ctx) return () => undefined;
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   const analyser = ctx.createAnalyser();
@@ -84,6 +84,7 @@ function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuie
     let sum = 0;
     for (const v of buf) sum += v * v;
     const level = Math.sqrt(sum / buf.length);
+    onLevel?.(level);
     const now = performance.now();
     if (now - started < 300) {
       // Skip the zeros before the stream flows. Capped: someone who starts talking at once would otherwise set the
@@ -106,13 +107,22 @@ function watchSilence(ctx: AudioContext | undefined, stream: MediaStream, onQuie
   };
 }
 
-/** Microphone button: tap to speak (up to 8 s), tap again to stop early. Calls `onHeard` with what Saaras heard. */
-/** `spokenOnly`: the caller needs only the words as spoken, not an English version (see transcribe). */
-export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className, spokenOnly = false }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string; spokenOnly?: boolean }) {
+export type VoiceState = State;
+
+/**
+ * Records one spoken question (up to 8 s; stops by itself after a pause) and sends it to Saaras. `level` holds the mic
+ * loudness (RMS, about 0-0.3) while recording, for a visual that follows the voice; it is read, not rendered.
+ * `spokenOnly`: the caller needs only the words as spoken, not an English version (see transcribe).
+ */
+export function useVoiceCapture({ onHeard, onError, spokenOnly = false }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; spokenOnly?: boolean }) {
   const [state, setState] = useState<State>('idle');
   const recRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const abortRef = useRef<AbortController | null>(null);
+  const level = useRef(0);
+  // The latest callbacks, so a recording that ends after a re-render reports to the current ones.
+  const cb = useRef({ onHeard, onError });
+  cb.current = { onHeard, onError };
   const supported = typeof window !== 'undefined' && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
 
   useEffect(
@@ -123,8 +133,6 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     },
     [],
   );
-
-  if (!supported) return null;
 
   const start = async () => {
     setState('asking');
@@ -141,7 +149,7 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     } catch {
       void ctx?.close().catch(() => undefined);
       setState('idle');
-      onError('Microphone access was refused. Allow it in the browser to search by voice.');
+      cb.current.onError('Microphone access was refused. Allow it in the browser to search by voice.');
       return;
     }
     // Chrome and Firefox record webm/opus, Safari mp4/aac; Saaras accepts both.
@@ -149,15 +157,16 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    const stopListening = watchSilence(ctx, stream, () => rec.state === 'recording' && rec.stop());
+    const stopListening = watchSilence(ctx, stream, () => rec.state === 'recording' && rec.stop(), (rms) => (level.current = rms));
     rec.onstop = async () => {
       window.clearTimeout(timerRef.current);
       stopListening();
+      level.current = 0;
       stream.getTracks().forEach((t) => t.stop());
       const audio = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
       if (audio.size < 2000) {
         setState('idle');
-        onError('Nothing was recorded. Hold the phone closer and try again.');
+        cb.current.onError('Nothing was recorded. Hold the phone closer and try again.');
         return;
       }
       setState('working');
@@ -165,10 +174,10 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
       abortRef.current = ctl;
       try {
         const heard = await transcribe(audio, KEYTERMS, ctl.signal, spokenOnly);
-        if (!(spokenOnly ? heard.transcript : heard.english).trim()) onError('No words were heard. Try again a little louder.');
-        else onHeard(heard);
+        if (!(spokenOnly ? heard.transcript : heard.english).trim()) cb.current.onError('No words were heard. Try again a little louder.');
+        else cb.current.onHeard(heard);
       } catch (e) {
-        if (!ctl.signal.aborted) onError(e instanceof SarvamError ? e.message : 'Voice search failed. Try again.');
+        if (!ctl.signal.aborted) cb.current.onError(e instanceof SarvamError ? e.message : 'Voice search failed. Try again.');
       } finally {
         if (!ctl.signal.aborted) setState('idle');
       }
@@ -179,10 +188,20 @@ export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in T
     timerRef.current = window.setTimeout(() => rec.state === 'recording' && rec.stop(), MAX_MS);
   };
 
-  const onClick = () => {
+  /** Tap: start listening, or stop early while listening. */
+  const toggle = () => {
     if (state === 'recording') recRef.current?.stop();
     else if (state === 'idle') void start();
   };
+
+  return { state, toggle, level, supported };
+}
+
+/** Microphone button: tap to speak (up to 8 s), tap again to stop early. Calls `onHeard` with what Saaras heard. */
+export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className, spokenOnly = false }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string; spokenOnly?: boolean }) {
+  const { state, toggle, supported } = useVoiceCapture({ onHeard, onError, spokenOnly });
+  if (!supported) return null;
+  const onClick = toggle;
 
   const label =
     state === 'recording' ? 'Listening… stops when you pause, or tap' : state === 'working' ? 'Understanding…' : idleLabel;

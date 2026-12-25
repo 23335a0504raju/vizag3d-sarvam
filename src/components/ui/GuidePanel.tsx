@@ -8,7 +8,8 @@ import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore } from '../../store/useCityStore';
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyList } from './PlanTab';
-import { MicButton } from './VoiceSearch';
+import { useVoiceCapture } from './VoiceSearch';
+import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 
 interface Bubble {
   who: 'you' | 'guide';
@@ -29,35 +30,42 @@ const EXAMPLES = [
 function useVoice() {
   const clip = useRef<Clip | null>(null);
   const run = useRef(0);
+  const [speaking, setSpeaking] = useState(false);
   const stop = () => {
     run.current++;
     clip.current?.stop();
     clip.current = null;
+    setSpeaking(false);
   };
   const say = async (text: string) => {
     stop();
     const mine = run.current;
-    const lang = replyLanguage(text);
-    // Pieces under the stream route's 900 characters (a Telugu piece of 600 is ~5 kB of URL).
-    for (const part of chunkText(text, 600)) {
-      // Streamed: the voice starts while Bulbul is still speaking the rest.
-      clip.current = playClip(sayUrl(part, lang));
-      let end = await clip.current.done;
-      if (mine !== run.current || end === 'stopped') return;
-      if (end === 'error') {
-        // The stream failed (an old proxy, a refused request): download the clip whole instead.
-        const blob = await speak(part, lang, undefined, true);
-        if (mine !== run.current) return;
-        const url = URL.createObjectURL(blob);
-        clip.current = playClip(url);
-        end = await clip.current.done;
-        URL.revokeObjectURL(url);
+    setSpeaking(true);
+    try {
+      const lang = replyLanguage(text);
+      // Pieces under the stream route's 900 characters (a Telugu piece of 600 is ~5 kB of URL).
+      for (const part of chunkText(text, 600)) {
+        // Streamed: the voice starts while Bulbul is still speaking the rest.
+        clip.current = playClip(sayUrl(part, lang));
+        let end = await clip.current.done;
         if (mine !== run.current || end === 'stopped') return;
+        if (end === 'error') {
+          // The stream failed (an old proxy, a refused request): download the clip whole instead.
+          const blob = await speak(part, lang, undefined, true);
+          if (mine !== run.current) return;
+          const url = URL.createObjectURL(blob);
+          clip.current = playClip(url);
+          end = await clip.current.done;
+          URL.revokeObjectURL(url);
+          if (mine !== run.current || end === 'stopped') return;
+        }
       }
+    } finally {
+      if (mine === run.current) setSpeaking(false);
     }
   };
   useEffect(() => stop, []);
-  return { say, stop };
+  return { say, stop, speaking };
 }
 
 /**
@@ -90,7 +98,12 @@ export function GuidePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+    const list = listRef.current;
+    if (!list) return;
+    // A new reply: show its first line (its cards follow below); your own question or the typing dots: the bottom.
+    const last = list.querySelector<HTMLElement>('[data-msg]:last-of-type');
+    if (!busy && last?.dataset.msg === 'guide') list.scrollTo({ top: last.offsetTop - 8, behavior: 'smooth' });
+    else list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [bubbles, busy]);
 
   const ask = async (question: string) => {
@@ -125,54 +138,86 @@ export function GuidePanel() {
   };
 
   const lastReply = [...bubbles].reverse().find((b) => b.who === 'guide');
-  const replies = bubbles.filter((b) => b.who === 'guide' && !b.error).length;
+  const mic = useVoiceCapture({
+    spokenOnly: true,
+    onHeard: (h) => void ask(h.transcript || h.english),
+    onError: (m) => setBubbles((b) => [...b, { who: 'guide', text: m, error: true }]),
+  });
+
+  // What the agent is doing, for the orb and the status line.
+  const phase: Phase =
+    mic.state === 'recording' ? 'listening' : mic.state === 'asking' ? 'asking' : mic.state === 'working' ? 'hearing' : busy ? 'thinking' : voice.speaking ? 'speaking' : 'idle';
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  // Listening follows the real mic level. While a reply is spoken the motion is a pattern of syllables and pauses:
+  // routing the shared player through Web Audio to measure it can silence playback on iPhone.
+  const activity = () => {
+    const t = performance.now() / 1000;
+    switch (phaseRef.current) {
+      case 'listening':
+        return Math.min(1, mic.level.current * 7);
+      case 'speaking': {
+        const phrase = Math.max(0, Math.sin(t * 0.9));
+        const syllable = Math.max(0, Math.sin(t * 9.1 + Math.sin(t * 2.3)));
+        return 0.18 + phrase * (0.1 + syllable ** 2 * 0.55);
+      }
+      case 'hearing':
+      case 'thinking':
+        return 0.22 + 0.12 * Math.sin(t * 3);
+      default:
+        return 0;
+    }
+  };
+  const orbColors = phase === 'listening' || phase === 'asking' ? ORB_CORAL : ORB_SEA;
+  const talk = () => {
+    voice.stop();
+    mic.toggle();
+  };
+  const empty = bubbles.length === 0;
 
   return (
     <>
-      {/* Closed: a launcher. With a conversation, the latest reply (or "Thinking…") shows in it, so the guide can fold
-          away beside a card and still be read at a glance. */}
+      {/* Closed: a launcher with the orb. With a conversation the latest reply (or "Thinking…") shows in it, so the
+          guide can fold away beside a card and still be read at a glance. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
         aria-controls="guide-panel"
-        aria-label={bubbles.length ? `Open Ask Vizag: ${replies} ${replies === 1 ? 'reply' : 'replies'}` : 'Open Ask Vizag, the city guide'}
-        className={`absolute right-3 bottom-[72px] z-[24] flex max-w-[min(360px,calc(100%-24px))] items-center gap-2.5 rounded-full bg-ink py-1.5 pr-4 pl-1.5 text-left text-white shadow-[0_10px_28px_-8px_rgba(11,31,51,0.6)] ring-1 ring-white/10 transition-all duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 md:bottom-[88px] ${
+        aria-label={empty ? 'Open Ask Vizag, the voice guide' : `Open Ask Vizag: ${lastReply?.text.slice(0, 80) ?? ''}`}
+        className={`glass absolute right-3 bottom-[72px] z-[24] flex max-w-[min(360px,calc(100%-24px))] items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left transition-all duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35),0_14px_32px_-10px_rgba(16,42,72,0.45)] md:bottom-[88px] ${
           sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto md:right-(--slot-clear)' : 'md:right-6'
         } ${open ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
       >
-        <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-accent">
-          <ChatIcon className="h-4 w-4" />
+        {open ? <span className="h-11 w-11 flex-none" /> : <VoiceOrb getActivity={busy ? activity : undefined} calm={0.35} className="w-11 flex-none" />}
+        <span className="min-w-0">
+          <span className="block text-[14px] leading-tight font-bold text-ink">
+            Ask Vizag
+            {!empty && <span className="ml-1.5 text-[11px] font-semibold text-primary">{busy ? 'thinking…' : 'reply'}</span>}
+          </span>
+          <span className="block truncate text-[11.5px] leading-tight text-ink/60">
+            {empty ? 'Voice guide · Powered by Sarvam AI' : busy ? 'Sarvam 105B is looking it up' : (lastReply?.text ?? '')}
+          </span>
         </span>
-        {bubbles.length === 0 ? (
-          <span className="text-[13.5px] font-semibold whitespace-nowrap">
-            Ask Vizag <span className="font-normal text-white/70">· తెలుగు · हिन्दी</span>
-          </span>
-        ) : (
-          <span className="min-w-0">
-            <span className="block text-[11px] font-semibold tracking-wide text-white/60 uppercase">Ask Vizag</span>
-            <span className="block truncate text-[13px] font-medium">{busy ? 'Thinking…' : (lastReply?.text ?? 'Continue the conversation')}</span>
-          </span>
-        )}
       </button>
 
       <section
         id="guide-panel"
         data-panel
-        aria-label="Ask Vizag, the city guide"
+        aria-label="Ask Vizag, the voice guide"
         aria-hidden={!open}
         inert={!open}
-        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(660px,82svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:max-h-none md:w-(--sheet-w) md:rounded-[32px] ${
+        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(680px,84svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:max-h-none md:w-(--sheet-w) md:rounded-[32px] ${
           open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-x-16 md:translate-y-0'
         }`}
       >
-        <header className="flex flex-none items-center gap-3 border-b border-ink/[0.07] py-3 pr-3 pl-4">
-          <span className="grid h-10 w-10 flex-none place-items-center rounded-[14px] bg-gradient-to-br from-primary to-[#1597c4] text-white shadow-[0_6px_14px_-6px_rgba(14,107,168,0.7)]">
-            <ChatIcon className="h-5 w-5" />
-          </span>
+        <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4">
+          <MiniOrb className="h-8 w-8" />
           <div className="min-w-0 flex-1">
             <h2 className="text-[16px] leading-tight font-bold">Ask Vizag</h2>
-            <p className="truncate text-[12px] text-ink/60">Your city guide · తెలుగు · हिन्दी · English</p>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink/60">
+              Powered by <SarvamMark /> <b className="font-bold text-ink/80">Sarvam AI</b>
+            </p>
           </div>
           <button
             type="button"
@@ -187,7 +232,7 @@ export function GuidePanel() {
           >
             <SpeakerIcon off={!voiceOn} className="h-[18px] w-[18px]" />
           </button>
-          {bubbles.length > 0 && (
+          {!empty && (
             <button type="button" onClick={reset} aria-label="New conversation" title="New conversation" className="tap relative grid h-9 w-9 place-items-center rounded-full text-ink/60 hover:bg-ink/[0.06] hover:text-ink">
               <NewChatIcon className="h-[18px] w-[18px]" />
             </button>
@@ -197,73 +242,81 @@ export function GuidePanel() {
           </button>
         </header>
 
-        <div ref={listRef} aria-live="polite" className="thin-scrollbar min-h-[140px] flex-1 space-y-4 overflow-y-auto px-4 py-4">
-          {bubbles.length === 0 && (
-            <div>
-              <p className="text-[15px] font-bold">Namaskaram! What would you like to know?</p>
-              <p className="mt-1 text-[13px] leading-snug text-ink/65">
-                Buses, the way somewhere, or a landmark&apos;s story. Type or tap the mic and speak in Telugu, Hindi or English: the answer is spoken and shown on the map.
+        <div ref={listRef} aria-live="polite" className="thin-scrollbar min-h-[140px] flex-1 overflow-y-auto px-4 pb-4">
+          {empty ? (
+            <div className="flex min-h-full flex-col items-center pt-2 text-center">
+              {open && mic.supported && (
+                <button type="button" onClick={talk} aria-label={PHASE[phase].action} className="group relative rounded-full outline-offset-4">
+                  <VoiceOrb getActivity={activity} colors={orbColors} className="w-[min(190px,46vw)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[0.98]" />
+                  <span className="absolute inset-0 grid place-items-center">
+                    <span className={`grid h-11 w-11 place-items-center rounded-full bg-white/25 text-white backdrop-blur-sm transition-opacity ${phase === 'idle' ? 'opacity-100' : 'opacity-0'}`}>
+                      <MicIcon className="h-5 w-5" />
+                    </span>
+                  </span>
+                </button>
+              )}
+              <p className="mt-1 text-[17px] font-bold tracking-tight">{phase === 'idle' ? 'Namaskaram! Ask me about Vizag' : PHASE[phase].title}</p>
+              <p className="mt-1 max-w-[300px] text-[13px] leading-snug text-ink/60">
+                {phase === 'idle' ? 'Tap the orb and speak in తెలుగు, हिन्दी or English: buses, the way somewhere, or a landmark\u2019s story.' : PHASE[phase].detail}
               </p>
-              <p className="mt-4 mb-2 text-[11px] font-semibold tracking-wider text-ink/50 uppercase">Try asking</p>
-              <div className="flex flex-col gap-2">
+              <p className="mt-5 mb-2 self-start text-[11px] font-semibold tracking-wider text-ink/50 uppercase">Or try</p>
+              <div className="flex w-full flex-col gap-1.5">
                 {EXAMPLES.map((e, i) => {
-                  const Icon = EXAMPLE_ICONS[i] ?? ChatIcon;
+                  const Icon = EXAMPLE_ICONS[i] ?? MicIcon;
                   return (
                     <button
                       key={e}
                       type="button"
                       onClick={() => void ask(e)}
-                      className="group flex min-h-12 w-full items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-left text-[13.5px] font-medium shadow-[0_0_0_1px_rgba(11,31,51,0.09)] transition-[box-shadow,background-color] hover:bg-primary/[0.04] hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35)]"
+                      className="group flex min-h-11 w-full items-center gap-3 rounded-[14px] bg-paper px-3 py-2 text-left text-[13.5px] font-medium transition-colors hover:bg-primary/[0.07]"
                     >
-                      <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-primary/[0.08] text-primary">
-                        <Icon className="h-4 w-4" />
-                      </span>
+                      <Icon className="h-4 w-4 flex-none text-primary" />
                       <span className="min-w-0 flex-1">{e}</span>
-                      <ArrowIcon className="h-4 w-4 flex-none text-ink/30 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                      <ArrowIcon className="h-4 w-4 flex-none text-ink/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                     </button>
                   );
                 })}
               </div>
             </div>
-          )}
-          {bubbles.map((b, i) =>
-            b.who === 'you' ? (
-              <div key={i} className="flex justify-end">
-                <p className="max-w-[85%] rounded-[18px] rounded-br-[6px] bg-primary px-3.5 py-2 text-[14px] leading-relaxed text-white">{b.text}</p>
-              </div>
-            ) : (
-              <div key={i} className="flex gap-2.5">
-                <span className={`mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full ${b.error ? 'bg-danger/10 text-danger' : 'bg-accent/[0.12] text-accent-deep'}`}>
-                  <ChatIcon className="h-3.5 w-3.5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p
-                    lang={replyLanguage(b.text).slice(0, 2)}
-                    className={`rounded-[18px] rounded-tl-[6px] px-3.5 py-2.5 text-[14px] leading-relaxed ${b.error ? 'bg-danger/[0.07] text-danger' : 'bg-paper text-ink'}`}
-                  >
-                    {b.text}
+          ) : (
+            <div className="space-y-5 pt-1">
+              {bubbles.map((b, i) =>
+                b.who === 'you' ? (
+                  <div key={i} data-msg="you" className="flex justify-end">
+                    <p className="max-w-[85%] rounded-[20px] rounded-br-[6px] bg-ink px-4 py-2.5 text-[14px] leading-relaxed text-white">{b.text}</p>
+                  </div>
+                ) : (
+                  <div key={i} data-msg="guide">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
+                      <MiniOrb className="h-4 w-4" />
+                      Ask Vizag
+                    </p>
+                    <p lang={replyLanguage(b.text).slice(0, 2)} className={`text-[14.5px] leading-relaxed ${b.error ? 'rounded-[14px] bg-danger/[0.07] px-3 py-2 text-danger' : 'text-ink'}`}>
+                      {b.text}
+                    </p>
+                    {!b.error && (
+                      <button type="button" onClick={() => void voice.say(b.text).catch(() => undefined)} className="mt-1 -ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[12px] font-semibold text-primary hover:bg-primary/[0.08]">
+                        <SpeakerIcon className="h-3.5 w-3.5" />
+                        Listen
+                      </button>
+                    )}
+                    {b.cards?.map((c, k) => <Card key={k} card={c} schedule={schedule} />)}
+                  </div>
+                ),
+              )}
+              {busy && (
+                <div role="status">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
+                    <MiniOrb className="h-4 w-4" />
+                    Ask Vizag
                   </p>
-                  {!b.error && (
-                    <button type="button" onClick={() => void voice.say(b.text).catch(() => undefined)} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[12px] font-semibold text-primary hover:bg-primary/[0.08]">
-                      <SpeakerIcon className="h-3.5 w-3.5" />
-                      Listen
-                    </button>
-                  )}
-                  {b.cards?.map((c, k) => <Card key={k} card={c} schedule={schedule} />)}
+                  <span className="inline-flex items-center gap-1 py-1" aria-label="Thinking">
+                    {[0, 150, 300].map((d) => (
+                      <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/60" style={{ animationDelay: `${d}ms` }} />
+                    ))}
+                  </span>
                 </div>
-              </div>
-            ),
-          )}
-          {busy && (
-            <div className="flex items-center gap-2.5" role="status">
-              <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-accent/[0.12] text-accent-deep">
-                <ChatIcon className="h-3.5 w-3.5" />
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-[18px] rounded-tl-[6px] bg-paper px-3.5 py-3" aria-label="Thinking">
-                {[0, 150, 300].map((d) => (
-                  <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink/40" style={{ animationDelay: `${d}ms` }} />
-                ))}
-              </span>
+              )}
             </div>
           )}
         </div>
@@ -273,23 +326,34 @@ export function GuidePanel() {
             e.preventDefault();
             void ask(text);
           }}
-          className="flex-none border-t border-ink/[0.07] px-3 pt-3 pb-2"
+          className="flex-none border-t border-ink/[0.07] px-3 pt-2.5 pb-2"
         >
-          <div className="flex items-center gap-1 rounded-[20px] bg-paper p-1 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.1)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_rgba(14,107,168,0.55)]">
-            <MicButton
-              idleLabel="Speak your question in Telugu, Hindi or English"
-              className="relative h-10 w-10 flex-none"
-              spokenOnly
-              onHeard={(h) => void ask(h.transcript || h.english)}
-              onError={(m) => setBubbles((b) => [...b, { who: 'guide', text: m, error: true }])}
-            />
+          {!empty && phase !== 'idle' && (
+            <p className="mb-2 flex items-center justify-between gap-2 px-1 text-[12px] font-semibold text-ink/65" role="status">
+              <span className="flex items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${phase === 'listening' ? 'bg-accent' : 'bg-primary'}`} />
+                {PHASE[phase].title}
+              </span>
+              {phase === 'speaking' && (
+                <button type="button" onClick={voice.stop} className="rounded-full px-2 py-0.5 text-primary hover:bg-primary/[0.08]">
+                  Stop
+                </button>
+              )}
+            </p>
+          )}
+          <div className="flex items-center gap-1.5 rounded-[22px] bg-paper p-1 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.1)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_rgba(14,107,168,0.55)]">
+            {!empty && mic.supported && (
+              <button type="button" onClick={talk} aria-label={PHASE[phase].action} title={PHASE[phase].action} className="relative flex-none rounded-full">
+                {open && <VoiceOrb getActivity={activity} colors={orbColors} calm={0.45} className="w-11" />}
+              </button>
+            )}
             <input
               ref={inputRef}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Ask in any language…"
+              placeholder={empty ? 'Or type your question…' : 'Ask a follow-up…'}
               aria-label="Your question"
-              className="h-10 min-w-0 flex-1 bg-transparent px-1 text-[16px] outline-none placeholder:text-ink/45 sm:text-[14px]"
+              className="h-10 min-w-0 flex-1 bg-transparent px-2 text-[16px] outline-none placeholder:text-ink/45 sm:text-[14px]"
             />
             <button
               type="submit"
@@ -302,12 +366,32 @@ export function GuidePanel() {
             </button>
           </div>
           <p className="mt-2 px-1 text-center text-[10.5px] leading-snug text-ink/50">
-            Powered by Sarvam AI: Saaras, Sarvam 105B, Bulbul. Bus times are the published timetable, not live.
+            Hears with Saaras, thinks with Sarvam 105B, speaks with Bulbul. Bus times are the published timetable, not live.
           </p>
         </form>
       </section>
     </>
   );
+}
+
+type Phase = 'idle' | 'asking' | 'listening' | 'hearing' | 'thinking' | 'speaking';
+const PHASE: Record<Phase, { title: string; detail: string; action: string }> = {
+  idle: { title: 'Tap the orb and speak', detail: '', action: 'Tap and speak your question' },
+  asking: { title: 'Allow the microphone', detail: 'The browser asks once; the recording goes only to Sarvam to be transcribed.', action: 'Waiting for the microphone' },
+  listening: { title: 'Listening…', detail: 'Speak now. It stops by itself when you pause, or tap the orb.', action: 'Stop listening' },
+  hearing: { title: 'Understanding you…', detail: 'Sarvam Saaras is writing down what you said.', action: 'Understanding' },
+  thinking: { title: 'Thinking…', detail: 'Sarvam 105B is looking it up in the timetable, the map and the landmark pages.', action: 'Thinking' },
+  speaking: { title: 'Speaking…', detail: 'Bulbul is reading the answer aloud.', action: 'Stop speaking and ask again' },
+};
+
+/** A small still orb (CSS), for avatars and the header: one live WebGL orb on screen is enough. */
+function MiniOrb({ className = '' }: { className?: string }) {
+  return <span aria-hidden className={`inline-block flex-none rounded-full bg-[radial-gradient(circle_at_35%_30%,#b8ecff,#1683c9_48%,#0a2d52)] shadow-[0_2px_8px_-2px_rgba(22,131,201,0.6)] ${className}`} />;
+}
+
+/** Sarvam's name only, as text with a dot mark of ours: no logo artwork is copied. */
+function SarvamMark() {
+  return <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-gradient-to-br from-accent to-[#f5a524]" />;
 }
 
 const cardBox = 'mt-2 rounded-[16px] bg-card p-3 shadow-[0_0_0_1px_rgba(11,31,51,0.09),0_4px_12px_-6px_rgba(16,42,72,0.18)]';
@@ -400,12 +484,11 @@ const svg = (children: ReactNode, width = 1.9) => {
   );
   return Icon;
 };
-const ChatIcon = svg(
+const MicIcon = svg(
   <>
-    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-    <path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
   </>,
-  2,
 );
 const SendIcon = svg(<path d="M12 19V5M6 11l6-6 6 6" />, 2.2);
 const NewChatIcon = svg(<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />);
