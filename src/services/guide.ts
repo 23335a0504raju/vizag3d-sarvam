@@ -1,8 +1,11 @@
 import { getLandmark, LANDMARKS } from '../data/landmarks';
-import { useCityStore } from '../store/useCityStore';
+import { useCityStore, type RouteEnd } from '../store/useCityStore';
 import type { Landmark, LonLat } from '../types';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces } from './localPlaces';
+import { routing } from './registry';
+import { runRoute } from './routeRunner';
+import type { TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { SarvamError } from './sarvam';
 import { loadTimetable } from './timetable';
@@ -30,7 +33,8 @@ export interface ChatMessage {
 export type GuideCard =
   | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number }
   | { kind: 'place'; name: string; note: string }
-  | { kind: 'landmark'; id: string };
+  | { kind: 'landmark'; id: string }
+  | { kind: 'route'; from: string; to: string; mode: TravelMode; distanceM: number; durationS: number; ascentM?: number; attribution: string };
 
 export interface GuideTurn {
   /** The whole conversation after this turn, to send back next time. */
@@ -160,6 +164,47 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
+  get_directions: {
+    description:
+      'Directions on foot, by cycle, or by car, bike, auto or taxi (drive) on the real road network (openrouteservice) between two places in Visakhapatnam: distance, travel time and climb. Draws the route on the 3D map. For buses use plan_bus_trip instead.',
+    parameters: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Start: a place, area, landmark or bus stop name in English' },
+        to: { type: 'string', description: 'Destination in English' },
+        mode: { type: 'string', enum: ['walk', 'cycle', 'drive'], description: 'walk: on foot. cycle: bicycle only. drive: car, motorbike or scooter (in India "bike" means a motorbike), auto or taxi. Default walk.' },
+      },
+      required: ['from', 'to'],
+    },
+    run: async (args, cards) => {
+      const schedule = await loadBuses().catch(() => undefined);
+      const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
+      if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
+      const mode: TravelMode = args.mode === 'cycle' || args.mode === 'drive' ? args.mode : 'walk';
+      const end = (p: Resolved): RouteEnd =>
+        p.landmark ? { kind: 'landmark', id: p.landmark.id } : { kind: 'place', place: { id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind } };
+      const store = useCityStore.getState();
+      store.startExploring(); // leave the landing hero; the route's framing below replaces its overview flight
+      store.setRouteEnds({ from: end(a), to: end(b), mode });
+      await runRoute(); // draws the route on the map and frames it
+      const r = useCityStore.getState().routing;
+      if (r.status !== 'ready' || !r.route) return { error: r.error ?? 'The route could not be calculated.' };
+      const { distanceM, durationS, ascentM, descentM, provider } = r.route;
+      cards.push({ kind: 'route', from: a.label, to: b.label, mode, distanceM, durationS, ascentM, attribution: provider.attribution });
+      return {
+        from: a.label,
+        to: b.label,
+        mode,
+        distance_km: Math.round(distanceM / 100) / 10,
+        minutes: Math.max(1, Math.round(durationS / 60)),
+        climb_m: ascentM !== undefined ? Math.round(ascentM) : undefined,
+        descent_m: descentM !== undefined ? Math.round(descentM) : undefined,
+        shown_on_map: true,
+        note: 'Typical speeds from openrouteservice; no live traffic.',
+      };
+    },
+  },
+
   find_place: {
     description: 'Look up a place, area, landmark or bus stop in Visakhapatnam by name and show it on the 3D map. Returns what it is and where.',
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'Place name in English' } }, required: ['name'] },
@@ -212,7 +257,10 @@ const TOOLS: Record<string, Tool> = {
   },
 };
 
-const TOOL_LIST = Object.entries(TOOLS).map(([name, t]) => ({ type: 'function' as const, function: { name, description: t.description, parameters: t.parameters } }));
+// Directions need the openrouteservice proxy; without it the guide is simply not offered the tool.
+const TOOL_LIST = Object.entries(TOOLS)
+  .filter(([name]) => name !== 'get_directions' || routing)
+  .map(([name, t]) => ({ type: 'function' as const, function: { name, description: t.description, parameters: t.parameters } }));
 
 const LANG_NAMES = { 'te-IN': 'Telugu (Telugu script)', 'hi-IN': 'Hindi (Devanagari script)', 'en-IN': 'English' } as const;
 
@@ -223,9 +271,14 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     `The user's latest message is in ${LANG_NAMES[lang]}: reply only in ${LANG_NAMES[lang]}. Pass place names to tools in English.`,
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis.',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
+    routing
+      ? 'When the user asks about going on foot, by cycle, car, bike, scooter, auto or taxi, or how far or how long the road is, call get_directions (walk, cycle or drive) instead of plan_bus_trip, and give the distance and time it returns. Use plan_bus_trip for buses, or when no way of travelling is named.'
+      : '',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 async function chat(messages: ChatMessage[], mustUseTool: boolean, signal?: AbortSignal): Promise<{ message: ChatMessage }> {

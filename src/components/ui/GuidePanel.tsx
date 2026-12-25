@@ -143,7 +143,7 @@ export function GuidePanel() {
         <header className="flex flex-none items-center gap-3 border-b border-ink/[0.07] px-4 pt-3.5 pb-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-[15.5px] font-bold">Ask Vizag</h2>
-            <p className="text-[11.5px] text-ink/65">Buses, places and landmarks · Telugu, हिन्दी, English</p>
+            <p className="text-[11.5px] text-ink/65">Buses, routes, places and landmarks · Telugu, हिन्दी, English</p>
           </div>
           <button
             type="button"
@@ -254,5 +254,36 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
       </button>
     );
   }
+  if (card.kind === 'route') {
+    const km = card.distanceM >= 1000 ? `${(card.distanceM / 1000).toFixed(1)} km` : `${Math.round(card.distanceM / 10) * 10} m`;
+    const min = Math.max(1, Math.round(card.durationS / 60));
+    const time = min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+    return (
+      <div className="mt-1.5 rounded-[14px] bg-card/70 px-3 py-2">
+        <p className="text-[12.5px] font-semibold">
+          {ROUTE_MODE[card.mode]} {card.from} → {card.to}
+        </p>
+        <p className="mt-0.5 text-[12.5px] text-ink/75">
+          {km} · about {time}
+          {card.ascentM !== undefined && card.ascentM >= 5 ? ` · climb ${Math.round(card.ascentM)} m` : ''}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            const st = useCityStore.getState();
+            // On a phone the guide covers most of the map: fold it away (the conversation stays) to see the route.
+            if (window.innerWidth < 768) st.setGuideOpen(false);
+            st.focusRoute();
+          }}
+          className="mt-1 text-[12px] font-semibold text-teal hover:underline max-md:min-h-9"
+        >
+          Show the route →
+        </button>
+        <p className="mt-0.5 text-[10.5px] leading-snug text-ink/55">Typical speeds, no live traffic. {card.attribution}</p>
+      </div>
+    );
+  }
   return <p className="mt-1.5 text-[12px] text-ink/65">📍 {card.name} ({card.note}) shown on the map</p>;
 }
+
+const ROUTE_MODE = { walk: '🚶 Walk', cycle: '🚲 Cycle', drive: '🚗 Drive' } as const;

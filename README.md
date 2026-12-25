@@ -21,10 +21,12 @@ What Sarvam adds, all through a server-side proxy ([`api/sarvam.js`](api/sarvam.
 
 | Feature | Sarvam products | Where |
 |---|---|---|
-| **Ask Vizag**: a city guide you talk to in Telugu, Hindi or English. It answers bus and place questions from the app's own data (timetable trip planner, place index, verified landmark texts) through tool calling, moves the 3D map, shows the real timetable cards, and speaks the answer | Saaras v4 (speech-to-text), **Sarvam 105B** (`sarvam-105b-conversations`, tool calling), Bulbul v3 (text-to-speech) | "Ask Vizag" button |
+| **Ask Vizag**: a city guide you talk to in Telugu, Hindi or English. It answers bus and place questions from the app's own data (timetable trip planner, place index, verified landmark texts) and walking, cycling and driving questions from openrouteservice, through tool calling. It moves the 3D map, draws the route or shows the real timetable cards, and speaks the answer | Saaras v4 (speech-to-text), **Sarvam 105B** (`sarvam-105b-conversations`, tool calling), Bulbul v3 (text-to-speech) | "Ask Vizag" button |
 | **Listen**: a landmark's story read aloud in Telugu, Hindi or English, the sentence being read highlighted | Sarvam Translate + Bulbul v3, pre-made by [`scripts/sarvam/narrate.mjs`](scripts/sarvam/narrate.mjs) (40 kbps MP3, instant, no per-visit cost); live when a story has changed since | Landmark panel |
 | **Narrated cinematic tour**: the tour reads each landmark's story and circles it until the story ends | Bulbul v3 (pre-made) | Tour (rail) |
 | **Voice search**: speak a place or a bus question; the app shows what it heard and searches the English version, Vizag place names passed as keyterms | Saaras v4 (transcribe + translate) | Search box mic |
+
+The directions tool is offered to the model only when routing is configured (`ORS_API_KEY`, and on Vercel `VITE_ORS_BASE_URL=/api/ors`, see below); without it the guide answers buses, places and landmarks as before.
 
 How the guide stays honest: its first step on every question must be a tool call (answering from memory, it invented landmark facts in testing), bus numbers and times come only from the planner, and its replies say the timetable is published, not live.
 
