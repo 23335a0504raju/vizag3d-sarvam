@@ -73,13 +73,20 @@ export class TiltShift {
     scene.postProcessStages.add(this.stage);
   }
 
+  /**
+   * Whether the lens is switched on. Kept here, not read from the stage: a Cesium composite has no state of its own
+   * (its `enabled` is its first pass's), and update() turns the passes off when the lens has faded out. Reading it back
+   * from the stage left the lens off after a start from high up, and drew it when switched off at close range.
+   */
+  private on = false;
+
   set enabled(on: boolean) {
-    this.stage.enabled = on;
+    this.on = on;
     this.update();
   }
 
   get enabled() {
-    return this.stage.enabled;
+    return this.on;
   }
 
   /** Fades the lens with the camera's height: a miniature look up close, a clear map from afar. */
@@ -89,7 +96,7 @@ export class TiltShift {
     const strength = t * t * (3 - 2 * t);
     // Skip both passes entirely when the lens has faded out.
     const stages = this.stage;
-    for (let i = 0; i < stages.length; i++) stages.get(i).enabled = strength > 0.01;
+    for (let i = 0; i < stages.length; i++) stages.get(i).enabled = this.on && strength > 0.01;
     this.uniforms.strength = strength;
   }
 
