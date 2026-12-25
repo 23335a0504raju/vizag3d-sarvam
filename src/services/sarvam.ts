@@ -102,6 +102,27 @@ export interface Narration {
   urls: string[];
 }
 
+/** A short fingerprint of a text (FNV-1a), so pre-made narration is used only while the story it was made from is unchanged. */
+export function textKey(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+interface NarrationIndex {
+  /** landmark id -> language -> what was made, from scripts/sarvam/narrate.mjs. */
+  items: Record<string, Partial<Record<NarrationLang, { key: string; parts: string[]; files: string[] }>>>;
+}
+let indexLoad: Promise<NarrationIndex | undefined> | undefined;
+const NARRATION_BASE = `${import.meta.env.BASE_URL}data/narration/`;
+const loadIndex = () =>
+  (indexLoad ??= fetch(`${NARRATION_BASE}index.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<NarrationIndex>) : undefined))
+    .catch(() => undefined));
+
 // English pieces stay under 900 characters: Telugu or Hindi text runs longer, and must stay under Bulbul's 2,500.
 const CHUNK = 900;
 const cache = new Map<string, Promise<Narration>>();
@@ -115,6 +136,9 @@ export function narration(l: Landmark, lang: NarrationLang): Promise<Narration> 
   const hit = cache.get(key);
   if (hit) return hit;
   const job = (async () => {
+    // Pre-made audio first (instant, no API call); made live only when there is none or the story has changed since.
+    const made = (await loadIndex())?.items[l.id]?.[lang];
+    if (made && made.key === textKey(narrationScript(l))) return { parts: made.parts, urls: made.files.map((f) => NARRATION_BASE + f) };
     const english = chunkText(narrationScript(l), CHUNK);
     const parts = lang === 'en-IN' ? english : await Promise.all(english.map((p) => translate(p, lang)));
     const blobs = await Promise.all(parts.map((p) => speak(p, lang)));

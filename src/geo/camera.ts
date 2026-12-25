@@ -508,6 +508,8 @@ export class CameraController {
   async startTour(
     stops: { location: LonLat; height: number; view: CameraView }[],
     onStop: (index: number) => void,
+    /** Optional: resolves when the stop may end (its narration finished); the camera circles until then. */
+    hold?: (index: number) => Promise<void>,
   ) {
     const token = ++this.tourToken;
     this.setAutoRotate(false);
@@ -517,7 +519,15 @@ export class CameraController {
       // Come in a little further out and lower than the landmark's own framing, then drift closer while circling.
       const view = { ...s.view, range: s.view.range * 1.15, pitch: Math.max(-35, s.view.pitch) };
       if (!(await this.cinematicTo(s.location, s.height, view, i === 0 ? 5 : 6.5)) || token !== this.tourToken) return;
-      if (!(await this.orbit(s.location, s.height, view, 7000, reducedMotion() ? 0 : 40, token))) return;
+      let held = !hold;
+      const release = hold?.(i).then(() => (held = true));
+      let heading = view.heading;
+      // Circle for at least 7 s, then keep circling (40 degrees every 7 s) until the narration is done.
+      do {
+        if (!(await this.orbit(s.location, s.height, { ...view, heading }, 7000, reducedMotion() ? 0 : 40, token))) return;
+        heading += reducedMotion() ? 0 : 40;
+      } while (!held && token === this.tourToken);
+      await release;
     }
   }
 

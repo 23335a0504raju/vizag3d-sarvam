@@ -119,7 +119,7 @@ export function GuidePanel() {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls="guide-panel"
-        className={`glass-edge absolute right-3 bottom-[72px] z-[24] inline-flex h-11 items-center gap-2 rounded-full bg-ink pr-4 pl-3 text-[13.5px] font-semibold text-white shadow-[0_8px_24px_-6px_rgba(30,26,21,0.55)] transition-all duration-500 ease-[var(--ease-out-soft)] hover:scale-[1.03] md:right-6 md:bottom-7 ${
+        className={`glass-edge absolute right-3 bottom-[72px] z-[24] inline-flex h-11 items-center gap-2 rounded-full bg-ink pr-4 pl-3 text-[13.5px] font-semibold text-white shadow-[0_8px_24px_-6px_rgba(30,26,21,0.55)] transition-all duration-500 ease-[var(--ease-out-soft)] hover:scale-[1.03] md:right-6 md:bottom-[88px] ${
           drawerOpen ? 'md:right-[464px]' : ''
         } ${open ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
       >

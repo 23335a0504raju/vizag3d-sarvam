@@ -136,6 +136,9 @@ interface CityState {
   isWorldVisible: boolean;
   /** Cinematic tour of the landmarks, with the stop now being shown (name and tagline). */
   tour: boolean;
+  /** The tour reads each landmark's story aloud (Sarvam Bulbul). */
+  tourVoice: boolean;
+  setTourVoice: (on: boolean) => void;
   tourStop: { name: string; tagline: string; index: number; total: number } | null;
   /** Street level: walk the city at eye height (WASD and mouse look). */
   street: boolean;
@@ -342,6 +345,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleDiscover: () => set((s) => ({ discoverOpen: !s.discoverOpen })),
   setViewCentre: (viewCentre) => set({ viewCentre }),
   tour: false,
+  tourVoice: true,
+  setTourVoice: (tourVoice) => set({ tourVoice }),
   tourStop: null,
   street: false,
   walkPad: null,

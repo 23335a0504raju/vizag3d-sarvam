@@ -1,3 +1,5 @@
+import { NARRATION_LANGS } from '../../services/sarvam';
+import { stopTourVoice, tourLang } from '../../services/tourVoice';
 import { useEffect, useState } from 'react';
 import { useCityStore } from '../../store/useCityStore';
 import { ageSeconds } from '../../services/liveBuses';
@@ -19,6 +21,8 @@ export function ControlRoom() {
   const control = useCityStore((s) => s.control);
   const tour = useCityStore((s) => s.tour);
   const tourStop = useCityStore((s) => s.tourStop);
+  const tourVoice = useCityStore((s) => s.tourVoice);
+  const setTourVoice = useCityStore((s) => s.setTourVoice);
   const street = useCityStore((s) => s.street);
   const live = useCityStore((s) => s.liveBuses);
   const liveError = useCityStore((s) => s.liveError);
@@ -136,6 +140,17 @@ export function ControlRoom() {
             </p>
             {tourStop && <p className="mt-1 text-xl font-semibold">{tourStop.name}</p>}
             {tourStop && <p className="mt-0.5 max-w-[520px] text-sm text-white/90">{tourStop.tagline}</p>}
+            <button
+              type="button"
+              onClick={() => {
+                setTourVoice(!tourVoice);
+                if (tourVoice) stopTourVoice();
+              }}
+              aria-pressed={tourVoice}
+              className="pointer-events-auto mt-2 rounded-full bg-white/15 px-3 py-1 text-[12px] font-semibold text-white hover:bg-white/25 max-md:min-h-10"
+            >
+              {tourVoice ? `🔊 Narration on · ${NARRATION_LANGS.find((l) => l.id === tourLang())?.label}` : '🔇 Narration off'}
+            </button>
           </div>
         </div>
       )}

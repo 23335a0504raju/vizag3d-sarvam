@@ -18,6 +18,7 @@ import {
   type ImageryLayer,
 } from 'cesium';
 import { LANDMARKS, OVERVIEW, getLandmark } from '../data/landmarks';
+import { narrateStop, stopTourVoice } from '../services/tourVoice';
 import type { TimeOfDay } from '../types';
 import type { LocalDem } from '../services/elevation/localDem';
 import { useCityStore, type CameraRequest, type DataSources } from '../store/useCityStore';
@@ -600,13 +601,14 @@ export class GeoEngine {
     const store = useCityStore.getState();
     if (!on) {
       this.camera.stopTour();
+      stopTourVoice();
       return;
     }
     const stops = LANDMARKS.map((l) => ({ location: l.location, height: this.landmarks.heightOf(l.id), view: l.view }));
     void this.camera.startTour(stops, (i) => {
       const l = LANDMARKS[i];
       store.setTourStop({ name: l.name, tagline: l.tagline, index: i, total: LANDMARKS.length });
-    });
+    }, (i) => (useCityStore.getState().tourVoice ? narrateStop(LANDMARKS[i]) : Promise.resolve()));
   }
 
   private pickBuilding(position: Cartesian2) {
