@@ -57,6 +57,17 @@ type NoticeLevel = 'info' | 'warning' | 'error';
 const LOADER_TIMEOUT_MS = 25_000;
 
 /**
+ * Rejects if `work` takes longer than `ms`. Cesium's own requests (the Natural Earth backdrop's tilemapresource.xml)
+ * have no timeout: one that stalled left the loading screen at "Loading imagery 28%" for good.
+ */
+function within<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer = 0;
+  return Promise.race([work, new Promise<never>((_, reject) => (timer = window.setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000} s`)), ms)))]).finally(() =>
+    window.clearTimeout(timer),
+  );
+}
+
+/**
  * Owns the CesiumJS widget for the lifetime of one React mount. React
  * components only talk to it through the Zustand store, so UI re-renders
  * never recreate or reload the 3D scene.
@@ -92,6 +103,8 @@ export class GeoEngine {
   private removeBuildingsProgress: (() => void) | undefined;
   /** The base imagery: one layer, or several for the open relief map. */
   private baseLayers: ImageryLayer[] = [];
+  /** The drawn map among baseLayers (it may have no backdrop under it). */
+  private drawnLayer: ImageryLayer | undefined;
   /** Base maps being replaced, still drawn until the new one has loaded (dropOldLayers). */
   private readonly oldLayers: ImageryLayer[] = [];
   private oldLayersTimer = 0;
@@ -333,13 +346,21 @@ export class GeoEngine {
     const order: ImagerySourceId[] = [id, ...(['open-relief', 'natural-earth'] as const).filter((x) => x !== id)];
     for (const candidate of order) {
       try {
-        const layers =
-          candidate === 'open-relief'
-            ? [
-                await createImagery('natural-earth'),
-                await createDrawnMap((this.dem ??= await loadLocalDem()), { roads: (drawnRoads = useCityStore.getState().roads), tone: (drawnTone = toneFor(useCityStore.getState().timeOfDay)) }),
-              ]
-            : [await createImagery(candidate)];
+        let layers: ImageryLayer[];
+        let drawn: ImageryLayer | undefined;
+        if (candidate === 'open-relief') {
+          // The low-resolution backdrop (seen only past the drawn map's edge) loads alongside and may be skipped; the
+          // drawn map's own downloads retry stalls themselves (fetchWithTimeout).
+          const backdrop = within(createImagery('natural-earth'), 6000, 'Natural Earth backdrop').catch((e) => {
+            console.warn('[vizag] backdrop skipped', e);
+            return undefined;
+          });
+          drawn = await createDrawnMap((this.dem ??= await loadLocalDem()), { roads: (drawnRoads = useCityStore.getState().roads), tone: (drawnTone = toneFor(useCityStore.getState().timeOfDay)) });
+          const back = await backdrop;
+          layers = back ? [back, drawn] : [drawn];
+        } else {
+          layers = [await within(createImagery(candidate), 20_000, candidate)];
+        }
         if (this.destroyed) return;
         // The old map stays between the new one and its low-resolution backdrop until the new tiles are painted;
         // removed at once, it left the bare dark globe showing whenever the light changed.
@@ -348,6 +369,7 @@ export class GeoEngine {
         layers.forEach((layer, i) => this.widget.imageryLayers.add(layer, layers.length > 1 && i === 0 ? 0 : under + i));
         this.dropOldLayers();
         this.baseLayers = layers;
+        this.drawnLayer = drawn;
         this.active.imagery = candidate;
         this.drawnRoads = candidate === 'open-relief' ? drawnRoads : undefined;
         this.drawnTone = candidate === 'open-relief' ? drawnTone : undefined;
@@ -357,7 +379,7 @@ export class GeoEngine {
         console.warn('[vizag] imagery failed', candidate, e);
       }
     }
-    this.lighting.setDrawnMap(this.active.imagery === 'open-relief' ? this.baseLayers[1] : undefined);
+    this.lighting.setDrawnMap(this.active.imagery === 'open-relief' ? this.drawnLayer : undefined);
     this.lighting.refreshImagery(this.active.imagery === 'bing-aerial' || this.active.imagery === 'arcgis-imagery');
     if (this.initialised) this.syncRoads();
     this.syncSurf();

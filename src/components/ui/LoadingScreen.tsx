@@ -3,12 +3,26 @@ import { useCityStore } from '../../store/useCityStore';
 import { LogoMark } from './icons';
 
 const FADE_MS = 900;
+/** No progress for this long: say the connection is slow (the downloads retry stalls by themselves). */
+const SLOW_MS = 10_000;
+/** No progress for this long: offer a reload as well. */
+const STUCK_MS = 40_000;
 
 export function LoadingScreen() {
   const ready = useCityStore((s) => s.isSceneReady);
   const progress = useCityStore((s) => s.loadProgress);
   const step = useCityStore((s) => s.loadStep);
   const [removed, setRemoved] = useState(false);
+  const [stalledMs, setStalledMs] = useState(0);
+
+  // How long the bar has stood still; it restarts whenever the step or the percentage moves.
+  useEffect(() => {
+    if (ready) return;
+    setStalledMs(0);
+    const start = performance.now();
+    const t = window.setInterval(() => setStalledMs(performance.now() - start), 1000);
+    return () => window.clearInterval(t);
+  }, [ready, progress, step]);
 
   useEffect(() => {
     if (!ready) return;
@@ -32,7 +46,7 @@ export function LoadingScreen() {
           <LogoMark />
         </div>
         <h2 className="text-[22px] font-bold tracking-[-0.02em]">
-          Vizag <em className="font-display font-extrabold not-italic text-primary">Explorer</em>
+          Vizag <em className="font-display font-extrabold not-italic text-primary">3D</em>
         </h2>
         <p className="mt-1 text-[13px] text-ink/65">Loading real terrain and buildings</p>
         <div className="mt-[26px] mb-3 h-1 overflow-hidden rounded bg-ink/[0.05]">
@@ -45,6 +59,20 @@ export function LoadingScreen() {
           <span>{step}…</span>
           <span className="tabular-nums">{Math.round(progress * 100)}%</span>
         </div>
+        {!ready && stalledMs >= SLOW_MS && (
+          <p className="mt-4 text-[12.5px] leading-snug text-ink/70">
+            {stalledMs >= STUCK_MS ? 'This is taking much longer than usual.' : 'Slow connection: still downloading, retrying where needed.'}
+          </p>
+        )}
+        {!ready && stalledMs >= STUCK_MS && (
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="tap mt-3 inline-flex h-10 items-center rounded-full bg-primary px-5 text-[13.5px] font-semibold text-white hover:bg-primary-deep"
+          >
+            Reload the page
+          </button>
+        )}
       </div>
     </div>
   );
