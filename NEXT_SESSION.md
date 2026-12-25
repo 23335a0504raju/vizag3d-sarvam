@@ -1,6 +1,6 @@
 # Handoff: next session
 
-Updated 2026-12-23. Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-25 (Sarvam hackathon, functionality stage; see the section below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
@@ -22,6 +22,14 @@ and what data exists. Keep positions and facts real, say what is invented, show 
 measure frame rate before and after (alternating old and new), commit when a piece is finished,
 push only when I say.
 ```
+
+## Session 2026-12-25: functionality (local commits, not pushed)
+
+- **Guide number check** (`4822a9d`, `src/services/groundedNumbers.ts`): every number in a guide answer must come from a tool result, the question or the clock; otherwise one retry, then a fixed "couldn't get that" line in the user's language. Tested with 105B: route service failing in te/hi/en (6/6 honest), normal bus/walk/landmark answers pass unchanged, forced fake answers corrected or replaced. Telugu answers used to spell numbers in words ("తొంభై రెండు"); the prompt now asks for digits and it complies.
+- **Live GPS honesty** (`3326c32`): /api/live answers `feed.state` live / quiet / offline (+ `since`, from reclaim.city `rt/status.json` `input_time`). Panel badge Timetable, "Live GPS is offline (no positions since 12:37 IST)...", Live tab "Live (off)", Control Room Off, guide told no bus is live.
+- **Why the feed is empty (2026-12-25):** reclaim.city's generator is fine (`ok: true`), but its input (APSRTC Live Track) was last delivered at 12:37 IST, so all 3,620 buses are dropped as stale. `feedVersion 202611111411` is the static GTFS version, not a stop date. No other licensed public source exists (APSRTC publishes none; other apps read Live Track directly). Sampler log: scratchpad `437983552690/feedsample.log` (every 10 min).
+- **Rail audit (report only, user to decide fixes):** zoom, reset view, auto-rotate, tour (Esc stops), street level (2 m above ground, W walks, Esc leaves), Control Room, height data and buses work, desktop and 390x844. Problems: (1) **Miniature lens out of step with its switch**: at load the menu says on but no lens is drawn; turning it "off" draws it; turning it on again keeps it (seen in screenshots at 790 m, dev server; production not checked; cause not found, `tiltShift.ts` / engine `sync`). (2) With **Discover** or **Map data** open, their panel covers their own menu item, so the menu can't close them (their x and Esc do). (3) On phones the **Ask Vizag launcher covers the bottom of the Map data panel**. (4) The Control Room turns buses on and leaving it leaves them on, so the bus button then turns them off (behaviour note).
+- Test scripts (scratchpad `437983552690`): `guide.cjs` (QFILE=questions file, BLOCK_ORS=1), `guide.inj.cjs` (INJECT=n FAKE=answer), `gntest.mjs` (checker cases, `node gntest.mjs`), `live.cjs` (FAKE_LIVE=1), `audit.cjs`, `overlap.cjs`, `lens3.cjs`, `phonepanels.cjs`, `feedsample.cjs`. Restart the test server after editing the store (two store copies otherwise). Port 5195 was held by an older server (PID 12516) not started by this session; this session used 5196.
 
 ## Open work (2026-12-23)
 
