@@ -42,7 +42,7 @@ const ROAD_STYLE: { colour: string; metres: number; oneway: number; minPx: numbe
 ];
 const LANE_M = 3.4;
 /** Footpath and kerb either side of major and secondary roads (decoration: OSM maps few sidewalks here). */
-const KERB = '#ddd7cb';
+const KERB = '#d7dce2';
 const KERB_M = 1.8;
 /** Multiplies the night tile (see paint); lighting.ts brightens the layer by about its inverse. */
 const NIGHT_DARKEN = 'rgb(100,104,122)';
@@ -130,12 +130,12 @@ const LAKE_RIM: [number, string][] = [
 
 /** Fill colour and opacity of each land-use class (over the shaded relief). Sea and beaches: ./beachPaint.ts. */
 const FILL: Record<string, [string, number]> = {
-  residential: ['#efe4d2', 0.75],
-  commercial: ['#f0d8c6', 0.8],
-  industrial: ['#ddd6cf', 0.8],
-  institutional: ['#ecdcc0', 0.8],
+  residential: ['#e7ebef', 0.75],
+  commercial: ['#e3e6ee', 0.8],
+  industrial: ['#dadde2', 0.8],
+  institutional: ['#e9e6da', 0.8],
   farmland: ['#e2e5b6', 0.7],
-  aerodrome: ['#e4e2dc', 0.8],
+  aerodrome: ['#e2e5e9', 0.8],
   forest: ['#93b882', 0.85],
   scrub: ['#b7c993', 0.75],
   grass: ['#c6dc9e', 0.75],
@@ -144,17 +144,17 @@ const FILL: Record<string, [string, number]> = {
   pitch: ['#98cf84', 0.95],
   wetland: ['#b2d0c0', 0.85],
   water: ['#9cc9d3', 1],
-  parking: ['#dedad4', 0.85],
-  pier: ['#d3ccbf', 1],
+  parking: ['#dcdfe3', 0.85],
+  pier: ['#d1d5da', 1],
 };
 
 /** Classes drawn over the beaches (they follow 'beach' in the land-use file's drawing order). */
 const OVER_BEACH = new Set(['wetland', 'water', 'parking', 'pier']);
 
 const TINTS: [number, RGB][] = [
-  [0, [239, 232, 216]],
-  [40, [234, 227, 206]],
-  [120, [222, 221, 192]],
+  [0, [236, 239, 241]],
+  [40, [230, 235, 234]],
+  [120, [220, 227, 210]],
   [300, [204, 210, 174]],
   [700, [186, 196, 156]],
   [1400, [214, 205, 180]],
@@ -535,7 +535,7 @@ class DrawnMapProvider {
       ctx.translate(off * 0.6, off);
       stroke(bridges, (it) => it.w + 1, 'rgba(45,35,25,0.28)');
       ctx.restore();
-      stroke(bridges, (it) => it.w + Math.max(1, 1.2 / m), '#e8e3d8');
+      stroke(bridges, (it) => it.w + Math.max(1, 1.2 / m), '#e3e7ec');
       surface(bridges.map((it) => it));
       if (marks) markings(bridges);
     }
@@ -724,7 +724,7 @@ class DrawnMapProvider {
         }
         continue;
       }
-      const [fill, alpha] = FILL[p.cls] ?? ['#e8e0d0', 0.6];
+      const [fill, alpha] = FILL[p.cls] ?? ['#e5e8eb', 0.6];
       const colour = p.cls === 'water' ? this.lakeCss : fill;
       trace(p);
       ctx.globalAlpha = alpha;
@@ -733,7 +733,7 @@ class DrawnMapProvider {
       if (p.cls === 'water' && metresPerPx < 6) bands(p, this.lakeRim);
       if (close && p.cls !== 'residential' && p.cls !== 'water') {
         ctx.globalAlpha = 0.35;
-        ctx.strokeStyle = '#7d7466';
+        ctx.strokeStyle = '#6c7580';
         ctx.lineWidth = 1;
         ctx.stroke();
       }

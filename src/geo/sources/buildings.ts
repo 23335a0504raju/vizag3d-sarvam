@@ -17,16 +17,16 @@ import { HEIGHT_DATA_COLORS, type BuildingSourceId } from '../config';
 /** Footprints the apartment models (apartmentModel.ts) stand in for. */
 const NOT_MODELLED = `\${replaced} !== 1 && ${APARTMENT_HIDDEN.map((id) => `\${osmId} !== '${id}'`).join(' && ')}`;
 
-const PAPER = "color('#efe6d6', 1.0)";
+const PAPER = "color('#e8ecf0', 1.0)";
 
 /** Low-rise and high-rise colour of each building use. */
 const USE_COLORS = {
-  residential: ['#f3e2c9', '#f8f2e8'],
-  commercial: ['#efcdb8', '#f6ebe3'],
-  industrial: ['#d6dbdf', '#e8ecef'],
-  civic: ['#eedcae', '#f6eed7'],
-  religious: ['#ecbc8f', '#f3d5b8'],
-  generic: ['#eee5d6', '#f7f3ec'],
+  residential: ['#e4e9ef', '#f5f7fa'],
+  commercial: ['#d8e3ef', '#edf2f8'],
+  industrial: ['#d2d7dd', '#e5e8ec'],
+  civic: ['#ebe3c9', '#f5f0e2'],
+  religious: ['#efcdb9', '#f6e3d8'],
+  generic: ['#e6eaee', '#f6f8fa'],
 } as const;
 
 const STYLES: Record<Exclude<BuildingSourceId, 'none'>, { plain: Cesium3DTileStyle; data: Cesium3DTileStyle }> = {
@@ -41,7 +41,7 @@ const STYLES: Record<Exclude<BuildingSourceId, 'none'>, { plain: Cesium3DTileSty
           ...(Object.entries(USE_COLORS) as [string, [string, string]][]).map(
             ([use, [low, high]]) => [`\${use} === '${use}'`, `mix(color('${low}'), color('${high}'), clamp(\${height} / 45.0, 0.0, 1.0))`] as [string, string],
           ),
-          ['true', "color('#fbf6ee')"],
+          ['true', "color('#f6f8fa')"],
         ],
       },
     }),
