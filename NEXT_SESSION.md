@@ -238,3 +238,18 @@ Origin (https://github.com/23335a0504raju/VizagCity.git) was last pushed on 2026
 - Pipeline data is in `.data-work/` (git-ignored). Use the `.venv-data` venv and run scripts with `python -I`.
 - Browser checks: a small puppeteer script in the scratchpad (Chrome is cached under `~/.cache/puppeteer/chrome/`; in dev, `window.__vizag` is the widget and `window.__vizagEngine` the engine). Show the user screenshots of visual changes.
 - Commit after each finished piece. Never commit secrets.
+
+## Later: UI pass asked for by the user (added 2026-12-25; do after the Sarvam/AI work)
+
+The user will test everything by hand after the AI updates and then give a final report of changes. These are
+noted now, to be done later, not this session:
+
+1. **Floating AI assistant for the whole UI.** Today "Ask Vizag" is a button above the landmark bar that opens a
+   panel (GuidePanel.tsx), and it only knows buses, routes, places and landmarks. The user wants a proper floating
+   assistant that works across the complete UI (it can drive the app's panels and features, not only the map).
+2. **Filter and group the right-side rail** (ControlRail.tsx). It shows 12 buttons in one column: Zoom in, Zoom
+   out, Reset view, Auto-rotate, Discover, Cinematic tour, Street level, Control Room, City buses, Map data,
+   Height data, Miniature lens. Group them (e.g. view / explore / layers) and trim what doesn't belong.
+3. **Fix the options that don't work properly.** The user said some rail options are not working properly; which
+   ones is not yet known: check each one on desktop and a 390x844 phone, and ask the user for their list.
+4. **General UI fixes**, from the user's final report after their manual test.
