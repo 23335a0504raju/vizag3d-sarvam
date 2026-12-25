@@ -164,7 +164,8 @@ interface CityState {
   toggleControl: () => void;
 
   startExploring: () => void;
-  selectLandmark: (id: string) => void;
+  /** Selects a landmark and flies to it; `card: false` leaves its card closed (the guide's tools, so its answer stays). */
+  selectLandmark: (id: string, opts?: { card?: boolean }) => void;
   stepLandmark: (direction: 1 | -1) => void;
   setHoveredLandmark: (id: string | null) => void;
   setHoveredBus: (trip: number | null) => void;
@@ -315,12 +316,12 @@ export const useCityStore = create<CityState>((set, get) => ({
   startExploring: () =>
     set((s) => (s.isExploring ? {} : { isExploring: true, cameraRequest: { kind: 'overview', key: s.cameraRequest.key + 1 } })),
 
-  selectLandmark: (id) => {
+  selectLandmark: (id, opts) => {
     if (!LANDMARKS.some((l) => l.id === id)) return;
     set((s) => ({
       isExploring: true,
       selectedLandmarkId: id,
-      isDrawerOpen: true,
+      isDrawerOpen: opts?.card !== false,
       ...NO_ROUTE,
       autoRotate: false,
       cameraRequest: { kind: 'landmark', id, key: s.cameraRequest.key + 1 },

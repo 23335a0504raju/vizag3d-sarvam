@@ -64,6 +64,11 @@ const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
  * (PhoneSheet.tsx), so the target is framed for the middle, clear of the sheet at both sizes.
  */
 const SHEET_SHARE = 0.33;
+/** The Ask Vizag sheet on phones is taller (up to 70svh, GuidePanel.tsx). */
+const GUIDE_SHARE = 0.68;
+
+/** What covers part of the map while flying: a card (landmark, bus) or the guide's panel, or nothing. */
+export type PanelCover = boolean | 'guide';
 const NAVBAR_PX = 64;
 
 export class CameraController {
@@ -178,7 +183,7 @@ export class CameraController {
    * of the visible map rather than behind the panel: sideways on desktop,
    * upwards on phones, where the panel is a bottom sheet.
    */
-  flyTo(target: LonLat, height: number, view: CameraView, opts: { panel: boolean; duration?: number }) {
+  flyTo(target: LonLat, height: number, view: CameraView, opts: { panel: PanelCover; duration?: number }) {
     this.flyPose(this.pose(target, height, view, opts.panel), opts.duration);
   }
 
@@ -199,7 +204,7 @@ export class CameraController {
   }
 
   /** Frames a set of points (a route, a place) from the current heading, looking down at 45°. */
-  flyToFit(points: LonLat[], height: number, opts: { panel: boolean; minRange?: number }) {
+  flyToFit(points: LonLat[], height: number, opts: { panel: PanelCover; minRange?: number }) {
     if (!points.length) return;
     let w = Infinity;
     let s = Infinity;
@@ -214,7 +219,7 @@ export class CameraController {
     const centre = { lon: (w + e) / 2, lat: (s + n) / 2 };
     const spanM = Math.max((e - w) * 111_320 * Math.cos((centre.lat * Math.PI) / 180), (n - s) * 110_574);
     const heading = CMath.toDegrees(this.widget.camera.heading);
-    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * 1.9) }, { panel: opts.panel });
+    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * (opts.panel === 'guide' && !isDesktop() ? 5 : 1.9)) }, { panel: opts.panel });
   }
 
   /**
@@ -257,7 +262,7 @@ export class CameraController {
   }
 
   /** The camera pose looking at `target`, shifted clear of the landmark panel when it is open. */
-  private pose(target: LonLat, height: number, view: CameraView, panel: boolean): Camera {
+  private pose(target: LonLat, height: number, view: CameraView, panel: PanelCover): Camera {
     const { scene } = this.widget;
     const center = Cartesian3.fromDegrees(target.lon, target.lat, height);
     const hpr = new HeadingPitchRange(CMath.toRadians(view.heading), CMath.toRadians(view.pitch), view.range);
@@ -286,7 +291,7 @@ export class CameraController {
         const vfov = aspect < 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) / aspect);
         // Tilt down (rather than move down) so the camera keeps its height above the target.
         const focalPx = height / 2 / Math.tan(vfov / 2);
-        const visibleCentre = (NAVBAR_PX + height * (1 - SHEET_SHARE)) / 2;
+        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
         pose.lookDown(Math.atan((height / 2 - visibleCentre) / focalPx));
       }
     }

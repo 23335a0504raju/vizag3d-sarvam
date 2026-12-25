@@ -722,21 +722,23 @@ export class GeoEngine {
   // ---------------------------------------------------------------- camera
 
   private applyCamera(req: CameraRequest, st: State, instant: boolean) {
+    // A card covers part of the map; without one, the guide's panel may (its tools move the map while it is open).
+    const cover = (card: boolean) => (card ? true : st.guideOpen ? ('guide' as const) : false);
     if (req.kind === 'landmark') {
       const l = getLandmark(req.id);
       if (!l) return;
       const h = this.landmarks.heightOf(l.id);
       if (instant) this.camera.setView(l.location, h, l.view, st.isDrawerOpen);
-      else this.camera.flyTo(l.location, h, l.view, { panel: st.isDrawerOpen });
+      else this.camera.flyTo(l.location, h, l.view, { panel: cover(st.isDrawerOpen) });
     } else if (req.kind === 'place') {
       const h = this.heightAt(req.location.lon, req.location.lat);
-      this.camera.flyTo(req.location, h, { heading: 0, pitch: -40, range: st.busRoute === null && st.busStop === null && st.mappedStop === null ? 1400 : 500 }, { panel: st.busRoute !== null || st.busStop !== null || st.mappedStop !== null || st.mappedRoute !== null });
+      this.camera.flyTo(req.location, h, { heading: 0, pitch: -40, range: st.busRoute === null && st.busStop === null && st.mappedStop === null ? 1400 : 500 }, { panel: cover(st.busRoute !== null || st.busStop !== null || st.mappedStop !== null || st.mappedRoute !== null) });
     } else if (req.kind === 'route') {
       const route = st.routing.route;
       if (!route) return;
       const pts = route.coordinates.map(([lon, lat]) => ({ lon, lat }));
       const mid = pts[Math.floor(pts.length / 2)];
-      this.camera.flyToFit(pts, this.heightAt(mid.lon, mid.lat), { panel: st.isDrawerOpen });
+      this.camera.flyToFit(pts, this.heightAt(mid.lon, mid.lat), { panel: cover(st.isDrawerOpen) });
     } else if (instant) {
       this.camera.setView(OVERVIEW.target, 0, OVERVIEW.view);
     } else {

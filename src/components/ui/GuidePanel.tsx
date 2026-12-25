@@ -210,7 +210,7 @@ export function GuidePanel() {
         aria-label="Ask Vizag, the voice guide"
         aria-hidden={!open}
         inert={!open}
-        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(680px,84svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:max-h-none md:w-(--sheet-w) md:rounded-[32px] ${
+        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(560px,70svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-5 md:bottom-5 md:max-h-[min(640px,calc(100svh-110px))] md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
           open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-x-16 md:translate-y-0'
         }`}
       >
@@ -250,7 +250,7 @@ export function GuidePanel() {
             <div className="flex min-h-full flex-col items-center pt-2 text-center">
               {open && mic.supported && (
                 <button type="button" onClick={talk} aria-label={PHASE[phase].action} className="group relative rounded-full outline-offset-4">
-                  <VoiceOrb getActivity={activity} colors={orbColors} className="w-[min(190px,46vw)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[0.98]" />
+                  <VoiceOrb getActivity={activity} colors={orbColors} className="w-[min(120px,30vw)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[0.98]" />
                   <span className="absolute inset-0 grid place-items-center">
                     <span className={`grid h-11 w-11 place-items-center rounded-full bg-white/25 text-white backdrop-blur-sm transition-opacity ${phase === 'idle' ? 'opacity-100' : 'opacity-0'}`}>
                       <MicIcon className="h-5 w-5" />
@@ -262,7 +262,7 @@ export function GuidePanel() {
               <p className="mt-1 max-w-[300px] text-[13px] leading-snug text-ink/60">
                 {phase === 'idle' ? 'Tap the orb and speak in తెలుగు, हिन्दी or English: buses, the way somewhere, or a landmark\u2019s story.' : PHASE[phase].detail}
               </p>
-              <p className="mt-5 mb-2 self-start text-[11px] font-semibold tracking-wider text-ink/50 uppercase">Or try</p>
+              <p className="mt-4 mb-2 self-start text-[11px] font-semibold tracking-wider text-ink/50 uppercase">Or try</p>
               <div className="flex w-full flex-col gap-1.5">
                 {EXAMPLES.map((e, i) => {
                   const Icon = EXAMPLE_ICONS[i] ?? MicIcon;

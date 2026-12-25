@@ -250,7 +250,7 @@ const TOOLS: Record<string, Tool> = {
       const p = await resolvePlace(str(args.name), schedule);
       if (!p) return { error: `Nothing called ${args.name} found in Visakhapatnam.` };
       if (p.landmark) {
-        useCityStore.getState().selectLandmark(p.landmark.id);
+        useCityStore.getState().selectLandmark(p.landmark.id, { card: false }); // its card would fold the guide and hide the answer
         cards.push({ kind: 'landmark', id: p.landmark.id });
       } else {
         useCityStore.getState().showPlace({ id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind });
@@ -268,7 +268,7 @@ const TOOLS: Record<string, Tool> = {
       const p = await resolvePlace(str(args.name));
       const l = p?.landmark;
       if (!l) return { error: `${args.name} is not one of the 14 landmarks in this app.` };
-      useCityStore.getState().selectLandmark(l.id);
+      useCityStore.getState().selectLandmark(l.id, { card: false }); // its card would fold the guide and hide the answer
       cards.push({ kind: 'landmark', id: l.id });
       return { name: l.name, area: l.area, tagline: l.tagline, history: l.history, culture: l.culture, facts: l.facts, nearby: l.near.map((id) => getLandmark(id)?.name).filter(Boolean) };
     },
