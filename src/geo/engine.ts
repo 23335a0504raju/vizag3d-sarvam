@@ -80,6 +80,7 @@ export class GeoEngine {
   private readonly groynes: GroyneLayer;
   private readonly models: LandmarkModels;
   private modelsLoaded = false;
+  private maxGlobe = 0;
   private readonly routeLayer: RouteLayer;
   private readonly placeMarker: PlaceMarker;
   private readonly lowPower: boolean;
@@ -257,8 +258,24 @@ export class GeoEngine {
     step(0.5, 'Positioning landmarks');
     await this.sampleLandmarkHeights();
     if (this.destroyed) return;
+
+    // The city shows as soon as the ground under the camera is drawn; buildings, landmark models, outlines, roads and
+    // trees then stream in. Waiting for all of them kept the loading screen up for 15-18 s on the live site.
+    step(0.58, 'Preparing the camera');
+    const st = useCityStore.getState();
+    this.applyCamera(st.cameraRequest, st, true);
+    this.initialised = true;
+    this.watchTiles();
+    if (useCityStore.getState().busesOn) this.syncBuses();
+    void this.loadDetails();
+  }
+
+  /** Everything that can appear after the city is on screen, in the order it matters to the view. */
+  private async loadDetails() {
+    this.syncRoads();
     try {
       await this.models.load();
+      if (this.destroyed) return;
       this.modelsLoaded = true;
       await this.placeModels();
       this.widget.creditDisplay.addStaticCredit(MODELS_CREDIT);
@@ -269,20 +286,14 @@ export class GeoEngine {
     if (this.destroyed) return;
     try {
       await this.overlays.load();
+      if (this.destroyed) return;
       this.overlays.setVisible(useCityStore.getState().outlines);
     } catch (e) {
       this.notice('overlays', 'warning', `Map outlines could not be loaded (${e instanceof Error ? e.message : String(e)}).`);
     }
     if (this.destroyed) return;
-    this.syncRoads();
     void this.trees.setVisible(useCityStore.getState().trees).catch((e) => this.notice('trees', 'warning', `Trees could not be loaded (${String(e)}).`));
-
-    step(0.58, 'Preparing the camera');
-    const st = useCityStore.getState();
-    this.applyCamera(st.cameraRequest, st, true);
-    this.initialised = true;
-    this.watchTiles();
-    if (useCityStore.getState().busesOn) this.syncBuses();
+    this.widget.scene.requestRender();
   }
 
   // ---------------------------------------------------------------- sources
@@ -668,8 +679,10 @@ export class GeoEngine {
         const loaded = scene.globe.tilesLoaded && (!this.buildings || this.buildings.tilesLoaded) && this.trees.tilesLoaded;
         store.setTilesLoading(!loaded);
         if (useCityStore.getState().isSceneReady) return;
-        store.setLoadProgress(0.6 + 0.39 * (1 - pending / this.maxPending), 'Streaming terrain, imagery and buildings');
-        settledFrames = loaded ? settledFrames + 1 : 0;
+        // The loading screen waits for the ground (terrain and imagery) only; buildings fill in on screen.
+        this.maxGlobe = Math.max(this.maxGlobe, globeQueue);
+        store.setLoadProgress(0.6 + 0.39 * (1 - globeQueue / Math.max(1, this.maxGlobe)), 'Drawing the ground');
+        settledFrames = scene.globe.tilesLoaded ? settledFrames + 1 : 0;
         if (settledFrames > 2) {
           window.clearTimeout(this.loaderTimer);
           store.setSceneReady(true);
