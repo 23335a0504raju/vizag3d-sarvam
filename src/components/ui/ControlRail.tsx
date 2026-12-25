@@ -1,112 +1,222 @@
-import type { ComponentType, SVGProps } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
-import { BuildingIcon, BusIcon, ControlIcon, DiscoverIcon, TourIcon, WalkIcon, LayersIcon, LensIcon, OrbitIcon, ResetIcon, ZoomInIcon, ZoomOutIcon } from './icons';
+import {
+  BuildingIcon,
+  BusIcon,
+  CameraIcon,
+  CompassIcon,
+  ControlIcon,
+  DiscoverIcon,
+  LayersIcon,
+  LensIcon,
+  OrbitIcon,
+  ResetIcon,
+  TourIcon,
+  WalkIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from './icons';
 
-interface RailButton {
-  /** Short name, shown in bold on the tooltip and used as the accessible name. */
+type Icon = ComponentType<SVGProps<SVGSVGElement>>;
+
+interface Option {
   label: string;
-  /** What it does, in plain words, shown under the name. */
+  /** One short line on what it does. */
   desc: string;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  Icon: Icon;
   onClick: () => void;
-  /** Toggle state: undefined for one-shot buttons. */
+  /** Toggle state: undefined for one-shot actions. */
   active?: boolean;
 }
 
+interface Group {
+  id: string;
+  label: string;
+  Icon: Icon;
+  options: Option[];
+}
+
 /**
- * The vertical rail on the right: camera, ways to explore, and map layers. Each button has a name and a sentence on
- * what it does (a tooltip on hover or keyboard focus; the sentence is also its accessible description).
+ * The rail on the right: zoom, then three groups (View, Explore, Layers) that each open a small menu beside the
+ * rail, and the city buses on their own. Six buttons instead of twelve; a group lights up while one of its
+ * options is on.
  */
 export function ControlRail() {
   const isExploring = useCityStore((s) => s.isExploring);
-  // The landmark drawer and the bus route panel take the same place on the right.
   const slotTaken = useCityStore(selectSlotTaken);
-  const autoRotate = useCityStore((s) => s.autoRotate);
-  const lens = useCityStore((s) => s.lens);
-  const dataPanelOpen = useCityStore((s) => s.dataPanelOpen);
-  const setDataPanelOpen = useCityStore((s) => s.setDataPanelOpen);
-  const buildingData = useCityStore((s) => s.buildingData);
-  const toggleBuildingData = useCityStore((s) => s.toggleBuildingData);
-  const zoom = useCityStore((s) => s.zoom);
-  const busesOn = useCityStore((s) => s.busesOn);
-  const toggleBuses = useCityStore((s) => s.toggleBuses);
-  const resetView = useCityStore((s) => s.resetView);
-  const toggleAutoRotate = useCityStore((s) => s.toggleAutoRotate);
-  const toggleLens = useCityStore((s) => s.toggleLens);
-  const tour = useCityStore((s) => s.tour);
-  const street = useCityStore((s) => s.street);
-  const control = useCityStore((s) => s.control);
-  const discoverOpen = useCityStore((s) => s.discoverOpen);
-  const toggleDiscover = useCityStore((s) => s.toggleDiscover);
-  const toggleTour = useCityStore((s) => s.toggleTour);
-  const toggleStreet = useCityStore((s) => s.toggleStreet);
-  const toggleControl = useCityStore((s) => s.toggleControl);
+  const flags = useCityStore(
+    useShallow((st) => ({
+      autoRotate: st.autoRotate,
+      lens: st.lens,
+      discoverOpen: st.discoverOpen,
+      tour: st.tour,
+      street: st.street,
+      control: st.control,
+      dataPanelOpen: st.dataPanelOpen,
+      buildingData: st.buildingData,
+      busesOn: st.busesOn,
+    })),
+  );
+  // Actions never change; reading them once keeps the rail out of unrelated store updates (the camera moves often).
+  const s = { ...useCityStore.getState(), ...flags };
+  const [openId, setOpenId] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
 
-  const groups: RailButton[][] = [
-    [
-      { label: 'Zoom in', desc: 'Move the camera closer to the point in the middle of the screen. The mouse wheel does the same.', Icon: ZoomInIcon, onClick: () => zoom(0.7) },
-      { label: 'Zoom out', desc: 'Move the camera further away from the point in the middle of the screen.', Icon: ZoomOutIcon, onClick: () => zoom(1.4) },
-    ],
-    [
-      { label: 'Reset view', desc: 'Fly back to the opening view: the bay and Beach Road, looking north-west.', Icon: ResetIcon, onClick: resetView },
-      { label: 'Auto-rotate', desc: 'Slowly circle the point in the middle of the screen. Touch the map to stop.', Icon: OrbitIcon, onClick: toggleAutoRotate, active: autoRotate },
-    ],
-    [
-      { label: 'Discover', desc: 'List places near where you are looking, filter them by kind (beaches, temples, colleges…), or fly to a random one.', Icon: DiscoverIcon, onClick: toggleDiscover, active: discoverOpen },
-      { label: 'Cinematic tour', desc: 'Fly through all the landmarks one after another, circling each. Click the map to stop.', Icon: TourIcon, onClick: toggleTour, active: tour },
-      { label: 'Street level', desc: 'Drop to eye height on the nearest road and walk: W A S D or arrows (on a touch screen, the stick), Shift to run, drag to look, Esc to leave. Walls stop you; trees do not.', Icon: WalkIcon, onClick: toggleStreet, active: street },
-      { label: 'Control Room', desc: 'A hologram of the city around a circle of real model: coloured by population density, with live bus figures and the density at the middle of the screen.', Icon: ControlIcon, onClick: toggleControl, active: control },
-    ],
-    [
-      { label: 'City buses', desc: 'Show scheduled and live GPS buses on the map and open the route list, stop search and trip planner.', Icon: BusIcon, onClick: toggleBuses, active: busesOn },
-      { label: 'Map data', desc: 'Choose the terrain, buildings, imagery and roads, and see where each layer comes from.', Icon: LayersIcon, onClick: () => setDataPanelOpen(!dataPanelOpen), active: dataPanelOpen },
-      { label: 'Height data', desc: 'Colour every building by where its height came from: recorded in OpenStreetMap, from its storeys, from Google’s satellite heights, or a default.', Icon: BuildingIcon, onClick: toggleBuildingData, active: buildingData },
-      { label: 'Miniature lens', desc: 'Blur the top and bottom of close views, as a tilt-shift camera does, so the city looks like a scale model.', Icon: LensIcon, onClick: toggleLens, active: lens },
-    ],
+  // A click anywhere else or Escape closes the menu.
+  useEffect(() => {
+    if (!openId) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpenId(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpenId(null);
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [openId]);
+  useEffect(() => {
+    if (!isExploring) setOpenId(null);
+  }, [isExploring]);
+
+  const groups: Group[] = [
+    {
+      id: 'view',
+      label: 'View',
+      Icon: CameraIcon,
+      options: [
+        { label: 'Reset view', desc: 'Back to the bay and Beach Road', Icon: ResetIcon, onClick: s.resetView },
+        { label: 'Auto-rotate', desc: 'Slowly circle the middle of the screen', Icon: OrbitIcon, onClick: s.toggleAutoRotate, active: s.autoRotate },
+        { label: 'Miniature lens', desc: 'Tilt-shift blur: the city as a scale model', Icon: LensIcon, onClick: s.toggleLens, active: s.lens },
+      ],
+    },
+    {
+      id: 'explore',
+      label: 'Explore',
+      Icon: CompassIcon,
+      options: [
+        { label: 'Discover', desc: 'Places near where you look, by kind', Icon: DiscoverIcon, onClick: s.toggleDiscover, active: s.discoverOpen },
+        { label: 'Cinematic tour', desc: 'Fly round every landmark, narrated', Icon: TourIcon, onClick: s.toggleTour, active: s.tour },
+        { label: 'Street level', desc: 'Walk the roads: W A S D, Esc to leave', Icon: WalkIcon, onClick: s.toggleStreet, active: s.street },
+        { label: 'Control Room', desc: 'Population density and live bus figures', Icon: ControlIcon, onClick: s.toggleControl, active: s.control },
+      ],
+    },
+    {
+      id: 'layers',
+      label: 'Layers',
+      Icon: LayersIcon,
+      options: [
+        { label: 'Map data', desc: 'Terrain, buildings, imagery, roads', Icon: LayersIcon, onClick: () => s.setDataPanelOpen(!s.dataPanelOpen), active: s.dataPanelOpen },
+        { label: 'Height data', desc: 'Colour buildings by where heights came from', Icon: BuildingIcon, onClick: s.toggleBuildingData, active: s.buildingData },
+      ],
+    },
   ];
+
+  const btn = (on: boolean, open = false) =>
+    `relative grid h-11 w-11 place-items-center rounded-[13px] transition-colors duration-200 md:h-[42px] md:w-[42px] ${
+      open ? 'bg-ink text-card' : on ? 'bg-primary/10 text-primary' : 'text-ink/70 hover:bg-ink/[0.06] hover:text-ink'
+    }`;
+  const tip = (text: string) => (
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute top-1/2 right-full z-10 mr-2.5 hidden -translate-y-1/2 rounded-lg bg-ink px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-card opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:block"
+    >
+      {text}
+    </span>
+  );
+  const hr = <hr className="mx-2 my-[3px] h-px border-0 bg-ink/[0.08]" />;
 
   return (
     <div
+      ref={ref}
       aria-hidden={!isExploring}
       inert={!isExploring}
-      className={`glass max-md:no-scrollbar absolute right-2.5 bottom-[104px] z-[6] flex flex-col max-md:max-h-[calc(100svh-180px)] max-md:overflow-y-auto gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
+      className={`glass absolute right-2.5 bottom-[136px] z-[6] flex flex-col gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
         slotTaken ? 'max-md:pointer-events-none max-md:opacity-0 md:right-(--slot-clear)' : 'md:right-6'
       } ${isExploring ? 'opacity-100' : 'pointer-events-none translate-x-4 opacity-0'}`}
     >
-      {groups.map((group, gi) => (
-        <div key={gi} className="flex flex-none flex-col gap-0.5">
-          {gi > 0 && <hr className="mx-2 my-[3px] h-px border-0 bg-ink/[0.06]" />}
-          {group.map(({ label, desc, Icon, onClick, active }) => (
-            <div key={label} className="group relative">
-              <button
-                type="button"
-                aria-label={label}
-                aria-describedby={`rail-tip-${label}`}
-                aria-pressed={active}
-                onClick={onClick}
-                className={`grid h-11 w-11 place-items-center rounded-[13px] transition-colors duration-200 md:h-[42px] md:w-[42px] ${
-                  active ? 'bg-primary/10 text-primary' : 'text-ink/70 hover:bg-ink/[0.06] hover:text-ink'
-                }`}
+      <div className="group relative">
+        <button type="button" aria-label="Zoom in" onClick={() => s.zoom(0.7)} className={btn(false)}>
+          <ZoomInIcon />
+        </button>
+        {tip('Zoom in')}
+      </div>
+      <div className="group relative">
+        <button type="button" aria-label="Zoom out" onClick={() => s.zoom(1.4)} className={btn(false)}>
+          <ZoomOutIcon />
+        </button>
+        {tip('Zoom out')}
+      </div>
+      {hr}
+      {groups.map((g) => {
+        const open = openId === g.id;
+        const on = g.options.some((o) => o.active);
+        return (
+          <div key={g.id} className="group relative">
+            <button
+              type="button"
+              aria-label={g.label}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={() => setOpenId(open ? null : g.id)}
+              className={btn(on, open)}
+            >
+              <g.Icon />
+              {on && !open && <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+            </button>
+            {!open && tip(g.label)}
+            {open && (
+              <div
+                role="menu"
+                aria-label={g.label}
+                className="glass absolute top-1/2 right-full z-20 mr-2.5 w-[268px] -translate-y-1/2 rounded-2xl p-1.5 max-md:top-auto max-md:bottom-0 max-md:w-[min(268px,calc(100vw-84px))] max-md:translate-y-0"
               >
-                <Icon />
-              </button>
-              <span
-                id={`rail-tip-${label}`}
-                role="tooltip"
-                className="glass pointer-events-none absolute top-1/2 right-full z-10 mr-3 hidden w-[250px] -translate-y-1/2 rounded-2xl px-3.5 py-2.5 text-left opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 md:block"
-              >
-                <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-ink">
-                  {label}
-                  {active !== undefined && (
-                    <span className={`rounded-full px-1.5 py-px text-[10px] tracking-wider uppercase ${active ? 'bg-primary/15 text-primary' : 'bg-ink/[0.06] text-ink/65'}`}>{active ? 'On' : 'Off'}</span>
-                  )}
-                </span>
-                <span className="mt-1 block text-[12px] leading-snug font-normal text-ink/70">{desc}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      ))}
+                <p className="px-2.5 pt-1.5 pb-1 font-mono text-[10.5px] tracking-[0.12em] text-ink/50 uppercase">{g.label}</p>
+                {g.options.map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    role={o.active === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                    aria-checked={o.active}
+                    onClick={() => {
+                      o.onClick();
+                      setOpenId(null);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-ink/[0.05]"
+                  >
+                    <span className={`grid h-8 w-8 flex-none place-items-center rounded-[10px] ${o.active ? 'bg-primary text-white' : 'bg-ink/[0.06] text-ink/75'}`}>
+                      <o.Icon width={16} height={16} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-semibold text-ink">{o.label}</span>
+                      <span className="block truncate text-[11.5px] text-ink/60">{o.desc}</span>
+                    </span>
+                    {o.active !== undefined && (
+                      <span aria-hidden className={`relative h-[18px] w-8 flex-none rounded-full transition-colors ${o.active ? 'bg-primary' : 'bg-ink/15'}`}>
+                        <span className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-[left] ${o.active ? 'left-[16px]' : 'left-[2px]'}`} />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {hr}
+      <div className="group relative">
+        <button type="button" aria-label="City buses" aria-pressed={s.busesOn} onClick={s.toggleBuses} className={btn(s.busesOn)}>
+          <BusIcon />
+        </button>
+        {tip(s.busesOn ? 'City buses: on' : 'City buses')}
+      </div>
     </div>
   );
 }

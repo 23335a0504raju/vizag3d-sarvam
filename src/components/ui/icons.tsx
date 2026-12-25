@@ -134,3 +134,15 @@ export const DiscoverIcon = icon(
     <path d="M15.5 8.5l-2 5-5 2 2-5z" />
   </>,
 );
+export const CameraIcon = icon(
+  <>
+    <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
+    <circle cx="12" cy="13" r="3.2" />
+  </>,
+);
+export const CompassIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </>,
+);
