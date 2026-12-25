@@ -337,3 +337,7 @@
   animation: shine-sweep 9s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .footer-wordmark { animation: none; } }
+
+/* No page scrollbar down the right edge: the page still scrolls by wheel, keys and touch. */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
