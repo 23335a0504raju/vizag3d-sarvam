@@ -162,13 +162,13 @@ export class LiveBusLayer {
     this.abort?.abort();
     const abort = (this.abort = new AbortController());
     try {
-      const buses = await fetchLive(abort.signal);
+      const { buses, status } = await fetchLive(abort.signal);
       if (abort.signal.aborted) return;
       this.buses = buses;
-      useCityStore.setState({ liveError: false });
+      useCityStore.setState({ liveStatus: status });
     } catch {
       if (abort.signal.aborted) return;
-      useCityStore.setState({ liveError: true });
+      useCityStore.setState({ liveStatus: { state: 'error' } });
     }
     this.sync();
   }
@@ -447,7 +447,8 @@ export class LiveBusLayer {
     this.line = undefined;
     this.lineFor = null;
     const s = useCityStore.getState();
-    if (s.liveBuses.length || s.liveCard || s.liveRoute) useCityStore.setState({ liveBuses: [], liveCard: null, livePinned: false, liveRoute: null, liveError: false });
+    if (s.liveBuses.length || s.liveCard || s.liveRoute) useCityStore.setState({ liveBuses: [], liveCard: null, livePinned: false, liveRoute: null });
+    if (s.liveStatus.state !== 'waiting') useCityStore.setState({ liveStatus: { state: 'waiting' } });
     if (this.widget.isDestroyed()) return;
     const { scene } = this.widget;
     if (this.points) scene.primitives.remove(this.points);

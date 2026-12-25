@@ -2,7 +2,7 @@ import { NARRATION_LANGS } from '../../services/sarvam';
 import { stopTourVoice, tourLang } from '../../services/tourVoice';
 import { useEffect, useState } from 'react';
 import { useCityStore } from '../../store/useCityStore';
-import { ageSeconds } from '../../services/liveBuses';
+import { ageSeconds, liveStatusText } from '../../services/liveBuses';
 import { loadPopulation, POP_LEGEND, type Population } from '../../services/population';
 
 /** Fixed facts about the dataset (see PORTFOLIO.md); the live figures below come from the bus feed. */
@@ -26,7 +26,9 @@ export function ControlRoom() {
   const setTourVoice = useCityStore((s) => s.setTourVoice);
   const street = useCityStore((s) => s.street);
   const live = useCityStore((s) => s.liveBuses);
-  const liveError = useCityStore((s) => s.liveError);
+  const liveStatus = useCityStore((s) => s.liveStatus);
+  const liveWords = liveStatusText(liveStatus, live.length);
+  const liveOff = !live.length && (liveStatus.state === 'offline' || liveStatus.state === 'error');
   const centre = useCityStore((s) => s.viewCentre);
   const byPop = useCityStore((s) => s.controlPop);
   const toggleByPop = useCityStore((s) => s.toggleControlPop);
@@ -68,7 +70,7 @@ export function ControlRoom() {
         >
           <span className="flex-none text-[10px] font-semibold tracking-[0.12em] text-cyan-300 uppercase">Control room</span>
           <span className="truncate font-mono tabular-nums">
-            {liveError && !live.length ? '—' : live.length} buses{here !== undefined ? ` · ${(Math.round(here / 100) * 100).toLocaleString('en-IN')}/km²` : ''}
+            {live.length ? `${live.length} live` : liveOff ? 'GPS off' : liveStatus.state === 'waiting' ? '…' : '0 live'}{here !== undefined ? ` · ${(Math.round(here / 100) * 100).toLocaleString('en-IN')}/km²` : ''}
           </span>
           <span aria-hidden className="flex-none text-cyan-300">▾</span>
         </button>
@@ -81,10 +83,10 @@ export function ControlRoom() {
               ▴
             </button>
           </div>
-          <p className="mt-2 text-[11px] tracking-wider text-cyan-200/80 uppercase">Buses now (live GPS)</p>
-          <div className="mt-1 font-mono text-4xl font-light text-white tabular-nums max-md:text-3xl">{liveError && !live.length ? '—' : live.length}</div>
+          <p className="mt-2 text-[11px] tracking-wider text-cyan-200/80 uppercase">{live.length ? 'Buses now (live GPS)' : 'Live GPS buses'}</p>
+          <div className="mt-1 font-mono text-4xl font-light text-white tabular-nums max-md:text-3xl">{liveOff ? 'Off' : liveStatus.state === 'waiting' && !live.length ? '…' : live.length}</div>
           <div className="mt-1 text-xs text-cyan-100/80">
-            {live.length ? `${moving.length} moving · avg ${avgKmh.toFixed(0)} km/h · median report ${Math.round(median / 60)} min old` : liveError ? 'Live feed unavailable' : 'Waiting for the feed…'}
+            {live.length ? `${moving.length} moving · avg ${avgKmh.toFixed(0)} km/h · median report ${Math.round(median / 60)} min old` : liveWords.note}
           </div>
           <div className="mt-3 flex items-center justify-between text-[11px] tracking-wider text-cyan-200/80 uppercase">
             <span>Population density</span>

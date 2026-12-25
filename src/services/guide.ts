@@ -283,6 +283,15 @@ const NOT_FOUND = {
 /** A failed tool's result: the error, and a reminder that nothing may be made up in its place. */
 const failed = (error: string) => ({ error, note: 'Nothing was found or calculated. Tell the user you could not get it; do not estimate any distance, time, fare or number.' });
 
+/** What the guide may say about live GPS: the feed can be offline for hours, and then no bus on the map is live. */
+function liveNote(): string {
+  const { liveStatus, liveBuses } = useCityStore.getState();
+  if (liveBuses.length) return `${liveBuses.length} buses inside the map show live GPS from an unofficial feed; the bus tools still use only the published timetable.`;
+  if (liveStatus.state === 'offline' || liveStatus.state === 'error' || liveStatus.state === 'quiet')
+    return 'Live bus GPS is not available right now: every bus moving on the map is where the published timetable puts it. Never say a bus is live, tracked or running late; if asked, say live tracking is offline and the times are the published timetable.';
+  return 'Never say a bus is live or tracked: the bus tools give the published timetable.';
+}
+
 function systemPrompt(lang: keyof typeof LANG_NAMES): string {
   return [
     'You are "Vizag Guide", a friendly local guide inside a 3D map app of Visakhapatnam (Vizag), Andhra Pradesh, India.',
@@ -296,6 +305,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
       : '',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
+    liveNote(),
   ]
     .filter(Boolean)
     .join(' ');

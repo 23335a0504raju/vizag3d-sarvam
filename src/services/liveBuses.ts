@@ -125,10 +125,51 @@ export function loadLiveRoutes(): Promise<LiveRoutes> {
   return routes;
 }
 
-export async function fetchLive(signal?: AbortSignal): Promise<LiveBus[]> {
+/**
+ * How live GPS is doing, for every place that talks about it (bus panel, Live tab, Control Room, the guide).
+ * waiting: not asked yet. live: buses inside the map are reporting. quiet: buses report elsewhere in the state, none
+ * inside the map. offline: no bus reports anywhere (since: when the feed's source last delivered, Unix s).
+ * error: /api/live could not be reached.
+ */
+export type LiveState = 'waiting' | 'live' | 'quiet' | 'offline' | 'error';
+export interface LiveStatus {
+  state: LiveState;
+  since?: number;
+}
+
+export async function fetchLive(signal?: AbortSignal): Promise<{ buses: LiveBus[]; status: LiveStatus }> {
   const res = await fetch(`${import.meta.env.BASE_URL}api/live`, { signal });
   if (!res.ok) throw new Error(`live buses: HTTP ${res.status}`);
-  return ((await res.json()) as { buses: LiveBus[] }).buses;
+  const body = (await res.json()) as { buses: LiveBus[]; feed?: { state: 'live' | 'quiet' | 'offline'; since?: number } };
+  return { buses: body.buses, status: { state: body.feed?.state ?? (body.buses.length ? 'live' : 'quiet'), since: body.feed?.since } };
+}
+
+/** "12:37" today, else "24 Dec, 12:37" (IST). */
+function sinceText(since: number): string {
+  const ist = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...o }).format(ms);
+  const at = since * 1000;
+  const day = (ms: number) => ist(ms, { day: 'numeric', month: 'short' });
+  const time = ist(at, { hour: '2-digit', minute: '2-digit', hour12: false });
+  return day(at) === day(Date.now()) ? time : `${day(at)}, ${time}`;
+}
+
+/**
+ * The words for the live state. short: a badge-sized line. note: one sentence saying what the buses on the map are.
+ * With no live bus, every bus drawn is where the published timetable puts it, and the words say so.
+ */
+export function liveStatusText(status: LiveStatus, live: number): { short: string; note: string } {
+  const timetable = 'Buses shown are where the timetable puts them, not GPS.';
+  if (live > 0) return { short: `● ${live} live by GPS`, note: 'Green-ringed buses are live GPS from an unofficial feed. The rest are where the timetable puts them.' };
+  switch (status.state) {
+    case 'offline':
+      return { short: 'Live GPS offline', note: `Live GPS is offline${status.since ? ` (no positions since ${sinceText(status.since)} IST)` : ''}. ${timetable}` };
+    case 'error':
+      return { short: 'Live GPS unreachable', note: `Live GPS can't be reached. ${timetable}` };
+    case 'waiting':
+      return { short: 'Checking live GPS…', note: `Checking live GPS. ${timetable}` };
+    default:
+      return { short: 'No live GPS here now', note: `No bus inside the map is reporting GPS now. ${timetable}` };
+  }
 }
 
 /** The city route of the timetable a live bus belongs to: by its service number if possible, else its code. */

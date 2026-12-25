@@ -9,6 +9,7 @@ import { SheetGrip, useSheet } from './PhoneSheet';
 import { LiveList } from './LiveList';
 import { PlanTab } from './PlanTab';
 import { whereAmI } from '../../services/busLinks';
+import { liveStatusText } from '../../services/liveBuses';
 
 /**
  * City buses: the time shown and a searchable route list. Picking a route opens RouteSheet.tsx. The list comes
@@ -26,7 +27,9 @@ export function BusPanel() {
   const route = useCityStore((s) => s.busRoute);
   const stop = useCityStore((s) => s.busStop);
   const live = useCityStore((s) => s.liveBuses.length);
-  const liveError = useCityStore((s) => s.liveError);
+  const liveStatus = useCityStore((s) => s.liveStatus);
+  // With no live bus the panel says so plainly: every bus drawn is then a timetable position (never "0 live").
+  const liveWords = liveStatusText(liveStatus, live);
   const { toggleBuses, setBusOffset, setBusSpeed, busNow, selectBusRoute } = useCityStore.getState();
 
   const [schedule, setSchedule] = useState<BusSchedule>();
@@ -110,20 +113,20 @@ export function BusPanel() {
       <SheetGrip size={size} onSize={setSize} />
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-display text-[18px] font-medium">
-          City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{live ? 'Live + timetable' : 'Scheduled'}</span>
+          City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{live ? 'Live + timetable' : 'Timetable'}</span>
         </h3>
         <button type="button" onClick={toggleBuses} aria-label="Hide buses" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
       </div>
-      <p className="mt-0.5 text-[11.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">Green-ringed buses are live GPS from an unofficial feed. The rest are worked out from the timetable.</p>
+      <p className="mt-0.5 text-[11.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">{liveWords.note}</p>
 
       <div className="mt-2 flex items-baseline justify-between gap-2">
         <span className="font-mono text-[20px] font-semibold tabular-nums">
           {formatClock(minute)} <span className="text-[11px] font-normal text-ink/65">IST{offset === 0 && speed === 1 ? ', now' : speed === 0 ? ', paused' : speed > 1 ? `, ${speed}×` : ''}</span>
         </span>
         <span className="text-right text-[12px] leading-tight text-ink/65 tabular-nums">
-          {offset === 0 && speed === 1 && <b className="block font-semibold text-[#166534]">{liveError ? 'Live GPS unavailable' : `● ${live} live by GPS`}</b>}
+          {offset === 0 && speed === 1 && <b className={`block font-semibold ${live ? 'text-[#166534]' : 'text-ink/75'}`}>{liveWords.short}</b>}
           {schedule ? `${total} timetabled` : failed ? '' : 'Loading…'}
         </span>
       </div>
@@ -189,7 +192,7 @@ export function BusPanel() {
             }}
             className={`rounded-full max-md:min-h-10 px-3 py-1 text-[12px] font-semibold ${tab === t ? 'bg-ink text-card' : 'bg-ink/[0.06] text-ink/70 hover:bg-ink/[0.12]'}`}
           >
-            {t === 'routes' ? 'Routes' : t === 'live' ? `Live ${live}` : 'Plan a trip'}
+            {t === 'routes' ? 'Routes' : t === 'live' ? (live ? `Live ${live}` : liveStatus.state === 'offline' || liveStatus.state === 'error' ? 'Live (off)' : 'Live') : 'Plan a trip'}
           </button>
         ))}
       </div>

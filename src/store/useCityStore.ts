@@ -7,7 +7,7 @@ import {
   type TerrainSourceId,
 } from '../geo/config';
 import { busClock, realClock, setPlayback, type BusPath } from '../services/buses';
-import type { LiveBus } from '../services/liveBuses';
+import type { LiveBus, LiveStatus } from '../services/liveBuses';
 import type { Place, Route, TravelMode } from '../services/types';
 import type { CategoryId, LonLat, TimeOfDay } from '../types';
 
@@ -66,9 +66,9 @@ interface CityState {
   hoveredLandmarkId: string | null;
   /** The bus trip under the mouse (its card follows it on the map). */
   hoveredBus: number | null;
-  /** Live GPS buses now on the map, whether the last request failed, and the one whose card is up. */
+  /** Live GPS buses now on the map, how the live feed is doing, and the one whose card is up. */
   liveBuses: LiveBus[];
-  liveError: boolean;
+  liveStatus: LiveStatus;
   liveCard: string | null;
   /** The card stays (tapped, or picked from the list); the live bus whose route is drawn. */
   livePinned: boolean;
@@ -265,7 +265,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   hoveredLandmarkId: null,
   hoveredBus: null,
   liveBuses: [],
-  liveError: false,
+  liveStatus: { state: 'waiting' },
   liveCard: null,
   livePinned: false,
   liveRoute: null,

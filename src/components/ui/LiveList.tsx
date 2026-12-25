@@ -5,6 +5,7 @@ import { useCityStore } from '../../store/useCityStore';
 /** The buses reporting GPS inside the map right now, by route number or name. Picking one flies to it. */
 export function LiveList() {
   const buses = useCityStore((s) => s.liveBuses);
+  const status = useCityStore((s) => s.liveStatus);
   const [routes, setRoutes] = useState<LiveRoutes>();
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -37,7 +38,7 @@ export function LiveList() {
             </button>
           </li>
         ))}
-        {!rows.length && <li className="px-2 py-1.5 text-[12.5px] text-ink/65">{buses.length ? 'No live bus matches.' : 'No live GPS right now.'}</li>}
+        {!rows.length && <li className="px-2 py-1.5 text-[12.5px] text-ink/65">{buses.length ? 'No live bus matches.' : status.state === 'waiting' ? 'Checking live GPS…' : 'No live buses to list.'}</li>}
       </ul>
     </>
   );
