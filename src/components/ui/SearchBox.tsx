@@ -241,7 +241,7 @@ export function SearchBox() {
   };
 
   return (
-    <div className="relative min-w-0 flex-1 sm:max-w-[290px]">
+    <div className="relative min-w-0 flex-1 sm:w-[240px] sm:flex-none">
       <SearchIcon className="pointer-events-none absolute top-[11px] left-3 h-4 w-4 opacity-55" />
       <input
         ref={inputRef}
@@ -290,7 +290,7 @@ export function SearchBox() {
           role="listbox"
           aria-label="Search results"
           tabIndex={-1}
-          className="glass-dark thin-scrollbar absolute top-12 right-0 left-0 max-h-[420px] max-md:fixed max-md:inset-x-2 max-md:top-[76px] max-md:max-h-[62svh] animate-[pop_0.25s_var(--ease-out-soft)] overflow-auto rounded-[18px] p-1.5 sm:min-w-[320px]"
+          className="glass-dark thin-scrollbar absolute top-12 right-0 left-0 md:left-auto md:w-[360px] max-h-[420px] max-md:fixed max-md:inset-x-2 max-md:top-[76px] max-md:max-h-[62svh] animate-[pop_0.25s_var(--ease-out-soft)] overflow-auto rounded-[18px] p-1.5 sm:min-w-[320px]"
         >
           {voiceError && (
             <p role="alert" className="px-3 py-2 text-[12.5px] leading-snug text-danger">

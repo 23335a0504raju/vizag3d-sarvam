@@ -146,3 +146,16 @@ export const CompassIcon = icon(
     <path d="m15.5 8.5-2 5-5 2 2-5z" />
   </>,
 );
+export const InfoIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5M12 7.6v.2" />
+  </>,
+);
+export const PhotosIcon = icon(
+  <>
+    <rect x="3" y="5" width="15" height="13" rx="2.5" />
+    <path d="m3.5 15 4-4 3.5 3.5 2.5-2.5 4.5 4.5M21 8v10.5a2.5 2.5 0 0 1-2.5 2.5H7" />
+    <circle cx="13.5" cy="9" r="1.3" />
+  </>,
+);
