@@ -59,8 +59,8 @@ export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: n
           {none && from.stops.length > 0 && to.stops.length > 0 && (
             <p className="mt-3 text-[12.5px] text-ink/65">No bus runs between these in the next four hours, even with one change. Try another time or nearby stop.</p>
           )}
-          {result.direct.length > 0 && <Section title="Direct buses" journeys={result.direct} schedule={schedule} minute={minute} />}
-          {result.change.length > 0 && <Section title={result.direct.length ? 'Faster with a change' : 'With one change'} journeys={result.change} schedule={schedule} minute={minute} />}
+          {result.direct.length > 0 && <JourneyList title="Direct buses" journeys={result.direct} schedule={schedule} minute={minute} />}
+          {result.change.length > 0 && <JourneyList title={result.direct.length ? 'Faster with a change' : 'With one change'} journeys={result.change} schedule={schedule} minute={minute} />}
           {(result.direct.length > 0 || result.change.length > 0) && (
             <p className="mt-2 text-[10.5px] leading-snug text-ink/65">
               Walks are straight-line distances at 75 m a minute, not routed. Only the feed’s stops are used; buses may stop in between. Scheduled, not live.
@@ -72,7 +72,7 @@ export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: n
   );
 }
 
-function Section({ title, journeys, schedule, minute }: { title: string; journeys: Journey[]; schedule: BusSchedule; minute: number }) {
+export function JourneyList({ title, journeys, schedule, minute }: { title: string; journeys: Journey[]; schedule: BusSchedule; minute: number }) {
   return (
     <section className="mt-3">
       <h4 className="text-[12.5px] font-bold">{title}</h4>

@@ -57,7 +57,7 @@ export function toQuery(english: string): { query: string; bus: boolean } {
 type State = 'idle' | 'asking' | 'recording' | 'working';
 
 /** Microphone button: tap to speak (up to 8 s), tap again to stop early. Calls `onHeard` with what Saaras heard. */
-export function MicButton({ onHeard, onError }: { onHeard: (heard: Heard) => void; onError: (message: string) => void }) {
+export function MicButton({ onHeard, onError, idleLabel = 'Search by voice, in Telugu, Hindi or English', className }: { onHeard: (heard: Heard) => void; onError: (message: string) => void; idleLabel?: string; className?: string }) {
   const [state, setState] = useState<State>('idle');
   const recRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -124,7 +124,7 @@ export function MicButton({ onHeard, onError }: { onHeard: (heard: Heard) => voi
   };
 
   const label =
-    state === 'recording' ? 'Listening… tap to stop' : state === 'working' ? 'Understanding…' : 'Search by voice, in Telugu, Hindi or English';
+    state === 'recording' ? 'Listening… tap to stop' : state === 'working' ? 'Understanding…' : idleLabel;
 
   return (
     <button
@@ -135,7 +135,7 @@ export function MicButton({ onHeard, onError }: { onHeard: (heard: Heard) => voi
       aria-label={label}
       title={label}
       aria-pressed={state === 'recording'}
-      className={`tap absolute top-1/2 right-1.5 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full transition-colors duration-200 ${
+      className={`tap grid place-items-center rounded-full transition-colors duration-200 ${className ?? 'absolute top-1/2 right-1.5 h-7 w-7 -translate-y-1/2'} ${
         state === 'recording' ? 'animate-pulse bg-laterite text-white' : 'text-ink/65 hover:bg-ink/[0.07] hover:text-ink'
       }`}
     >

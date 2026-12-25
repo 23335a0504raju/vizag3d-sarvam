@@ -6,6 +6,8 @@
  *   POST /api/sarvam/translate  JSON { text, to }            -> { text }     (Sarvam Translate, from English)
  *   POST /api/sarvam/stt        raw audio body (webm/mp4/…)  -> { transcript, english, language }
  *                               ?keyterms=["Simhachalam",…]     (Saaras speech-to-text: as spoken, and in English)
+ *   POST /api/sarvam/chat       JSON { messages, tools }     -> { message, usage }
+ *                               (Sarvam 105B chat with tool calling: the "Ask Vizag" guide; the app runs the tools)
  *
  * vercel.json rewrites /api/sarvam/<path> to /api/sarvam?path=<path>.
  *
@@ -13,7 +15,7 @@
  *   SARVAM_API_KEY      from https://dashboard.sarvam.ai (required)
  *   SARVAM_SPEAKER      optional Bulbul v3 voice, e.g. kavya, shubh (default: Sarvam's default voice)
  *   ALLOWED_ORIGIN      optional, e.g. https://vizag-city.vercel.app (default: same host only)
- *   SARVAM_DAILY_LIMIT_TTS / _TRANSLATE / _STT   optional caps per instance (default 400 / 400 / 300)
+ *   SARVAM_DAILY_LIMIT_TTS / _TRANSLATE / _STT / _CHAT   optional caps per instance (default 400 / 400 / 300 / 1500)
  *
  * The caps are counted per function instance, so they are approximate: a courtesy that stops a bug or a busy demo
  * from spending the whole credit, not a billing guarantee.
@@ -23,8 +25,12 @@ const LANGS = new Set(['te-IN', 'hi-IN', 'en-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn
 const MAX_TTS_CHARS = 2500; // Bulbul's own limit per request
 const MAX_TRANSLATE_CHARS = 2000; // sarvam-translate:v1's limit
 const MAX_AUDIO_BYTES = 2_000_000; // ~30 s of browser opus is well under 1 MB; Saaras REST takes 30 s at most
-const DEFAULT_LIMITS = { tts: 400, translate: 400, stt: 300 };
-const used = { day: '', tts: 0, translate: 0, stt: 0 };
+const DEFAULT_LIMITS = { tts: 400, translate: 400, stt: 300, chat: 1500 };
+const used = { day: '', tts: 0, translate: 0, stt: 0, chat: 0 };
+// The guide's model: no reasoning pass, so it answers in well under a second (measured 126 ms for a tool call).
+const CHAT_MODEL = 'sarvam-105b-conversations';
+const MAX_CHAT_BYTES = 64_000;
+const ROLES = new Set(['system', 'user', 'assistant', 'tool']);
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -39,7 +45,7 @@ function originAllowed(request) {
 
 function spend(kind) {
   const day = new Date().toISOString().slice(0, 10);
-  if (used.day !== day) Object.assign(used, { day, tts: 0, translate: 0, stt: 0 });
+  if (used.day !== day) Object.assign(used, { day, tts: 0, translate: 0, stt: 0, chat: 0 });
   const limit = Number(process.env[`SARVAM_DAILY_LIMIT_${kind.toUpperCase()}`]) || DEFAULT_LIMITS[kind];
   if (used[kind] >= limit) return false;
   used[kind] += 1;
@@ -166,6 +172,45 @@ async function stt(request, key, url) {
   });
 }
 
+/**
+ * One turn of the guide. The model, token cap and temperature are fixed here; the app sends the conversation and its
+ * tool list (function names and JSON schemas), runs any tool the model asks for itself, and calls again with the result.
+ */
+async function chat(request, key) {
+  const raw = await request.text();
+  if (raw.length > MAX_CHAT_BYTES) return json(413, { error: 'Conversation too long; start a new one.' });
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json(400, { error: 'Invalid JSON.' });
+  }
+  const messages = Array.isArray(body?.messages) ? body.messages : [];
+  const tools = Array.isArray(body?.tools) ? body.tools : [];
+  if (!messages.length || messages.length > 60 || tools.length > 12) return json(400, { error: 'Bad conversation.' });
+  if (!messages.every((m) => m && ROLES.has(m.role))) return json(400, { error: 'Bad message role.' });
+  if (!tools.every((t) => t?.type === 'function' && typeof t.function?.name === 'string')) return json(400, { error: 'Bad tool.' });
+  if (!spend('chat')) return json(429, { error: 'Daily guide cap of this server reached.' });
+
+  const res = await fetch(`${UPSTREAM}/v2/chat/completions`, {
+    method: 'POST',
+    headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: CHAT_MODEL,
+      messages,
+      // 'required' on a question's first round: the guide must look things up, not answer from memory.
+      ...(tools.length ? { tools, tool_choice: body.tool_choice === 'required' ? 'required' : 'auto' } : {}),
+      max_tokens: 700,
+      temperature: 0.3,
+    }),
+  });
+  if (!res.ok) return upstreamError(res, 'Guide');
+  const data = await res.json();
+  const message = data?.choices?.[0]?.message;
+  if (!message) return json(502, { error: 'Guide returned no answer.' });
+  return json(200, { message: { role: 'assistant', content: message.content ?? null, tool_calls: message.tool_calls ?? undefined }, finish: data.choices[0].finish_reason, usage: data.usage ?? null });
+}
+
 async function handle(request) {
   const key = (process.env.SARVAM_API_KEY || '').trim();
   if (!key) return json(503, { error: 'Voice features are not configured on this server (SARVAM_API_KEY is missing).' });
@@ -179,6 +224,7 @@ async function handle(request) {
     if (path === 'tts') return await tts(request, key);
     if (path === 'translate') return await translate(request, key);
     if (path === 'stt') return await stt(request, key, url);
+    if (path === 'chat') return await chat(request, key);
     return json(404, { error: 'Not an allowed Sarvam call.' });
   } catch (e) {
     return json(502, { error: `Sarvam unreachable: ${e instanceof Error ? e.message : String(e)}` });

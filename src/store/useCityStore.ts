@@ -149,6 +149,9 @@ interface CityState {
   toggleControlPop: () => void;
   /** Discover panel, and where the camera is looking (updated when it stops moving). */
   discoverOpen: boolean;
+  /** The "Ask Vizag" guide panel (Sarvam 105B). */
+  guideOpen: boolean;
+  setGuideOpen: (open: boolean) => void;
   viewCentre: LonLat | null;
   toggleDiscover: () => void;
   setViewCentre: (c: LonLat) => void;
@@ -333,6 +336,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleLens: () => set((s) => ({ lens: !s.lens })),
 
   discoverOpen: false,
+  guideOpen: false,
+  setGuideOpen: (guideOpen) => set({ guideOpen }),
   viewCentre: null,
   toggleDiscover: () => set((s) => ({ discoverOpen: !s.discoverOpen })),
   setViewCentre: (viewCentre) => set({ viewCentre }),

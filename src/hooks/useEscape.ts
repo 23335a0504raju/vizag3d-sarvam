@@ -4,7 +4,8 @@ import { useCityStore } from '../store/useCityStore';
 /** Closes the one thing on top, so each press of Escape takes one step back. Returns false when nothing was open. */
 function closeTop(): boolean {
   const s = useCityStore.getState();
-  if (s.dataPanelOpen) s.setDataPanelOpen(false);
+  if (s.guideOpen) s.setGuideOpen(false);
+  else if (s.dataPanelOpen) s.setDataPanelOpen(false);
   // A stop opened from a route goes back to the route first.
   else if (s.busStop !== null) s.selectBusStop(null);
   else if (s.mappedStop !== null) s.selectMappedStop(null);

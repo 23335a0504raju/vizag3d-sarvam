@@ -1,0 +1,303 @@
+import { getLandmark, LANDMARKS } from '../data/landmarks';
+import { useCityStore } from '../store/useCityStore';
+import type { Landmark, LonLat } from '../types';
+import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
+import { loadLocalPlaces } from './localPlaces';
+import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
+import { SarvamError } from './sarvam';
+import { loadTimetable } from './timetable';
+
+/**
+ * "Ask Vizag": a city guide on Sarvam 105B with tool calling. The model never answers bus questions from memory:
+ * it calls the app's own tools (the bundled timetable and trip planner, the place index, the verified landmark texts,
+ * the 3D camera), and the app runs them here in the browser. The server proxy (api/sarvam.js /chat) only relays.
+ */
+
+type Role = 'system' | 'user' | 'assistant' | 'tool';
+interface ToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+export interface ChatMessage {
+  role: Role;
+  content: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+}
+
+/** What a tool showed, for the panel to draw under the answer (real data, not the model's retelling of it). */
+export type GuideCard =
+  | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number }
+  | { kind: 'place'; name: string; note: string }
+  | { kind: 'landmark'; id: string };
+
+export interface GuideTurn {
+  /** The whole conversation after this turn, to send back next time. */
+  history: ChatMessage[];
+  answer: string;
+  cards: GuideCard[];
+}
+
+/* ------------------------------------------------------------------ places */
+
+interface Resolved {
+  label: string;
+  location: LonLat;
+  landmark?: Landmark;
+  stop?: StopPlace;
+  kind: string;
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Finds a named place: a landmark first, then a bus stop of that exact name, then the OSM place index, then any stop. */
+async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
+  const q = norm(name);
+  if (!q) return undefined;
+  const lm = LANDMARKS.find((l) => [l.name, l.shortName, l.id].some((n) => norm(n) === q)) ?? LANDMARKS.find((l) => [l.name, l.shortName].some((n) => norm(n).includes(q) || (q.length > 5 && q.includes(norm(n)))));
+  if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
+  const exactStop = schedule?.places().find((p) => norm(p.name) === q);
+  if (exactStop) return { label: exactStop.name, location: exactStop, stop: exactStop, kind: 'bus stop' };
+  try {
+    const hit = (await loadLocalPlaces()).search(name, 1)[0];
+    if (hit) return { label: hit.name, location: hit.location, kind: hit.kind ?? 'place' };
+  } catch {
+    /* index unavailable: try the stops */
+  }
+  const stop = schedule?.searchStops(name)[0];
+  if (stop) return { label: stop.name, location: stop, stop, kind: 'bus stop' };
+  return undefined;
+}
+
+/**
+ * Every stop the trip can use: stops named after the place ("Gajuwaka", "Old Gajuwaka", "New Gajuwaka") and the stops
+ * within walking distance of it. With only the one exact stop, the planner missed buses from the area's other stops.
+ */
+function endpointFor(p: Resolved, asked: string, schedule: BusSchedule): Endpoint {
+  const near = pointEndpoint(p.label, p.location, schedule).stops;
+  const named = [...schedule.searchStops(asked), ...(p.stop ? [p.stop] : [])]
+    .filter((s) => metresBetween(s, p.location) < 4000)
+    .slice(0, 4)
+    .map((place) => ({ place, metres: p.stop?.id === place.id ? 0 : metresBetween(place, p.location) }));
+  const seen = new Set<number>();
+  const stops = [...named, ...near].filter((s) => !seen.has(s.place.id) && seen.add(s.place.id)).slice(0, 6);
+  return stops.length === 1 && stops[0].metres === 0 ? stopEndpoint(stops[0].place) : { label: p.label, stops };
+}
+
+/** "18:30", "6:30 pm", "6 pm" -> minutes after midnight; undefined when absent or unreadable. */
+function parseTime(text: unknown): number | undefined {
+  if (typeof text !== 'string') return undefined;
+  const m = text.trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/);
+  if (!m) return undefined;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  return h < 24 && min < 60 ? h * 60 + min : undefined;
+}
+
+const describeJourney = (j: Journey, s: BusSchedule) => ({
+  leave: formatClock(j.depart),
+  arrive: formatClock(j.arrive),
+  minutes: Math.round(j.arrive - j.depart),
+  walk_to_first_stop_min: j.walkIn > 0 ? walkMinutes(j.walkIn) : 0,
+  walk_after_last_stop_min: j.walkOut > 0 ? walkMinutes(j.walkOut) : 0,
+  buses: j.legs.map((l) => ({
+    bus: busNumber(s.routes[l.route]),
+    route: s.routes[l.route].name,
+    board_at: l.from.name,
+    board_time: formatClock(l.board),
+    get_off_at: l.to.name,
+    get_off_time: formatClock(l.alight),
+  })),
+});
+
+/* ------------------------------------------------------------------- tools */
+
+interface Tool {
+  description: string;
+  parameters: Record<string, unknown>;
+  run: (args: Record<string, unknown>, cards: GuideCard[]) => Promise<unknown>;
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+const TOOLS: Record<string, Tool> = {
+  plan_bus_trip: {
+    description:
+      'Find APSRTC city buses between two places in Visakhapatnam from the published timetable: direct buses and trips with one change, with stops and times. Use English place names. Also moves the map to the start.',
+    parameters: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Start: a place, area, landmark or bus stop name in English, e.g. "Gajuwaka"' },
+        to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda"' },
+        leave_at: { type: 'string', description: 'Optional departure time, 24-hour "HH:MM" IST; omit for now' },
+      },
+      required: ['from', 'to'],
+    },
+    run: async (args, cards) => {
+      const [schedule, timetable] = await Promise.all([loadBuses(), loadTimetable()]);
+      const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
+      if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
+      const from = endpointFor(a, str(args.from), schedule);
+      const to = endpointFor(b, str(args.to), schedule);
+      if (!from.stops.length || !to.stops.length) return { error: `No bus stop within 1.2 km of ${!from.stops.length ? a.label : b.label}.` };
+      const minute = parseTime(args.leave_at) ?? Math.floor(realClock());
+      const result = plan(timetable, schedule, from, to, minute);
+      const direct = result.direct.slice(0, 3);
+      const change = result.change.slice(0, direct.length ? 1 : 3);
+      cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute });
+      useCityStore.getState().showPlace({ id: `guide:${a.label}`, name: a.label, label: a.kind, location: a.location, kind: a.kind });
+      return {
+        from: a.label,
+        to: b.label,
+        leaving_after: formatClock(minute),
+        direct: direct.map((j) => describeJourney(j, schedule)),
+        with_one_change: change.map((j) => describeJourney(j, schedule)),
+        note: direct.length || change.length ? 'Published timetable, not live positions. Walks are straight-line estimates.' : 'No bus in the next four hours, even with one change.',
+      };
+    },
+  },
+
+  find_place: {
+    description: 'Look up a place, area, landmark or bus stop in Visakhapatnam by name and show it on the 3D map. Returns what it is and where.',
+    parameters: { type: 'object', properties: { name: { type: 'string', description: 'Place name in English' } }, required: ['name'] },
+    run: async (args, cards) => {
+      const schedule = await loadBuses().catch(() => undefined);
+      const p = await resolvePlace(str(args.name), schedule);
+      if (!p) return { error: `Nothing called ${args.name} found in Visakhapatnam.` };
+      if (p.landmark) {
+        useCityStore.getState().selectLandmark(p.landmark.id);
+        cards.push({ kind: 'landmark', id: p.landmark.id });
+      } else {
+        useCityStore.getState().showPlace({ id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind });
+        cards.push({ kind: 'place', name: p.label, note: p.kind });
+      }
+      const nearestLandmark = LANDMARKS.map((l) => ({ l, d: metresBetween(l.location, p.location) })).sort((x, y) => x.d - y.d)[0];
+      return { name: p.label, kind: p.kind, shown_on_map: true, nearest_landmark: `${nearestLandmark.l.name}, ${(nearestLandmark.d / 1000).toFixed(1)} km` };
+    },
+  },
+
+  landmark_info: {
+    description: `Verified history, culture and facts about one of the city's 14 landmarks, and opens its panel on the map. Landmarks: ${LANDMARKS.map((l) => l.name).join('; ')}.`,
+    parameters: { type: 'object', properties: { name: { type: 'string', description: 'Landmark name' } }, required: ['name'] },
+    run: async (args, cards) => {
+      const p = await resolvePlace(str(args.name));
+      const l = p?.landmark;
+      if (!l) return { error: `${args.name} is not one of the 14 landmarks in this app.` };
+      useCityStore.getState().selectLandmark(l.id);
+      cards.push({ kind: 'landmark', id: l.id });
+      return { name: l.name, area: l.area, tagline: l.tagline, history: l.history, culture: l.culture, facts: l.facts, nearby: l.near.map((id) => getLandmark(id)?.name).filter(Boolean) };
+    },
+  },
+
+  list_landmarks: {
+    description: 'The 14 landmarks in this app, with their kind and area, for "what should I see" questions.',
+    parameters: { type: 'object', properties: {} },
+    run: async () => LANDMARKS.map((l) => ({ name: l.name, kind: l.category, area: l.area, tagline: l.tagline })),
+  },
+
+  show_bus_route: {
+    description: 'Show one city bus route on the 3D map by its number or code as the user gives it, with its stops and the buses running now. Only route numbers returned by plan_bus_trip or given by the user exist; never suggest other numbers.',
+    parameters: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] },
+    run: async (args) => {
+      const schedule = await loadBuses();
+      const route = schedule.search(str(args.number))[0];
+      if (route === undefined) return { error: `No route numbered ${args.number} in the open timetable.` };
+      useCityStore.getState().selectBusRoute(route);
+      const r = schedule.routes[route];
+      return { bus: busNumber(r), route: r.name, trips_per_day: schedule.tripsPerDay(route), shown_on_map: true };
+    },
+  },
+};
+
+const TOOL_LIST = Object.entries(TOOLS).map(([name, t]) => ({ type: 'function' as const, function: { name, description: t.description, parameters: t.parameters } }));
+
+const LANG_NAMES = { 'te-IN': 'Telugu (Telugu script)', 'hi-IN': 'Hindi (Devanagari script)', 'en-IN': 'English' } as const;
+
+function systemPrompt(lang: keyof typeof LANG_NAMES): string {
+  return [
+    'You are "Vizag Guide", a friendly local guide inside a 3D map app of Visakhapatnam (Vizag), Andhra Pradesh, India.',
+    `Current time in Vizag: ${formatClock(realClock())} IST.`,
+    `The user's latest message is in ${LANG_NAMES[lang]}: reply only in ${LANG_NAMES[lang]}. Pass place names to tools in English.`,
+    'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis.',
+    'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
+    'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
+    'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
+  ].join(' ');
+}
+
+async function chat(messages: ChatMessage[], mustUseTool: boolean, signal?: AbortSignal): Promise<{ message: ChatMessage }> {
+  const res = await fetch('/api/sarvam/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages, tools: TOOL_LIST, tool_choice: mustUseTool ? 'required' : 'auto' }),
+    signal,
+  }).catch((e) => {
+    if (signal?.aborted) throw e;
+    throw new SarvamError('Could not reach the guide. Check the connection.', 0);
+  });
+  if (!res.ok) {
+    let msg = `Guide error (${res.status}).`;
+    try {
+      msg = ((await res.json()) as { error?: string }).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new SarvamError(msg, res.status);
+  }
+  return res.json();
+}
+
+/** Keep the conversation inside the proxy's limits: the system prompt plus the most recent turns. */
+function trim(history: ChatMessage[]): ChatMessage[] {
+  const rest = history.filter((m) => m.role !== 'system');
+  let start = Math.max(0, rest.length - 24);
+  // Never start on a tool result whose call was cut off.
+  while (start < rest.length && rest[start].role !== 'user') start++;
+  return rest.slice(start);
+}
+
+/** One user turn: ask, run the tools the model calls (up to 4 rounds), and return its final answer. */
+export async function askGuide(previous: ChatMessage[], text: string, signal?: AbortSignal): Promise<GuideTurn> {
+  const history: ChatMessage[] = [...trim(previous), { role: 'user', content: text }];
+  const cards: GuideCard[] = [];
+  const lang = replyLanguage(text);
+  let nudged = false;
+  for (let round = 0; round < 5; round++) {
+    // Round 0 must call a tool: answering from memory, the model invented landmark facts (a "1920s British park").
+    const { message } = await chat([{ role: 'system', content: systemPrompt(lang) }, ...history], round === 0, signal);
+    history.push({ role: 'assistant', content: message.content ?? null, ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}) });
+    if (!message.tool_calls?.length) {
+      const answer = (message.content ?? '').trim();
+      // Now and then the model writes a tool call as text ('[{"name": ...'); ask once more for a spoken answer.
+      if ((/^[[{]/.test(answer) || !answer) && !nudged) {
+        nudged = true;
+        history.pop();
+        history.push({ role: 'system', content: `Now answer the user in two to four plain spoken sentences in ${LANG_NAMES[lang]}. No JSON, no tool calls.` });
+        continue;
+      }
+      return { history: history.filter((m) => m.role !== 'system'), answer, cards };
+    }
+    for (const call of message.tool_calls) {
+      const tool = TOOLS[call.function.name];
+      let result: unknown;
+      try {
+        const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
+        result = tool ? await tool.run(args, cards) : { error: `Unknown tool ${call.function.name}` };
+      } catch (e) {
+        result = { error: e instanceof Error ? e.message : String(e) };
+      }
+      history.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
+    }
+  }
+  return { history, answer: 'Sorry, I could not finish that. Please ask again more simply.', cards };
+}
+
+/** The language to speak a reply in, from its script. */
+export function replyLanguage(text: string): 'te-IN' | 'hi-IN' | 'en-IN' {
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+  return 'en-IN';
+}

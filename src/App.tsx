@@ -15,6 +15,7 @@ import { LandmarkDock } from './components/ui/LandmarkDock';
 import { LiveBusCard } from './components/ui/LiveBusCard';
 import { LandmarkDrawer } from './components/ui/LandmarkDrawer';
 import { LoadingScreen } from './components/ui/LoadingScreen';
+import { GuidePanel } from './components/ui/GuidePanel';
 import { MapCards } from './components/ui/MapCards';
 import { Navbar } from './components/ui/Navbar';
 import { PinLabel } from './components/ui/PinLabel';
@@ -92,6 +93,7 @@ export default function App() {
           <StopSheet />
           <MappedSheet />
           <BusLinks />
+          <GuidePanel />
         </section>
         <AboutSection />
         <AttractionsSection />
