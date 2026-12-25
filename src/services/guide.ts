@@ -34,7 +34,7 @@ export interface ChatMessage {
 
 /** What a tool showed, for the panel to draw under the answer (real data, not the model's retelling of it). */
 export type GuideCard =
-  | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number }
+  | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number; live: (LiveSeen | undefined)[] }
   | { kind: 'place'; name: string; note: string }
   | { kind: 'landmark'; id: string }
   | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
@@ -193,15 +193,34 @@ const TOOLS: Record<string, Tool> = {
       const result = plan(timetable, schedule, from, to, minute);
       const direct = result.direct.slice(0, 3);
       const change = result.change.slice(0, direct.length ? 1 : 3);
-      cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute });
+      // For each trip: a bus of its first route live by GPS now and still coming to the boarding stop, if any.
+      const now = direct.length || change.length ? await liveNow().catch(() => undefined) : undefined;
+      const liveFor = (j: Journey): LiveSeen | undefined => {
+        if (!now) return undefined;
+        const code = busKey(schedule.routes[j.legs[0].route].code);
+        return now.buses
+          .filter((bus) => busKey(now.routes.info(bus).code) === code)
+          .map((bus) => describe(bus, now, j.legs[0].from))
+          .filter((d) => d.toPlace)
+          .sort((x, y) => x.toPlace!.metres - y.toPlace!.metres)[0];
+      };
+      const live = [...direct, ...change].map(liveFor);
+      cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
       useCityStore.getState().showPlace({ id: `guide:${a.label}`, name: a.label, label: a.kind, location: a.location, kind: a.kind });
+      const withLive = (j: Journey, i: number) => {
+        const l = live[i];
+        return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
+      };
       return {
         from: a.label,
         to: b.label,
         leaving_after: formatClock(minute),
-        direct: direct.map((j) => describeJourney(j, schedule)),
-        with_one_change: change.map((j) => describeJourney(j, schedule)),
-        note: direct.length || change.length ? 'Published timetable, not live positions. Walks are straight-line estimates.' : 'No bus in the next four hours, even with one change.',
+        direct: direct.map((j, i) => withLive(j, i)),
+        with_one_change: change.map((j, i) => withLive(j, direct.length + i)),
+        note:
+          direct.length || change.length
+            ? 'Times are the published timetable; live_bus_coming, where given, is a bus of that route on live GPS now, which may not be the timetabled trip. Walks are straight-line estimates. The panel shows each trip step by step.'
+            : 'No bus in the next four hours, even with one change.',
       };
     },
   },

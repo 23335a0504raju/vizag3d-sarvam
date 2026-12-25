@@ -9,7 +9,7 @@ import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
-import { JourneyList } from './PlanTab';
+import { JourneyGuide } from './GuideJourney';
 import { LONG, useVoiceCapture } from './VoiceSearch';
 import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 
@@ -424,9 +424,12 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
     if (!schedule) return null;
     if (!card.direct.length && !card.change.length) return <p className={`${cardBox} text-[12.5px] text-ink/65`}>No bus from {card.from} to {card.to} in the next four hours.</p>;
     return (
-      <div className={`${cardBox} px-2.5 pt-1 pb-2`}>
-        {card.direct.length > 0 && <JourneyList title={`${card.from} → ${card.to}`} journeys={card.direct} schedule={schedule} minute={card.minute} />}
-        {card.change.length > 0 && <JourneyList title={card.direct.length ? 'Or with a change' : `${card.from} → ${card.to}, one change`} journeys={card.change} schedule={schedule} minute={card.minute} />}
+      <div className="mt-2">
+        <p className="px-1 text-[12.5px] font-bold">
+          {card.from} → {card.to}
+          {!card.direct.length && <span className="font-medium text-ink/65"> · with one change</span>}
+        </p>
+        <JourneyGuide from={card.from} to={card.to} journeys={[...card.direct, ...card.change]} live={card.live} schedule={schedule} minute={card.minute} />
       </div>
     );
   }
