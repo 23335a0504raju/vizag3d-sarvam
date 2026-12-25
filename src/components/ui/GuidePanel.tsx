@@ -22,7 +22,7 @@ interface Bubble {
 const EXAMPLES = [
   'గాజువాక నుండి ఆర్కే బీచ్‌కు బస్సు ఉందా?',
   'कैलासगिरी के बारे में बताइए',
-  'How do I get from RK Beach to Simhachalam?',
+  'Which bus goes from RK Beach to Simhachalam?',
   routing ? 'How long is the walk from Kailasagiri to Tenneti Park?' : 'Show me bus route 28',
 ];
 
