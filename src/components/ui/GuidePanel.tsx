@@ -142,6 +142,7 @@ export function GuidePanel() {
   };
 
   const lastReply = [...bubbles].reverse().find((b) => b.who === 'guide');
+  const [preview, setPreview] = useState<Bubble | undefined>();
   const mic = useVoiceCapture({
     spokenOnly: true,
     ...LONG,
@@ -182,30 +183,56 @@ export function GuidePanel() {
 
   return (
     <>
-      {/* Closed: a launcher with the orb. With a conversation the latest reply (or "Thinking…") shows in it, so the
-          guide can fold away beside a card and still be read at a glance. */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={open}
-        aria-controls="guide-panel"
-        aria-label={empty ? 'Open Ask Vizag, the voice guide' : `Open Ask Vizag: ${lastReply?.text.slice(0, 80) ?? ''}`}
-        className={`glass absolute right-3 bottom-[72px] z-[24] flex max-w-[min(360px,calc(100%-24px))] items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left transition-all duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35),0_14px_32px_-10px_rgba(16,42,72,0.45)] md:bottom-[88px] ${
-          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto md:right-(--slot-clear)' : 'md:right-6'
-        } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px] max-md:p-0.5' : ''
-        } ${open ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
+      {/* A round floating launcher in the corner, as chat widgets are on most sites. With a conversation the latest
+          reply (or "thinking") shows in a small bubble beside it, so the guide can fold away beside a card and still be
+          read at a glance; its × hides the bubble until the next reply. On desktop the launcher stays while the panel is
+          open and closes it; on phones the panel is a sheet over it. */}
+      <div
+        className={`absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:right-6 md:bottom-6 ${
+          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : ''
+        } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
       >
-        {open ? <span className="h-11 w-11 flex-none" /> : <VoiceOrb getActivity={busy ? activity : undefined} calm={0.35} className="w-11 flex-none" />}
-        <span className={`min-w-0 ${busSheet && !sheetOpen ? 'max-md:hidden' : ''}`}>
-          <span className="block text-[14px] leading-tight font-bold text-ink">
-            Ask Vizag
-            {!empty && <span className="ml-1.5 text-[11px] font-semibold text-primary">{busy ? 'thinking…' : 'reply'}</span>}
-          </span>
-          <span className="block truncate text-[11.5px] leading-tight text-ink/60">
-            {empty ? 'Voice guide · Powered by Sarvam AI' : busy ? 'Sarvam 105B is looking it up' : (lastReply?.text ?? '')}
-          </span>
-        </span>
-      </button>
+        {!open && !empty && preview !== lastReply && (
+          <div
+            className={`glass relative mb-1.5 flex max-w-[min(280px,calc(100vw-110px))] md:mb-0 md:max-w-[300px] items-start gap-1 rounded-2xl rounded-br-md py-2 pr-1.5 pl-3 shadow-[0_14px_32px_-12px_rgba(16,42,72,0.45)] ${
+              sheetOpen || busSheet ? 'max-md:hidden' : ''
+            }`}
+          >
+            <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left">
+              <span className="block text-[11px] font-semibold text-primary">{busy ? 'Ask Vizag is thinking…' : 'Ask Vizag'}</span>
+              <span className="line-clamp-2 text-[12.5px] leading-snug text-ink/80">
+                {busy ? 'Sarvam 105B is looking it up' : (lastReply?.text ?? '')}
+              </span>
+            </button>
+            {!busy && (
+              <button
+                type="button"
+                onClick={() => setPreview(lastReply)}
+                aria-label="Hide this reply"
+                className="tap grid h-6 w-6 flex-none place-items-center rounded-full text-ink/45 hover:bg-ink/[0.06]"
+              >
+                <CloseIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="guide-panel"
+          aria-label={open ? 'Close Ask Vizag' : empty ? 'Open Ask Vizag, the voice guide' : `Open Ask Vizag: ${lastReply?.text.slice(0, 80) ?? ''}`}
+          title={open ? 'Close Ask Vizag' : 'Ask Vizag · voice guide, powered by Sarvam AI'}
+          className="glass relative grid h-[60px] w-[60px] flex-none place-items-center rounded-full shadow-[0_16px_36px_-12px_rgba(16,42,72,0.55)] transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35),0_16px_36px_-10px_rgba(16,42,72,0.5)] active:scale-95"
+        >
+          {open ? (
+            <CloseIcon className="h-5 w-5 text-ink/70" />
+          ) : (
+            <VoiceOrb getActivity={busy ? activity : undefined} calm={0.35} className="w-[52px]" />
+          )}
+          {!open && busy && <span className="absolute top-0.5 right-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-primary" />}
+        </button>
+      </div>
 
       <section
         id="guide-panel"
@@ -213,8 +240,8 @@ export function GuidePanel() {
         aria-label="Ask Vizag, the voice guide"
         aria-hidden={!open}
         inert={!open}
-        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(560px,70svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-5 md:bottom-5 md:max-h-[min(640px,calc(100svh-110px))] md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
-          open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-x-16 md:translate-y-0'
+        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(560px,70svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-6 md:bottom-[96px] md:max-h-[min(640px,calc(100svh-196px))] md:origin-bottom-right md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
+          open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-y-3 md:scale-95'
         }`}
       >
         <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4">

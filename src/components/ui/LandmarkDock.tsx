@@ -37,7 +37,7 @@ export function LandmarkDock() {
       aria-label="Landmarks"
       inert={!isExploring}
       className={`pointer-events-none absolute inset-x-0 bottom-6 z-[6] flex justify-center px-3 transition-all duration-700 ease-[var(--ease-out-soft)] sm:bottom-7 sm:px-4 ${
-        slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-(--slot-clear)' : ''
+        slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-(--slot-clear)' : 'md:pr-[96px]'
       } ${isExploring ? 'opacity-100' : 'translate-y-5 opacity-0'} ${hasCard ? 'max-md:invisible' : ''} ${street ? 'invisible opacity-0' : ''}`}
     >
       <div className={`glass-nav ${night ? 'glass-nav-night' : ''} max-w-full rounded-[16px] p-1 ${isExploring ? 'pointer-events-auto' : ''}`}>
