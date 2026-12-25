@@ -28,11 +28,39 @@ import { BusLinks } from './components/ui/BusLinks';
 import { useCityStore } from './store/useCityStore';
 import { useEscape } from './hooks/useEscape';
 
+/**
+ * The map chunk, tried 3 times. On the live site a cold CDN edge broke its download (ERR_HTTP2_PING_FAILED) and the
+ * visit ended on "could not be downloaded" though a second try worked.
+ */
+async function importViewer() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await import('./components/scene/CesiumCityViewer');
+    } catch (e) {
+      if (attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+}
+
+/** One automatic reload per 5 minutes when the chunk still fails (a browser may keep a failed module import). */
+const RELOAD_KEY = 'vizag:chunk-reload';
+
 /** CesiumJS is large, so the map is code-split and loaded after the page shell. */
 const CesiumCityViewer = lazy(() =>
-  import('./components/scene/CesiumCityViewer').catch((e: unknown) => {
+  importViewer().catch((e: unknown) => {
     // Offline, or a new version replaced the file while the page was open: say so rather than leave a blank page.
     console.error('[vizag] the map code did not load', e);
+    try {
+      const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+      if (navigator.onLine && Date.now() - last > 5 * 60_000) {
+        sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+        return { default: () => <></> };
+      }
+    } catch {
+      /* storage blocked: show the message */
+    }
     const s = useCityStore.getState();
     s.addNotice({ id: 'engine', level: 'error', text: 'The 3D map could not be downloaded. Check the connection and reload the page.' });
     s.setSceneReady(false);
