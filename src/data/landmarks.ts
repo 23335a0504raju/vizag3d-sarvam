@@ -81,7 +81,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'RK_Beach_Night.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/RK_Beach_Night.jpg/960px-RK_Beach_Night.jpg',
+      '/photos/RK_Beach_Night.webp',
       'Av9',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -116,7 +116,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'INS_Kursura_Submarine_Museum.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/INS_Kursura_Submarine_Museum.jpg/960px-INS_Kursura_Submarine_Museum.jpg',
+      '/photos/INS_Kursura_Submarine_Museum.webp',
       'Raja Ramakrishna Chinna Swamy Naidu',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -153,7 +153,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'TU-142_Aircraft_Model.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/TU-142_Aircraft_Model.jpg/960px-TU-142_Aircraft_Model.jpg',
+      '/photos/TU-142_Aircraft_Model.webp',
       'Hemant_sahu_Raj',
       'CC BY-SA 3.0',
       BY_SA_3,
@@ -191,7 +191,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'War_Memorial,_Vizag.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/War_Memorial%2C_Vizag.jpg/960px-War_Memorial%2C_Vizag.jpg',
+      '/photos/War_Memorial__Vizag.webp',
       'Indian Navy',
       'GODL-India',
       'https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf',
@@ -225,7 +225,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Kailasagiri.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Kailasagiri.jpg/960px-Kailasagiri.jpg',
+      '/photos/Kailasagiri.webp',
       'kmdangi',
       'CC BY-SA 3.0',
       BY_SA_3,
@@ -262,7 +262,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Tenneti_park_as_seen_from_Kailasagiri_(May_2019).jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Tenneti_park_as_seen_from_Kailasagiri_%28May_2019%29.jpg/960px-Tenneti_park_as_seen_from_Kailasagiri_%28May_2019%29.jpg',
+      '/photos/Tenneti_park_as_seen_from_Kailasagiri__May_2019_.webp',
       'IM3847',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -300,7 +300,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Rushikonda_beach_view_001.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Rushikonda_beach_view_001.jpg/960px-Rushikonda_beach_view_001.jpg',
+      '/photos/Rushikonda_beach_view_001.webp',
       'Amit Chattopadhyay',
       'CC BY 2.0',
       'https://creativecommons.org/licenses/by/2.0',
@@ -367,7 +367,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Dolphins_nose_hill_at_Vizag.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/b/b1/Dolphins_nose_hill_at_Vizag.jpg',
+      '/photos/Dolphins_nose_hill_at_Vizag.webp',
       'RameshSharma',
       'CC BY 2.0',
       'https://creativecommons.org/licenses/by/2.0',
@@ -405,7 +405,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Aerial_photograph_of_Yarada_beach,_Visakhapatnam.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Aerial_photograph_of_Yarada_beach%2C_Visakhapatnam.jpg/960px-Aerial_photograph_of_Yarada_beach%2C_Visakhapatnam.jpg',
+      '/photos/Aerial_photograph_of_Yarada_beach__Visakhapatnam.webp',
       'Lokesh Manikanta',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -441,7 +441,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Vizag_Seaport_aerial_view.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/8/89/Vizag_Seaport_aerial_view.jpg',
+      '/photos/Vizag_Seaport_aerial_view.webp',
       'Sureshiras at English Wikipedia',
       'CC BY-SA 3.0',
       BY_SA_3,
@@ -475,7 +475,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Simhachalam_temple_from_a_hilltop.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Simhachalam_temple_from_a_hilltop.jpg/960px-Simhachalam_temple_from_a_hilltop.jpg',
+      '/photos/Simhachalam_temple_from_a_hilltop.webp',
       'eclicks_by_bunny',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -518,7 +518,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       '001_Maha_Stupa_and_Three_Stupas.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/001_Maha_Stupa_and_Three_Stupas.jpg/960px-001_Maha_Stupa_and_Three_Stupas.jpg',
+      '/photos/001_Maha_Stupa_and_Three_Stupas.webp',
       'Anandajoti Bhikkhu',
       'CC BY-SA 4.0',
       BY_SA_4,
@@ -558,7 +558,7 @@ const DATA: LandmarkInput[] = [
     ],
     image: commons(
       'Kambalakonda_wildlife_sanctuary_Landscape.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Kambalakonda_wildlife_sanctuary_Landscape.jpg/960px-Kambalakonda_wildlife_sanctuary_Landscape.jpg',
+      '/photos/Kambalakonda_wildlife_sanctuary_Landscape.webp',
       'Srichakra Pranav',
       'CC BY-SA 4.0',
       BY_SA_4,

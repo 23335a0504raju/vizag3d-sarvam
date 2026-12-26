@@ -9,7 +9,7 @@ import { NIGHT_SPARKS, Sparkles } from './Sparkles';
 const REPO = 'https://github.com/23335a0504raju/vizag3d-sarvam';
 /** Rushikonda beach, Amit Chattopadhyay, CC BY 2.0 (Wikimedia Commons): the same photo the Rushikonda landmark uses. */
 const WORDMARK_PHOTO =
-  'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Rushikonda_beach_view_001.jpg/960px-Rushikonda_beach_view_001.jpg';
+  '/photos/Rushikonda_beach_view_001.webp';
 
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (

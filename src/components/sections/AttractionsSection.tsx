@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES } from '../../data/categories';
 import { LANDMARKS } from '../../data/landmarks';
 import { ArcCardCarousel, type ArcCardItem } from '../ui/ArcCardCarousel';
@@ -11,20 +11,29 @@ export function AttractionsSection() {
   const select = useCityStore((s) => s.selectLandmark);
   const mapReady = useCityStore((s) => s.isSceneReady);
   useReveal(ref);
+  // Scrolled near the wheel, the photos load even if the map is still loading: they were blank cards until it had.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: '800px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
 
-  // Landmarks with a free photo, in the app's order. Photos wait for the map: on a slow connection they took bandwidth
-  // from the terrain and buildings.
+  // Landmarks with a free photo, in the app's order, served from /photos (Wikimedia refused 7 of 13 hotlinked at once
+  // with HTTP 429). Photos wait for the map or the scroll: on a slow connection they took bandwidth from the terrain.
   const shown = useMemo(() => LANDMARKS.filter((l) => l.image), []);
   const items: ArcCardItem[] = useMemo(
     () =>
       shown.map((l) => ({
-        src: mapReady ? l.image!.src : '',
+        src: mapReady || near ? l.image!.src : '',
         alt: l.image!.caption,
         title: l.name,
         meta: `${CATEGORIES[l.category].label} · ${l.area}`,
         credit: `Photo: ${l.image!.author} · ${l.image!.license} · Wikimedia Commons`,
       })),
-    [shown, mapReady],
+    [shown, mapReady, near],
   );
 
   return (

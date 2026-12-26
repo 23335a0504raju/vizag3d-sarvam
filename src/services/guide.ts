@@ -203,7 +203,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const TOOLS: Record<string, Tool> = {
   plan_bus_trip: {
     description:
-      'Find APSRTC city buses between two places in Visakhapatnam from the published timetable: direct buses and trips with one change, with stops and times. Use English place names. Also moves the map to the start.',
+      'Find APSRTC city buses between two places in Visakhapatnam from the published timetable: direct buses and trips with one change, with stops and times. Use English place names; "from" is where the user starts. Also draws the best bus route on the map.',
     parameters: {
       type: 'object',
       properties: {
@@ -237,7 +237,16 @@ const TOOLS: Record<string, Tool> = {
       };
       const live = [...direct, ...change].map(liveFor);
       cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
-      markPlace(ctx, a);
+      // Both ends get a pin, unless a landmark (its own pin is there: a second one covered its name, "Ram RK Beach ach").
+      for (const end of [a, b]) if (!end.landmark) markPlace(ctx, end);
+      // The best trip's first bus is drawn on the map and framed at once, as "Show this bus's route on the map" does;
+      // asked "Simhachalam to beach", the answer listed trips but the map showed none.
+      const best = (direct[0] ?? change[0])?.legs[0];
+      if (best) {
+        const st = useCityStore.getState();
+        st.busesOn || st.toggleBuses();
+        withGuideKept(() => useCityStore.getState().openBusDeparture(best.route, best.trip));
+      } else if (a.landmark) useCityStore.getState().selectLandmark(a.landmark.id, { card: false });
       const withLive = (j: Journey, i: number) => {
         const l = live[i];
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
