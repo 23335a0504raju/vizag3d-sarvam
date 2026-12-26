@@ -8,7 +8,6 @@ import { LoadError } from './LoadError';
 import { CopyLink } from './CopyLink';
 import { CloseIcon } from './icons';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
-import { useRouteNumbers } from './useRouteNumbers';
 
 /** Height of one stop in the timeline (px); the bus marker slides by it. */
 const ROW = 46;
@@ -74,7 +73,6 @@ export function RouteSheet() {
 }
 
 function Details({ route, open, drawn, peek, onMore, schedule, timetable }: { route: number; open: boolean; drawn: boolean; peek: boolean; onMore: () => void; schedule: BusSchedule; timetable: Timetable }) {
-  const numbers = useRouteNumbers();
   const offset = useCityStore((s) => s.busOffset);
   const speed = useCityStore((s) => s.busSpeed);
   const busTrip = useCityStore((s) => s.busTrip);
@@ -93,7 +91,7 @@ function Details({ route, open, drawn, peek, onMore, schedule, timetable }: { ro
   const minute = busClock(offset, now);
 
   const info = schedule.routes[route];
-  const number = numbers?.numberFor(info.code, info.name) ?? '';
+  const number = info.osmRef;
   const color = BUS_TYPE_COLORS[info.type];
   const directions = timetable.directions(route);
 

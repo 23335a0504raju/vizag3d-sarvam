@@ -459,12 +459,12 @@ const TOOLS: Record<string, Tool> = {
       store.busesOn || store.toggleBuses(); // green-ringed live buses show on the map
 
       // 1. The published timetable, by the number on the bus or APSRTC's code (exact only: "28" is not "28A").
-      const route = schedule.routes.findIndex((r) => busKey(r.osmRef) === key || busKey(r.code) === key);
+      const route = schedule.routes.findIndex((r) => liveNumbers(r.osmRef).includes(key) || busKey(r.code) === key);
       if (route >= 0) {
         const r = schedule.routes[route];
         // The route is drawn and framed with the guide kept open (its panel would fold the guide and hide the answer).
         withGuideKept(() => store.selectBusRoute(route));
-        const buses = onRoute((numbers, code) => code === busKey(r.code) || (r.osmRef !== '' && numbers.includes(busKey(r.osmRef))));
+        const buses = onRoute((numbers, code) => code === busKey(r.code) || liveNumbers(r.osmRef).some((n) => numbers.includes(n)));
         cards.push({ kind: 'busRoute', route, bus: busNumber(r), name: r.name, live: buses });
         return { bus: busNumber(r), route: r.name, source: 'published APSRTC timetable', trips_per_day: schedule.tripsPerDay(route), shown_on_map: true, ...liveFacts(buses) };
       }
@@ -491,7 +491,7 @@ const TOOLS: Record<string, Tool> = {
       }
       const similar = [
         ...new Set([
-          ...schedule.routes.map((r) => r.osmRef).filter((n) => n && busKey(n).startsWith(key)),
+          ...schedule.routes.flatMap((r) => r.osmRef.split('/')).filter((n) => n && busKey(n).startsWith(key)),
           ...(mapped?.routes.map((r) => r.ref).filter((n) => n && busKey(n).startsWith(key)) ?? []),
         ]),
       ].slice(0, 6);

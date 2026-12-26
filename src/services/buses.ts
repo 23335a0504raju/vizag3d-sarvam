@@ -30,7 +30,11 @@ export interface BusRoute {
   name: string;
   /** Index into `types`: City Ordinary, Metro Express, Metro Luxury. */
   type: number;
-  /** Public route number, only where an OpenStreetMap route runs along the same path. */
+  /**
+   * The number on the bus ("28A"; "68K/28K" where it carries two), '' where no open source has one. Written by
+   * scripts/data/apply_route_numbers.py from findmybus.live and the OpenStreetMap wiki, by APSRTC code and route name
+   * (56 of 221 routes). The field keeps its old name; it was once guessed from OSM routes on the same path.
+   */
   osmRef: string;
   /** APSRTC's route code, as the timetable feed gives it. */
   code: string;
@@ -331,7 +335,7 @@ export class BusSchedule {
     if (!q) return [];
     this.stopIndex ??= this.stopNames();
     const rank = (r: BusRoute, i: number) =>
-      r.osmRef.toLowerCase() === q || r.code.toLowerCase() === q ? 0 : r.name.toLowerCase().includes(q) ? 1 : r.code.toLowerCase().startsWith(q) || this.stopIndex![i].includes(q) ? 2 : 3;
+      numbersOf(r).includes(q) || r.code.toLowerCase() === q ? 0 : r.name.toLowerCase().includes(q) ? 1 : r.code.toLowerCase().startsWith(q) || this.stopIndex![i].includes(q) ? 2 : 3;
     return this.routes
       .map((r, i) => [rank(r, i), i])
       .filter(([score]) => score < 3)
@@ -371,8 +375,11 @@ export function busClock(offset: number, now = Date.now()): number {
   return (((now / 60_000 + 330 + offset + sped) % 1440) + 1440) % 1440;
 }
 
-/** The number written on a bus: the public route number where OpenStreetMap gives one, otherwise APSRTC's code. */
+/** The number written on a bus: the public route number where one is known, otherwise APSRTC's code. */
 export const busNumber = (route: { osmRef: string; code: string }) => route.osmRef || route.code;
+
+/** A route's public numbers, lower case, one per number it carries ("68K/28K" is 68k and 28k). */
+export const numbersOf = (route: { osmRef: string }) => route.osmRef.toLowerCase().split('/').map((n) => n.trim()).filter(Boolean);
 
 export function formatClock(minute: number): string {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440;

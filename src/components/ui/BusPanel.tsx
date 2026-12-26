@@ -6,7 +6,6 @@ import { useCityStore } from '../../store/useCityStore';
 import { LoadError } from './LoadError';
 import { CloseIcon } from './icons';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
-import { numberMatches, routeLabel, useRouteNumbers } from './useRouteNumbers';
 import { LiveList } from './LiveList';
 import { PlanTab } from './PlanTab';
 import { whereAmI } from '../../services/busLinks';
@@ -49,7 +48,7 @@ export function BusPanel() {
   useEffect(() => {
     if (!on) setSize('peek');
   }, [on]);
-  const numbers = useRouteNumbers();
+
   // Whole minutes only: the panel shows no seconds, so it re-renders once a minute of bus time, not on a timer.
   const [minute, setMinute] = useState(() => Math.floor(busClock(useCityStore.getState().busOffset)));
 
@@ -79,13 +78,11 @@ export function BusPanel() {
   const list = useMemo(() => {
     if (!schedule) return [];
     // A search keeps its ranking; otherwise the busiest routes come first.
-    // The number on the bus first ("28A" is KV03 in the timetable), then APSRTC's codes, names and stops.
-    const byNumber = numbers && query.trim() ? schedule.routes.map((r, id) => ({ id, n: numbers.numberFor(r.code, r.name) })).filter((x) => numberMatches(x.n, query)).map((x) => x.id) : [];
     const ids = query.trim()
-      ? [...byNumber, ...schedule.search(query).filter((id) => !byNumber.includes(id))]
+      ? schedule.search(query)
       : schedule.routes.map((_, id) => id).sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || schedule.routes[a].name.localeCompare(schedule.routes[b].name));
     return ids.map((id) => ({ ...schedule.routes[id], id }));
-  }, [schedule, query, counts, numbers]);
+  }, [schedule, query, counts]);
 
   /** Routes OSM maps by a number the timetable doesn't carry, for a typed search. */
   const mappedList = useMemo(() => (mapped && query.trim() ? mapped.search(query).slice(0, 8) : []), [mapped, query]);
@@ -259,7 +256,7 @@ export function BusPanel() {
               className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] max-md:min-h-10 ${r.id === route ? 'bg-ink/[0.1]' : 'hover:bg-ink/[0.06]'}`}
             >
               <Dot type={r.type} />
-              <b className="w-[44px] flex-none truncate font-mono text-[11px] font-semibold" title={`APSRTC code ${r.code}`}>{routeLabel(numbers, r)}</b>
+              <b className="w-[44px] flex-none truncate font-mono text-[11px] font-semibold" title={`APSRTC code ${r.code}`}>{r.osmRef || r.code}</b>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{r.name}</span>
                 {schedule?.confusable(r.id) && (
