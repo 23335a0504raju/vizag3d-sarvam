@@ -170,8 +170,11 @@ function endpointFor(p: Resolved, asked: string, schedule: BusSchedule): Endpoin
 async function abEndFor(p: Resolved, asked: string, schedule: BusSchedule): Promise<AbEnd> {
   const mapped = await loadMappedBuses().catch(() => undefined);
   const stops = [...schedule.stops, ...(mapped?.stops ?? [])];
-  const k = norm(asked);
-  const named = k ? stops.filter((s) => norm(s.name) === k && metresBetween(s, p.location) < 1500).sort((x, y) => metresBetween(x, p.location) - metresBetween(y, p.location)) : [];
+  // "Urvasi Theatre", "Urvasi Junction" (as the model or the place index spell it) still mean the stop "Urvasi".
+  const bare = (t: string) => norm(t).replace(/ (junction|jn|area|road|circle|centre|center|side|theater|theatre|cinema|bus stop)$/, '');
+  const keys = [...new Set([asked, p.label].flatMap((t) => [norm(t), bare(t)]).filter(Boolean))];
+  const near = (k: string) => stops.filter((s) => norm(s.name) === k && metresBetween(s, p.location) < 1500).sort((x, y) => metresBetween(x, p.location) - metresBetween(y, p.location));
+  const named = keys.map(near).find((list) => list.length) ?? [];
   const end = endAt(named[0]?.name ?? p.label, named[0] ?? p.location, stops);
   return named.length ? { label: end.label, points: [...end.points, { lon: p.location.lon, lat: p.location.lat }] } : end;
 }
@@ -321,7 +324,8 @@ const TOOLS: Record<string, Tool> = {
       if (ab.length) cards.push({ kind: 'ab', from: abFrom, to: abTo, minute });
       cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
       // Both ends get a pin, unless a landmark (its own pin is there: a second one covered its name, "Ram RK Beach ach").
-      for (const end of [a, b]) if (!end.landmark) markPlace(ctx, end);
+      // A drawn A -> B stretch names its own two ends: pins there covered its labels ("Urvasi Theater" over "Board at Urvasi").
+      if (!ab.length) for (const end of [a, b]) if (!end.landmark) markPlace(ctx, end);
       // The best trip's first bus is drawn on the map and framed at once, as "Show this bus's route on the map" does;
       // asked "Simhachalam to beach", the answer listed trips but the map showed none.
       const best = (direct[0] ?? change[0])?.legs[0];
@@ -339,8 +343,9 @@ const TOOLS: Record<string, Tool> = {
       };
       const abDirect = ab.filter((o) => !o.near);
       return {
-        from: a.label,
-        to: b.label,
+        // The stop's own name where one was matched ("Urvasi", not the place index's "Urvasi Theater").
+        from: ab.length ? abFrom.label : a.label,
+        to: ab.length ? abTo.label : b.label,
         leaving_after: formatClock(minute),
         ...(ab.length
           ? {
