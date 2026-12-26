@@ -61,7 +61,7 @@ export function RouteSheet() {
       aria-hidden={!open}
       inert={!open}
       data-sheet={size}
-      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${phone ? (size === 'full' ? 'h-[86svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
+      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >

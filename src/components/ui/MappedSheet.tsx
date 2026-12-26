@@ -6,7 +6,7 @@ import { useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { LoadError } from './LoadError';
 import { CloseIcon } from './icons';
-import { SHEET_HEIGHT, SheetGrip, SheetMore, useSheet } from './PhoneSheet';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 
 /** Timetabled stops this close to a mapped stop are offered from its sheet (m, straight line). */
 const NEAR_M = 900;
@@ -41,7 +41,14 @@ export function MappedSheet() {
   const last = useRef<{ route: number | null; stop: number | null }>({ route: null, stop: null });
   if (route !== null || stop !== null) last.current = { route, stop };
   const shown = last.current;
-  const [size, setSize] = useSheet(open);
+  // On a phone: a peek (the number, where it goes or the stop's name, one line), half (the list), nearly full.
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  useEffect(() => {
+    if (!open) setSize('peek');
+  }, [open]);
+  const peek = phone && size === 'peek';
+  const more = () => setSize('half');
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, open);
 
@@ -54,16 +61,25 @@ export function MappedSheet() {
       aria-hidden={!open}
       inert={!open}
       data-sheet={size}
-      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${SHEET_HEIGHT[size]} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
+      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >
-      {data && shown.stop !== null && <StopView key={`s${shown.stop}`} id={shown.stop} fromRoute={shown.route} {...data} />}
-      {data && shown.stop === null && shown.route !== null && <RouteView key={`r${shown.route}`} id={shown.route} mapped={data.mapped} />}
+      {data && shown.stop !== null && <StopView key={`s${shown.stop}`} id={shown.stop} fromRoute={shown.route} peek={peek} onMore={more} {...data} />}
+      {data && shown.stop === null && shown.route !== null && <RouteView key={`r${shown.route}`} id={shown.route} mapped={data.mapped} peek={peek} onMore={more} />}
       {!data && open && (failed ? <LoadError className="p-6">The mapped bus routes could not be loaded.</LoadError> : <p className="p-6 text-[13px] text-ink/65">Loading…</p>)}
-      <SheetGrip size={size} onSize={setSize} />
-      <SheetMore onSize={setSize} />
+      {phone && <SheetGrip3 size={size} onSize={setSize} />}
     </aside>
+  );
+}
+
+/** The one line under the title at a phone's peek; a tap opens the sheet to half. */
+function PeekLine({ text, more, onMore }: { text: string; more: string; onMore: () => void }) {
+  return (
+    <button type="button" onClick={onMore} className="mt-1 block w-full text-left">
+      <span className="block text-[12.5px] text-ink/75 tabular-nums">{text}</span>
+      <span className="mt-0.5 block text-[12px] font-semibold text-primary">{more} · show ↑</span>
+    </button>
   );
 }
 
@@ -105,24 +121,25 @@ function Source({ osm, when }: { osm?: string; when: string | null }) {
   );
 }
 
-function RouteView({ id, mapped }: { id: number; mapped: MappedBuses }) {
+function RouteView({ id, mapped, peek, onMore }: { id: number; mapped: MappedBuses; peek: boolean; onMore: () => void }) {
   const r = mapped.routes[id];
   const { selectMappedRoute, selectMappedStop } = useCityStore.getState();
   const others = mapped.sameNumber(id);
   return (
     <>
-      <header className="flex-none px-5 pt-4 pb-3">
+      <header className="flex-none px-5 pt-4 pb-3 max-md:px-4 max-md:pt-5 max-md:pb-2.5">
         <Header label="Mapped · no timetable" onClose={() => selectMappedRoute(null)} />
-        <div className="mt-2 flex items-center gap-2.5">
+        <div className="mt-2 flex items-center gap-2.5 max-md:mt-1.5">
           <Badge text={r.ref} />
-          <h2 className="min-w-0 font-display text-[21px] leading-[1.15] font-medium tracking-[-0.02em] text-balance">{mapped.label(id)}</h2>
+          <h2 className="min-w-0 font-display text-[21px] leading-[1.15] font-medium tracking-[-0.02em] text-balance max-md:text-[18px]">{mapped.label(id)}</h2>
         </div>
+        {peek && <PeekLine text={`${r.stops.length} stops mapped · no timetable, so no times`} more="Stops" onMore={onMore} />}
         <p className="mt-2 rounded-xl bg-turmeric/15 px-3 py-2 text-[12px] leading-snug text-ink/75 max-md:group-data-[sheet=peek]/sheet:hidden">
           <b>No timetable.</b> APSRTC’s open timetable doesn’t list {r.ref ? `route ${r.ref}` : 'this route'}, so there are no times and no buses for it on the map. The path and
           stops below are as volunteers mapped them.
         </p>
         {others.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-1.5 max-md:group-data-[sheet=peek]/sheet:hidden">
             {others.map((o) => (
               <button key={o} type="button" onClick={() => selectMappedRoute(o)} className="max-md:tap max-md:relative rounded-full bg-ink/[0.06] px-3 py-1 text-[12px] font-semibold hover:bg-ink/[0.12]">
                 ⇄ {mapped.label(o)}
@@ -131,7 +148,7 @@ function RouteView({ id, mapped }: { id: number; mapped: MappedBuses }) {
           </div>
         )}
       </header>
-      <div className="max-md:group-data-[sheet=peek]/sheet:invisible thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+      <div className={`${peek ? 'hidden' : ''} thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5`}>
         <h3 className="text-[13.5px] font-bold">
           Stops <span className="text-[11.5px] font-medium text-ink/65">({r.stops.length} named inside the map)</span>
         </h3>
@@ -156,7 +173,7 @@ function RouteView({ id, mapped }: { id: number; mapped: MappedBuses }) {
   );
 }
 
-function StopView({ id, fromRoute, mapped, schedule }: { id: number; fromRoute: number | null; mapped: MappedBuses; schedule?: BusSchedule }) {
+function StopView({ id, fromRoute, mapped, schedule, peek, onMore }: { id: number; fromRoute: number | null; mapped: MappedBuses; schedule?: BusSchedule; peek: boolean; onMore: () => void }) {
   const p = mapped.stops[id];
   const { selectMappedRoute, selectMappedStop, selectBusStop } = useCityStore.getState();
   const routes = mapped.routesAt(id);
@@ -174,16 +191,30 @@ function StopView({ id, fromRoute, mapped, schedule }: { id: number; fromRoute: 
   };
   return (
     <>
-      <header className="flex-none px-5 pt-4 pb-3">
+      <header className="flex-none px-5 pt-4 pb-3 max-md:px-4 max-md:pt-5 max-md:pb-2.5">
         <Header
           label="Bus stop · mapped"
           onClose={close}
           back={fromRoute !== null ? { text: `Route ${mapped.routes[fromRoute].ref || mapped.label(fromRoute)}`, go: () => selectMappedStop(null) } : undefined}
         />
-        <h2 className="mt-2 font-display text-[23px] leading-[1.15] font-medium tracking-[-0.02em] text-balance">{p.name}</h2>
-        <p className="mt-1 text-[12px] text-ink/65">Bus stop as mapped in OpenStreetMap. No published times for it.</p>
+        <h2 className="mt-2 font-display text-[23px] leading-[1.15] font-medium tracking-[-0.02em] text-balance max-md:mt-1 max-md:text-[19px]">{p.name}</h2>
+        {peek ? (
+          <PeekLine
+            text={
+              !schedule
+                ? 'Mapped stop · no published times'
+                : near.length
+                  ? `Timetabled stop ${Math.round(near[0].m / 10) * 10} m away: ${near[0].q.name}`
+                  : `No timetabled stop within ${NEAR_M} m`
+            }
+            more={routes.length ? `${routes.length} mapped ${routes.length === 1 ? 'route' : 'routes'}, stops nearby` : 'Stops nearby'}
+            onMore={onMore}
+          />
+        ) : (
+          <p className="mt-1 text-[12px] text-ink/65">Bus stop as mapped in OpenStreetMap. No published times for it.</p>
+        )}
       </header>
-      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+      <div className={`${peek ? 'hidden' : ''} thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5`}>
         <section>
           <h3 className="text-[13.5px] font-bold">Timetabled stops nearby</h3>
           {!schedule && <p className="mt-1 text-[12.5px] text-ink/65">Loading the timetable…</p>}

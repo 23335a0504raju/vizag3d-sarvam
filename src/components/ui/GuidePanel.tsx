@@ -254,7 +254,7 @@ export function GuidePanel() {
         aria-hidden={!open}
         inert={!open}
         data-size={size}
-        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex ${phone ? (size === 'full' ? 'h-[86svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-6 md:bottom-[96px] md:max-h-[min(640px,calc(100svh-196px))] md:origin-bottom-right md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
+        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-6 md:bottom-[96px] md:max-h-[min(640px,calc(100svh-196px))] md:origin-bottom-right md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
           open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-y-3 md:scale-95'
         }`}
       >

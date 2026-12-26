@@ -8,16 +8,18 @@ import { selectSheetOpen, useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { JourneySteps } from './GuideJourney';
 import { BusIcon, CloseIcon, WalkIcon } from './icons';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 
 const hours = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`);
 
 /**
  * A multi-day plan from the guide (services/tripPlan.ts): day tabs, and for each day the places in order with how to
  * get to each one. Places, order and suggested times are Sarvam 105B's; bus numbers and times are the published
- * timetable's. On a wide screen it sits on the left, beside the guide; on a phone it is a sheet.
+ * timetable's. On a wide screen it sits on the left, beside the guide; on a phone it is a bottom sheet with three
+ * heights (a peek with the day's first bus, half with the day's places, nearly full).
  */
-/** On a phone the plan is a full sheet over the map, so what a button shows would happen under it: the sheet steps
- * aside first (the plan is kept; the card under the guide's answer opens it again). */
+/** On a phone a card that opens (a landmark's story) would open under the plan's sheet: the sheet steps aside first
+ * (the plan is kept; the card under the guide's answer opens it again). */
 function stepAside(plan: TripPlan | null) {
   if (!window.matchMedia('(min-width: 768px)').matches) useCityStore.getState().setTrip(plan, false);
 }
@@ -41,6 +43,13 @@ export function TripPanel() {
   }, [sheetOpen]);
   // A new plan starts on day 1.
   useEffect(() => setDay(0), [plan?.id]);
+  // On a phone it opens at a peek, so the map and the right-hand buttons stay in view.
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  useEffect(() => {
+    if (!open) setSize('peek');
+  }, [open]);
+  const peek = phone && size === 'peek';
   // Each day shown is framed on the map: where the day starts and its places.
   useEffect(() => {
     if (!open || !plan) return;
@@ -51,8 +60,10 @@ export function TripPanel() {
   }, [open, plan, day]);
 
   const close = () => useCityStore.getState().setTrip(plan, false);
-  const aside = () => stepAside(plan);
   const d = plan?.days[day];
+  /** "Show on the map" on a phone: the sheet goes down to its peek rather than away. */
+  const toMap = () => setSize('peek');
+  const firstBus = d?.stops.find((s) => s.hop.kind === 'bus')?.hop;
 
   return (
     <aside
@@ -62,19 +73,39 @@ export function TripPanel() {
       aria-label="Trip plan"
       aria-hidden={!open}
       inert={!open}
-      className={`glass-dark absolute inset-x-2 top-[72px] bottom-2 z-[30] flex flex-col overflow-hidden rounded-[28px] outline-none transition-all duration-500 ease-[var(--ease-out-soft)] md:top-[90px] md:right-auto md:bottom-5 md:left-5 md:w-[min(440px,calc(100vw-40px))] ${
+      data-sheet={size}
+      className={`glass-dark absolute inset-x-2 bottom-2 z-[30] flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] outline-none transition-all duration-500 ease-[var(--ease-out-soft)] md:top-[90px] md:right-auto md:bottom-5 md:left-5 md:w-[min(440px,calc(100vw-40px))] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-6 opacity-0 md:-translate-x-12 md:translate-y-0'
       }`}
     >
       {plan && (
         <>
-          <header className="flex flex-none items-start gap-2 px-5 pt-4 pb-2">
+          <header className="flex flex-none items-start gap-2 px-5 pt-4 pb-2 max-md:px-4 max-md:pt-5">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">Trip plan · {plan.days.length} {plan.days.length === 1 ? 'day' : 'days'}</p>
-              <h2 lang={plan.lang.slice(0, 2)} className="mt-0.5 text-[19px] leading-tight font-bold tracking-tight">
+              <h2 lang={plan.lang.slice(0, 2)} className="mt-0.5 text-[19px] leading-tight font-bold tracking-tight max-md:text-[17px]">
                 {plan.title}
               </h2>
-              <p className="mt-1 text-[11.5px] text-ink/60">
+              {peek && d && (
+                <button type="button" onClick={() => setSize('half')} className="mt-1 block w-full text-left">
+                  <span className="block text-[12.5px] text-ink/75 tabular-nums">
+                    <b className="font-semibold text-ink">Day {day + 1}</b>
+                    {firstBus?.kind === 'bus' && schedule ? (
+                      <>
+                        {' · '}
+                        <b className="font-semibold text-ink">{firstBus.journey.legs.map((l) => schedule.routes[l.route].osmRef || schedule.routes[l.route].code).join(' › ')}</b> · board {firstBus.journey.legs[0].from.name}{' '}
+                        <b className="font-semibold text-ink">{formatClock(firstBus.journey.depart)}</b> · {hours(Math.round(firstBus.journey.arrive - firstBus.journey.depart))}
+                      </>
+                    ) : (
+                      <> · {d.stops.map((x) => getLandmark(x.landmark)?.shortName).join(' · ')}</>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] font-semibold text-primary">
+                    {d.stops.length} {d.stops.length === 1 ? 'place' : 'places'}{plan.days.length > 1 ? ` · ${plan.days.length} days` : ''} · show ↑
+                  </span>
+                </button>
+              )}
+              <p className={`${peek ? 'hidden' : ''} mt-1 text-[11.5px] text-ink/60`}>
                 Each day starts from {plan.start.label}. {plan.madeBy === 'sarvam' ? 'Planned with Sarvam 105B' : 'Grouped by distance (the planner’s answer could not be used)'}; buses from the published APSRTC timetable.
               </p>
             </div>
@@ -83,7 +114,7 @@ export function TripPanel() {
             </button>
           </header>
 
-          <div role="tablist" aria-label="Days" className="thin-scrollbar flex flex-none gap-1.5 overflow-x-auto px-5 pb-3">
+          <div role="tablist" aria-label="Days" className={`${peek ? 'hidden' : ''} thin-scrollbar flex flex-none gap-1.5 overflow-x-auto px-5 pb-3`}>
             {plan.days.map((x, i) => (
               <button
                 key={i}
@@ -99,7 +130,7 @@ export function TripPanel() {
             ))}
           </div>
 
-          <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          <div className={`${peek ? 'hidden' : ''} thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-4`}>
             {d && (
               <>
                 {d.theme && (
@@ -109,19 +140,19 @@ export function TripPanel() {
                 )}
                 <ol className="space-y-3">
                   {d.stops.map((s, i) => (
-                    <StopRow key={s.landmark} stop={s} index={i} plan={plan} schedule={schedule} />
+                    <StopRow key={s.landmark} stop={s} index={i} plan={plan} schedule={schedule} onMap={toMap} />
                   ))}
                 </ol>
               </>
             )}
           </div>
 
-          <footer className="flex flex-none items-center gap-2 border-t border-ink/[0.07] px-5 py-3">
+          <footer className={`${peek ? 'hidden' : ''} flex flex-none items-center gap-2 border-t border-ink/[0.07] px-5 py-3`}>
             <button
               type="button"
               onClick={() => {
                 if (!d) return;
-                aside();
+                toMap();
                 useCityStore.getState().fitPoints([plan.start.location, ...d.stops.map((s) => getLandmark(s.landmark)!.location)]);
               }}
               className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-deep"
@@ -131,11 +162,12 @@ export function TripPanel() {
           </footer>
         </>
       )}
+      {phone && <SheetGrip3 size={size} onSize={setSize} />}
     </aside>
   );
 }
 
-function StopRow({ stop: s, index, plan, schedule }: { stop: TripStop; index: number; plan: TripPlan; schedule?: BusSchedule }) {
+function StopRow({ stop: s, index, plan, schedule, onMap }: { stop: TripStop; index: number; plan: TripPlan; schedule?: BusSchedule; onMap: () => void }) {
   const l = getLandmark(s.landmark);
   const [steps, setSteps] = useState(false);
   if (!l) return null;
@@ -203,7 +235,7 @@ function StopRow({ stop: s, index, plan, schedule }: { stop: TripStop; index: nu
         </p>
         <div className="flex gap-1 border-t border-ink/[0.06] px-2 py-1.5">
           <button type="button" onClick={() => {
-              stepAside(plan);
+              onMap();
               useCityStore.getState().selectLandmark(l.id, { card: false });
             }} className="h-8 rounded-full px-3 text-[12px] font-semibold text-primary hover:bg-primary/[0.08]">
             Show on map

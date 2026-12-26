@@ -60,8 +60,8 @@ const PANEL_PX = 444;
 const LIST_PX = 340;
 const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
 /**
- * On phones the drawer is a bottom sheet under a navbar about 64 px tall. It opens 164 px tall and expands to 62svh
- * (PhoneSheet.tsx), so the target is framed for the middle, clear of the sheet at both sizes.
+ * On phones the cards are bottom sheets under a navbar about 64 px tall. They open at a peek (a line or two) and grow
+ * to 52svh and 80svh (PhoneSheet.tsx); the target is framed clear of a sheet a third of the screen tall.
  */
 const SHEET_SHARE = 0.33;
 /** The Ask Vizag sheet on phones is taller (up to 70svh, GuidePanel.tsx). */
@@ -224,7 +224,7 @@ export class CameraController {
     const centre = { lon: (w + e) / 2, lat: (s + n) / 2 };
     const spanM = Math.max((e - w) * 111_320 * Math.cos((centre.lat * Math.PI) / 180), (n - s) * 110_574);
     const heading = CMath.toDegrees(this.widget.camera.heading);
-    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * ((opts.panel === 'guide' || opts.panel === 'trip') && !isDesktop() ? 5 : opts.bottomPx ? 2.4 : 1.9)) }, { panel: opts.panel, bottomPx: opts.bottomPx });
+    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * (opts.panel === 'guide' && !isDesktop() ? 5 : opts.bottomPx ? 2.4 : 1.9)) }, { panel: opts.panel, bottomPx: opts.bottomPx });
   }
 
   /**
@@ -307,9 +307,10 @@ export class CameraController {
         const aspect = scene.canvas.clientWidth / height;
         // Cesium's fov is vertical when the view is taller than wide.
         const vfov = aspect < 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) / aspect);
-        // Tilt down (rather than move down) so the camera keeps its height above the target.
+        // Tilt down (rather than move down) so the camera keeps its height above the target. The trip plan opens at
+        // a peek on phones (TripPanel.tsx), so it counts as a card here, not as the guide's taller sheet.
         const focalPx = height / 2 / Math.tan(vfov / 2);
-        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' || panel === 'trip' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
+        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
         pose.lookDown(Math.atan((height / 2 - visibleCentre) / focalPx));
       }
     }
