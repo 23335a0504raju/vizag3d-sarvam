@@ -24,6 +24,8 @@ export function DataPanel() {
   const setSource = useCityStore((s) => s.setSource);
   const roads = useCityStore((s) => s.roads);
   const toggleRoads = useCityStore((s) => s.toggleRoads);
+  const mapLabels = useCityStore((s) => s.mapLabels);
+  const toggleMapLabels = useCityStore((s) => s.toggleMapLabels);
   const trees = useCityStore((s) => s.trees);
   const toggleTrees = useCityStore((s) => s.toggleTrees);
   const outlines = useCityStore((s) => s.outlines);
@@ -72,6 +74,7 @@ export function DataPanel() {
 
       <h4 className="mt-4 mb-1.5 text-[11px] font-bold tracking-[0.05em] text-ink/65 uppercase">Overlays</h4>
       <Toggle label="Roads (OpenStreetMap)" on={roads} onClick={toggleRoads} />
+      <Toggle label="Place and road names (OpenStreetMap)" on={mapLabels} onClick={toggleMapLabels} />
       <Toggle label="Trees (stylised, in mapped woods and parks)" on={trees} onClick={toggleTrees} />
       <Toggle label="Park and sanctuary outlines" on={outlines} onClick={toggleOutlines} />
       <Toggle label="Colour buildings by height source" on={buildingData} onClick={toggleBuildingData} />

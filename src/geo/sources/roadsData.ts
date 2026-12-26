@@ -24,6 +24,8 @@ export const ROAD_ZEBRA = 64;
 
 export interface Road {
   cls: number;
+  /** OpenStreetMap's name, '' when it has none. */
+  name: string;
   flags: number;
   coords: Float64Array; // [lon, lat, lon, lat, ...]
   west: number;
@@ -44,7 +46,7 @@ export class RoadsIndex {
   private cellN = -Infinity;
 
   constructor(doc: RoadsDoc) {
-    for (const [cls, , flat, flags = 0] of doc.roads) {
+    for (const [cls, name, flat, flags = 0] of doc.roads) {
       const coords = new Float64Array(flat.length);
       let x = 0;
       let y = 0;
@@ -61,7 +63,7 @@ export class RoadsIndex {
         if (lat < south) south = lat;
         if (lat > north) north = lat;
       }
-      const idx = this.roads.push({ cls, flags, coords, west, south, east, north }) - 1;
+      const idx = this.roads.push({ cls, name: name ?? "", flags, coords, west, south, east, north }) - 1;
       this.cellW = Math.min(this.cellW, Math.floor(west / CELL));
       this.cellE = Math.max(this.cellE, Math.floor(east / CELL));
       this.cellS = Math.min(this.cellS, Math.floor(south / CELL));

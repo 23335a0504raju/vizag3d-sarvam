@@ -29,6 +29,7 @@ export function MapCards() {
 
   return (
     <div
+      data-map-cover
       className={`pointer-events-none absolute bottom-9 left-2.5 z-[7] flex w-[min(340px,calc(100%-80px))] flex-col gap-2 md:bottom-[86px] md:left-6 ${
         isDrawerOpen ? 'max-md:hidden' : ''
       } ${busesOn ? 'max-md:hidden md:!left-[352px]' : ''}`}

@@ -91,6 +91,8 @@ interface CityState {
   sources: DataSources;
   /** OpenStreetMap road network drawn on the ground. */
   roads: boolean;
+  /** Area, road and place names on the map. */
+  mapLabels: boolean;
   /** Stylised 3D trees in OSM woods, parks and scrub, plus OSM-mapped trees. */
   trees: boolean;
   dataPanelOpen: boolean;
@@ -197,6 +199,7 @@ interface CityState {
   setTilesLoading: (loading: boolean) => void;
   setSource: <K extends keyof DataSources>(kind: K, id: DataSources[K]) => void;
   toggleRoads: () => void;
+  toggleMapLabels: () => void;
   toggleTrees: () => void;
   setDataPanelOpen: (open: boolean) => void;
   toggleBuses: () => void;
@@ -299,6 +302,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   tilesLoading: true,
   sources: { ...DEFAULT_SOURCES },
   // Roads are already visible in aerial imagery; draw them when the base map is not a photo.
+  mapLabels: true,
   roads: DEFAULT_SOURCES.imagery === 'open-relief' || DEFAULT_SOURCES.imagery === 'natural-earth',
   trees: true,
   dataPanelOpen: false,
@@ -437,6 +441,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   setSource: (kind, id) => set((s) => ({ sources: { ...s.sources, [kind]: id } })),
 
   toggleRoads: () => set((s) => ({ roads: !s.roads })),
+  toggleMapLabels: () => set((s) => ({ mapLabels: !s.mapLabels })),
   toggleTrees: () => set((s) => ({ trees: !s.trees })),
 
   setDataPanelOpen: (dataPanelOpen) => set({ dataPanelOpen }),

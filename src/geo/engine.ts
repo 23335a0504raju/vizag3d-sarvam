@@ -1,6 +1,7 @@
 import './cesiumSetup';
 import {
   Cartesian2,
+  Cartesian3,
   Cartesian4,
   Cartographic,
   Cesium3DTileFeature,
@@ -36,6 +37,7 @@ import { LightingController, TRANSITION_MS } from './lighting';
 import { MappedRouteLayer } from './mappedRouteLayer';
 import { OverlayLayer } from './overlays';
 import { PlaceMarker } from './placeMarker';
+import { MapLabels } from './mapLabels';
 import { RoadsLayer } from './roadsLayer';
 import { RouteLayer } from './routeLayer';
 import { GroyneLayer } from './groyneLayer';
@@ -97,6 +99,7 @@ export class GeoEngine {
   private maxGlobe = 0;
   private readonly routeLayer: RouteLayer;
   private readonly placeMarker: PlaceMarker;
+  private readonly mapLabels: MapLabels;
   private readonly lowPower: boolean;
   private readonly clickHandler: ScreenSpaceEventHandler;
   private buildings: Cesium3DTileset | undefined;
@@ -198,6 +201,11 @@ export class GeoEngine {
       hover: (id) => useCityStore.getState().setHoveredLandmark(id),
       select: (id) => useCityStore.getState().selectLandmark(id),
     });
+    // Area, road and place names; they keep clear of the landmarks' pins.
+    this.mapLabels = new MapLabels(this.widget, (lon, lat) => this.heightAt(lon, lat), () =>
+      LANDMARKS.map((l) => Cartesian3.fromDegrees(l.location.lon, l.location.lat, this.landmarks.heightOf(l.id))),
+    );
+    this.mapLabels.setNight(useCityStore.getState().timeOfDay === 'night');
 
     // Clicking a building shows where its footprint and height come from.
     this.clickHandler = new ScreenSpaceEventHandler(this.widget.canvas);
@@ -283,6 +291,7 @@ export class GeoEngine {
     this.initialised = true;
     this.watchTiles();
     if (useCityStore.getState().busesOn) this.syncBuses();
+    this.syncMapLabels();
     void this.loadDetails();
   }
 
@@ -721,6 +730,12 @@ export class GeoEngine {
     scene.requestRender();
   }
 
+  /** Names on the map: while exploring, unless switched off; not at street level, where they float over the walls. */
+  private syncMapLabels() {
+    const s = useCityStore.getState();
+    this.mapLabels.setVisible(s.isExploring && s.mapLabels && !s.street);
+  }
+
   // ---------------------------------------------------------------- camera
 
   private applyCamera(req: CameraRequest, st: State, instant: boolean) {
@@ -793,6 +808,9 @@ export class GeoEngine {
       this.camera.setAutoRotate(s.autoRotate || (!s.isExploring && !reducedMotion()));
     }
     if (s.isExploring !== prev.isExploring) this.camera.setMapTakesScroll(s.isExploring);
+    if (this.initialised && (s.isExploring !== prev.isExploring || s.mapLabels !== prev.mapLabels || s.street !== prev.street)) this.syncMapLabels();
+    if (s.timeOfDay !== prev.timeOfDay) this.mapLabels.setNight(s.timeOfDay === 'night');
+    if (s.guideOpen !== prev.guideOpen || s.busesOn !== prev.busesOn || s.isDrawerOpen !== prev.isDrawerOpen || s.place !== prev.place || s.busRoute !== prev.busRoute || s.busStop !== prev.busStop || s.dataPanelOpen !== prev.dataPanelOpen) this.mapLabels.refresh();
     if (s.tour !== prev.tour) this.syncTour(s.tour);
     if (s.street !== prev.street) {
       void this.startStreet(s.street);
@@ -820,7 +838,7 @@ export class GeoEngine {
     if (s.routing.route !== prev.routing.route) this.routeLayer.show(s.routing.route);
     if (this.initialised) {
       if (s.sources.terrain !== prev.sources.terrain)
-        void this.setTerrain(s.sources.terrain).then(() => Promise.all([this.sampleLandmarkHeights(), this.placeModels()]));
+        void this.setTerrain(s.sources.terrain).then(() => Promise.all([this.sampleLandmarkHeights(), this.placeModels()]).then(() => this.mapLabels.reground()));
       if (s.sources.imagery !== prev.sources.imagery) void this.setImagery(s.sources.imagery);
       if (s.sources.buildings !== prev.sources.buildings) void this.setBuildings(s.sources.buildings);
     }
@@ -848,6 +866,7 @@ export class GeoEngine {
     this.surf.destroy();
     this.groynes.destroy();
     this.placeMarker.destroy();
+    this.mapLabels.destroy();
     this.camera.destroy();
     this.lighting.destroy();
     if (!this.widget.isDestroyed()) this.widget.destroy();

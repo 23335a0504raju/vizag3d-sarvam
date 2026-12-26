@@ -137,6 +137,7 @@ export function ControlRail() {
   return (
     <div
       ref={ref}
+      data-map-cover
       aria-hidden={!isExploring}
       inert={!isExploring}
       className={`glass absolute right-2.5 bottom-[136px] ${openId ? 'z-[23]' : 'z-[6]'} flex flex-col gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
