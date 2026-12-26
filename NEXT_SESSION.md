@@ -1,36 +1,40 @@
 # Handoff: next session
 
-Updated 2026-12-26 (Sarvam hackathon, Dec 25-30; see "Next session: plan first" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-26 night (Sarvam hackathon, Dec 25-30; see "Session 2026-12-26 night" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
 ```
 Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity), my entry in the
 Sarvam AI Year-End Hackathon (Dec 25-30, 2026). Be careful: nothing that works today may break.
-Read NEXT_SESSION.md first ("Next feature: A to B by bus", then "Rules to keep" and "GitHub"),
-then README.md.
+Read NEXT_SESSION.md first ("Session 2026-12-26 night: phone sheets", then "Rules to keep" and
+"GitHub"), then README.md.
 
-This session has ONE feature: getting from one place to another by city bus, properly.
-Example: "Urvasi to RTC Complex". Today the app shows one bus (e.g. CH03 Madhavadhara VUDA
-Colony -> Old Head Post Office) and draws its WHOLE route, which is not what I asked.
-What I want:
-1. Ask "A to B" (typed, by voice, or in the guide, English or Telugu) -> a list of ALL the
-   buses that go from A to B: their real public numbers (28A, 6A, 28K, 541 on the highway...),
-   board stop, get-off stop, how often / next times, and live ones marked.
-2. The map shows only the A -> B part of each bus's route (start point to end point), with
-   A and B pinned.
-3. Tap one bus number -> only its A -> B part is highlighted, then ask me: "Show this bus's
-   entire route?" -> yes draws its full route from first stop to last stop.
-4. If the data does not have this, the first job is getting the data right (the root cause is
-   written in NEXT_SESSION.md). Tell me what data exists and what is missing before building,
-   and what I must get from people (APSRTC staff, a depot, locals) if open data is not enough.
+This session: finish the phone bottom sheets, then go back to "A to B by bus".
+1. The OSM-mapped route sheet (MappedSheet.tsx) and the trip plan (TripPanel.tsx) on phones:
+   the same peek / half / full sheet as the route sheet, stop sheet and landmark card. The trip
+   plan today covers the whole button rail on a phone. Peek = the one line that matters (e.g.
+   "28A · board Urvasi 10:12 · 25 min"), half = the list, full = everything, x closes only the card.
+2. Route sheet and guide open to 86% at full and run under the globe button: make them 80%.
+3. Then A to B pieces 2-4 (map shows only the A -> B part, list card, guide/search), as in
+   "Next feature: A to B by bus".
 
-Start with a short plan (data first, then UI), agree it with me, then build one piece at a
-time: check it in the running app (desktop and a 390x844 phone), show me screenshots, commit
-each finished piece. Push only when I say, from the 23335a0504raju account (see "GitHub").
-Leave the bigger discussion (standing out from Google Maps, Sarvam use, 2-day plan, my UI
-list) for after this feature.
+Build one piece at a time: check it in the running app (desktop 1440x900 and a 390x844 phone),
+show me screenshots with map-visible %, commit each finished piece. Push only when I say, from
+the 23335a0504raju account (see "GitHub").
 ```
+
+## Session 2026-12-26 night: phone sheets and bus numbers (10 local commits, NOT pushed)
+
+The live site still has the old numbers and the old phone cards until these are pushed. Commits, oldest first:
+- `6192792` **A to B matcher** `src/services/abBuses.ts` (piece 1 of "A to B by bus"; no UI uses it yet). `busesAtoB(schedule, from, to, minute, {routes, live, stops})` snaps A and B onto every route path and keeps those passing A then B; near-B buses (up to 1.5 km walk) after the direct ones; intercity/highway left out; next 3 times at A (interpolated, so "about") plus "every ~N min". Urvasi -> RTC Complex: 58 options in 17 ms (6A, 28, 300C, 38Y, ..., 28A, 28K; CH03 last of the direct ones; 541 as "get off at Gurudwara Jn, 1.3 km walk").
+- `121a393` labels, `857e5be` **bus numbers everywhere**: `scripts/data/apply_route_numbers.py` writes the number on the bus (findmybus / OSM wiki table, via vizag-live-routes.json) into field 2 of `vizag-buses.json` routes: 56 of 221 numbered. Rerun it after every rebuild of the bus data (`.venv-data/Scripts/python -I scripts/data/apply_route_numbers.py`). `numbersOf(route)` in buses.ts splits "68K/28K". Fixed: map labels, top search (28A -> KV03), stop sheet, guide tools, planner, trip plan. The old guesses had 9 of 15 wrong (A016 is 12V, not 12D).
+- `ce2f8ef` **closing the bus panel keeps the buses on the map** (`closeBusSheet`; the rail button: off -> on with card; on, card closed -> card back; card showing -> off; Escape closes only the card).
+- `30d3ea8` guide, `145c820` Discover, `c661477` bus panel + route sheet, `992accf` stop sheet + landmark card: **phone sheets with three heights** (`SheetGrip3`, `useIsPhone`, `type Sheet3` in `PhoneSheet.tsx`). Pattern: `const [size, setSize] = useState<Sheet3>('peek')`, reset to peek on close, `data-sheet={size}`, height `phone ? (full ? 'h-[80svh]' : half ? 'h-[52svh]' : '') : ''` (auto height at peek), a peek line ending "... · show ↑" that sets half, the scroll area `hidden` at peek. Desktop unchanged. Map visible at peek on 390x844: guide 75%, Discover 69%, bus panel 73%, route 79%, stop 78%, landmark 78% (all were 30-67%).
+- Still on the old two-size sheet (`useSheet`, `SHEET_HEIGHT`, `SheetGrip`, `SheetMore`): only `MappedSheet.tsx`. Remove those helpers once it moves. Trip plan (`TripPanel.tsx`) covers the rail on phones (already so before this session).
+- Noticed, not changed: opening a stop with `selectBusStop` from the store did not fly the camera to it in a test (map clicks may differ; check).
+- Real Sarvam calls this session: 3. The guide's `plan_bus_trip` still picks CH03 for Urvasi -> RTC Complex until A to B piece 4 wires in `abBuses.ts`.
+- Tests: puppeteer scripts drove a second Vite on port 5195 (`npx vite --port 5195 --strictPort --bypass-lock`, since the user's own server runs on 5173 and must not be stopped); map-visible % = share of a 12 px grid where `elementFromPoint` hits the canvas.
 
 ## Next feature: A to B by bus (set by the user on 2026-12-26, evening)
 
