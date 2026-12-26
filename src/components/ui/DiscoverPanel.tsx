@@ -16,14 +16,17 @@ const GROUPS: { id: string; label: string; kinds: string[] }[] = [
   { id: 'green', label: 'Parks & hills', kinds: ['Park', 'Garden', 'Hill', 'Viewpoint', 'Nature reserve', 'Zoo', 'Golf course'] },
   { id: 'faith', label: 'Temples & worship', kinds: ['Place of worship'] },
   { id: 'culture', label: 'Museums & history', kinds: ['Museum', 'Monument', 'Memorial', 'Historic site', 'Attraction', 'Aquarium', 'Water park', 'Library', 'Theatre'] },
-  { id: 'shop', label: 'Markets & malls', kinds: ['Market', 'Mall', 'Cinema'] },
+  { id: 'shop', label: 'Markets & malls', kinds: ['Market', 'Mall', 'Cinema', 'Supermarket', 'Department store'] },
+  { id: 'food', label: 'Food & cafés', kinds: ['Restaurant', 'Cafe', 'Food court', 'Fast food', 'Bakery', 'Sweet shop', 'Ice cream'] },
+  { id: 'money', label: 'Banks, ATMs & fuel', kinds: ['Bank', 'ATM', 'Petrol pump', 'Money exchange', 'Post office'] },
   { id: 'learn', label: 'Colleges', kinds: ['College', 'University'] },
   { id: 'move', label: 'Stations & airport', kinds: ['Railway station', 'Bus station', 'Airport', 'Terminal'] },
-  { id: 'care', label: 'Hospitals', kinds: ['Hospital'] },
+  { id: 'care', label: 'Hospitals & pharmacies', kinds: ['Hospital', 'Clinic', 'Pharmacy', 'Dentist'] },
   { id: 'sport', label: 'Sport', kinds: ['Stadium', 'Sports centre'] },
 ];
+const EVERYDAY = new Set(['food', 'money', 'care']);
 /** "Surprise me" draws from places worth a visit, not from every school and clinic. */
-const SURPRISE = GROUPS.filter((g) => ['sea', 'green', 'faith', 'culture', 'shop', 'sport'].includes(g.id)).flatMap((g) => g.kinds);
+const SURPRISE = GROUPS.filter((g) => ['sea', 'green', 'faith', 'culture', 'shop', 'sport'].includes(g.id)).flatMap((g) => g.kinds).filter((k) => k !== 'Supermarket' && k !== 'Department store');
 
 const km = (m: number) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`);
 
@@ -52,7 +55,8 @@ export function DiscoverPanel() {
   const slotTaken = useCityStore(selectSlotTaken);
 
   if (!open || !isExploring) return null;
-  const kinds = group === 'all' ? GROUPS.flatMap((g) => g.kinds).filter((k) => !['Hospital', 'Place of worship'].includes(k)) : GROUPS.find((g) => g.id === group)!.kinds;
+  // "All" is places worth going to: the everyday ones (food, banks, fuel, health) have chips of their own.
+  const kinds = group === 'all' ? GROUPS.filter((g) => !EVERYDAY.has(g.id)).flatMap((g) => g.kinds).filter((k) => !['Place of worship', 'Supermarket', 'Department store'].includes(k)) : GROUPS.find((g) => g.id === group)!.kinds;
   const list = index ? index.nearby(kinds, centre, BOX, 8) : [];
   const go = (p: Place) => useCityStore.getState().showPlace(p);
   const surprise = () => {

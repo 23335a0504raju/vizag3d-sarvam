@@ -567,6 +567,38 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
       </button>
     );
   }
+  if (card.kind === 'nearby') {
+    const km = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
+    return (
+      <div className={cardBox}>
+        <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">{card.title}</p>
+        <ul className="mt-1.5 space-y-0.5">
+          {card.places.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  const st = useCityStore.getState();
+                  st.showPlace(p);
+                  // On a phone the guide covers most of the map: fold it away (the conversation stays).
+                  if (window.innerWidth < 768) st.setGuideOpen(false);
+                }}
+                className="group flex w-full items-center gap-2 rounded-[10px] px-1.5 py-1 text-left hover:bg-primary/[0.06]"
+              >
+                <PinIcon className="h-4 w-4 flex-none text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12.5px] font-semibold">{p.name}</span>
+                  <span className="block truncate text-[11px] text-ink/60">{p.label}</span>
+                </span>
+                <span className="flex-none text-[11.5px] font-medium text-ink/70 tabular-nums">{km(p.distance ?? 0)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1.5 px-1.5 text-[10.5px] leading-snug text-ink/50">Straight-line distance · OpenStreetMap, only as complete as it is.</p>
+      </div>
+    );
+  }
   if (card.kind === 'live') {
     const live = card.buses.length ? <LiveRows title={card.title} buses={card.buses} /> : <p className={`${cardBox} text-[12.5px] text-ink/65`}>{card.title}: {card.note ?? 'none right now.'}</p>;
     if (!card.routes?.length) return live;

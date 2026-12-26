@@ -83,6 +83,38 @@ const POI: Record<string, { group: keyof typeof GROUP; far: number }> = {
   Court: { group: 'civic', far: 1600 },
   'Town hall': { group: 'civic', far: 1600 },
   Library: { group: 'civic', far: 1300 },
+  'Post office': { group: 'civic', far: 900 },
+  // Everyday places: only close in, so the street view does not fill with shop names.
+  Restaurant: { group: 'food', far: 900 },
+  Cafe: { group: 'food', far: 800 },
+  'Food court': { group: 'food', far: 1000 },
+  'Fast food': { group: 'food', far: 600 },
+  'Ice cream': { group: 'food', far: 500 },
+  Bakery: { group: 'food', far: 600 },
+  'Sweet shop': { group: 'food', far: 600 },
+  Bank: { group: 'money', far: 800 },
+  ATM: { group: 'money', far: 450 },
+  'Money exchange': { group: 'money', far: 500 },
+  'Petrol pump': { group: 'transport', far: 1300 },
+  Pharmacy: { group: 'health', far: 700 },
+  Clinic: { group: 'health', far: 800 },
+  Dentist: { group: 'health', far: 550 },
+  Supermarket: { group: 'shopping', far: 1000 },
+  'Department store': { group: 'shopping', far: 1200 },
+  Shop: { group: 'shopping', far: 450 },
+  'Clothes shop': { group: 'shopping', far: 500 },
+  'Shoe shop': { group: 'shopping', far: 450 },
+  Jewellery: { group: 'shopping', far: 550 },
+  Electronics: { group: 'shopping', far: 500 },
+  'Mobile shop': { group: 'shopping', far: 450 },
+  'Book shop': { group: 'shopping', far: 550 },
+  Optician: { group: 'shopping', far: 450 },
+  Furniture: { group: 'shopping', far: 500 },
+  'Beauty salon': { group: 'shopping', far: 450 },
+  'Car showroom': { group: 'shopping', far: 600 },
+  'Bike showroom': { group: 'shopping', far: 550 },
+  'Guest house': { group: 'stay', far: 600 },
+  Hostel: { group: 'stay', far: 600 },
 };
 
 /** Day colours, after the usual street-map ones: red for health, blue for transport, green for nature... */
@@ -96,6 +128,8 @@ const GROUP = {
   worship: '#6d5d4b',
   stay: '#c2185b',
   civic: '#5f6b7a',
+  food: '#c25e00',
+  money: '#7a5a1e',
 } as const;
 
 /** Areas: how far each still shows (m), its font and its place in the order. */

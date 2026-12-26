@@ -38,7 +38,20 @@ KINDS = {
     'beach': ('Beach', 2), 'peak': ('Hill', 3), 'hill': ('Hill', 3), 'bay': ('Bay', 3), 'cape': ('Cape', 3),
     'monument': ('Monument', 3), 'memorial': ('Memorial', 4), 'fort': ('Fort', 3), 'archaeological_site': ('Historic site', 3),
     'lighthouse': ('Lighthouse', 3), 'pier': ('Pier', 4),
+    # Everyday places (2026-12-26): ranked after the places above, so a hospital or a college still comes first.
+    'restaurant': ('Restaurant', 5), 'cafe': ('Cafe', 5), 'fast_food': ('Fast food', 6), 'food_court': ('Food court', 5),
+    'ice_cream': ('Ice cream', 6), 'bakery': ('Bakery', 6), 'sweets': ('Sweet shop', 6),
+    'bank': ('Bank', 5), 'atm': ('ATM', 6), 'bureau_de_change': ('Money exchange', 6), 'fuel': ('Petrol pump', 5),
+    'pharmacy': ('Pharmacy', 5), 'clinic': ('Clinic', 5), 'doctors': ('Clinic', 5), 'dentist': ('Dentist', 6),
+    'post_office': ('Post office', 5), 'supermarket': ('Supermarket', 5), 'department_store': ('Department store', 5),
+    'convenience': ('Shop', 6), 'general': ('Shop', 6), 'variety_store': ('Shop', 6), 'hardware': ('Shop', 6),
+    'clothes': ('Clothes shop', 6), 'shoes': ('Shoe shop', 6), 'jewelry': ('Jewellery', 6),
+    'electronics': ('Electronics', 6), 'mobile_phone': ('Mobile shop', 6), 'computer': ('Electronics', 6),
+    'books': ('Book shop', 6), 'optician': ('Optician', 6), 'furniture': ('Furniture', 6), 'beauty': ('Beauty salon', 6),
+    'car': ('Car showroom', 6), 'motorcycle': ('Bike showroom', 6), 'guest_house': ('Guest house', 6), 'hostel': ('Hostel', 6),
 }
+# Shop values that mean the same as an amenity of that name.
+SHOP_AS = {'chemist': 'pharmacy', 'confectionery': 'sweets'}
 SETTLEMENTS = {'city', 'town', 'suburb', 'quarter', 'neighbourhood', 'village', 'locality', 'hamlet'}
 
 
@@ -58,8 +71,13 @@ def kind_of(t):
         return 'railway'
     if t.get('aeroway') in ('aerodrome', 'terminal'):
         return t['aeroway']
-    if t.get('shop') == 'mall':
+    shop = t.get('shop')
+    if shop == 'mall':
         return 'mall'
+    if shop:
+        shop = SHOP_AS.get(shop, shop)
+        if shop in KINDS:
+            return shop
     if t.get('natural') in KINDS:
         return t['natural']
     if t.get('historic') in KINDS:

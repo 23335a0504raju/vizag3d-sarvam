@@ -38,6 +38,7 @@ export interface ChatMessage {
 export type GuideCard =
   | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number; live: (LiveSeen | undefined)[] }
   | { kind: 'place'; name: string; note: string }
+  | { kind: 'nearby'; title: string; places: Place[] }
   | { kind: 'landmark'; id: string }
   | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
   | { kind: 'mappedRoute'; route: number; bus: string; name: string; stops: number; live: LiveSeen[] }
@@ -200,6 +201,35 @@ function markPlace(ctx: ToolCtx, p: Resolved) {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** find_nearby's kinds: what people ask for, and the place kinds in the OpenStreetMap index (build_places.py). */
+const NEARBY: Record<string, string[]> = {
+  atm: ['ATM', 'Bank'],
+  bank: ['Bank'],
+  petrol_pump: ['Petrol pump'],
+  pharmacy: ['Pharmacy'],
+  hospital: ['Hospital'],
+  clinic: ['Clinic', 'Hospital'],
+  dentist: ['Dentist'],
+  restaurant: ['Restaurant', 'Food court'],
+  cafe: ['Cafe'],
+  fast_food: ['Fast food'],
+  sweets_bakery: ['Bakery', 'Sweet shop', 'Ice cream'],
+  supermarket: ['Supermarket', 'Department store', 'Shop'],
+  mall: ['Mall'],
+  clothes: ['Clothes shop', 'Shoe shop'],
+  mobile_electronics: ['Mobile shop', 'Electronics'],
+  hotel: ['Hotel', 'Guest house', 'Hostel'],
+  post_office: ['Post office'],
+  police: ['Police station'],
+  temple: ['Place of worship'],
+  park: ['Park', 'Garden'],
+  cinema: ['Cinema'],
+  bus_station: ['Bus station'],
+};
+/** The area find_nearby looks in (west, south, east, north): the place index's box. */
+const NEARBY_BOX = [83.0, 17.5, 83.6, 18.0] as const;
+const metresText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
+
 const TOOLS: Record<string, Tool> = {
   plan_bus_trip: {
     description:
@@ -322,6 +352,38 @@ const TOOLS: Record<string, Tool> = {
       }
       const nearestLandmark = LANDMARKS.map((l) => ({ l, d: metresBetween(l.location, p.location) })).sort((x, y) => x.d - y.d)[0];
       return { name: p.label, kind: p.kind, shown_on_map: true, nearest_landmark: `${nearestLandmark.l.name}, ${(nearestLandmark.d / 1000).toFixed(1)} km` };
+    },
+  },
+
+  find_nearby: {
+    description:
+      'The nearest everyday places of one kind to a place in Visakhapatnam, from OpenStreetMap: ATMs, banks, petrol pumps, pharmacies, hospitals, clinics, restaurants, cafes, supermarkets, hotels and more. Returns up to 5 with their distance in a straight line, and shows them on the 3D map. Use for "nearest ATM", "a pharmacy near RK Beach", "restaurants near Dwaraka Nagar". Only as complete as OpenStreetMap: say so if few are found.',
+    parameters: {
+      type: 'object',
+      properties: {
+        what: { type: 'string', enum: Object.keys(NEARBY), description: 'Kind of place' },
+        near: { type: 'string', description: 'Place, area or landmark in English to measure from' },
+      },
+      required: ['what', 'near'],
+    },
+    run: async (args, cards, ctx) => {
+      const kinds = NEARBY[str(args.what)];
+      if (!kinds) return { error: `Unknown kind ${args.what}.` };
+      const [schedule, places] = await Promise.all([loadBuses().catch(() => undefined), loadLocalPlaces()]);
+      const from = await resolvePlace(str(args.near), schedule);
+      if (!from) return { error: `Could not find ${args.near} in Visakhapatnam.` };
+      // Within about 5 km: a straight-line nearest further away is not "near".
+      const found = places.nearby(kinds, from.location, NEARBY_BOX, 5).filter((p) => (p.distance ?? 0) <= 5000);
+      if (!found.length) return { error: `No ${str(args.what).replace(/_/g, ' ')} within 5 km of ${from.label} in OpenStreetMap.` };
+      ctx.shown = [];
+      for (const p of [...found].reverse()) markPlace(ctx, { label: p.name, location: p.location, kind: p.kind ?? 'place' });
+      cards.push({ kind: 'nearby', title: `Near ${from.label}`, places: found });
+      return {
+        near: from.label,
+        found: found.map((p) => ({ name: p.name, kind: p.kind, straight_line: metresText(p.distance ?? 0), area: p.label.split(' near ')[1] ?? '' })),
+        shown_on_map: true,
+        note: 'Straight-line distances from OpenStreetMap; opening hours are not known.',
+      };
     },
   },
 
@@ -552,6 +614,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     routing
       ? 'When the user asks about going on foot, by cycle, car, bike, scooter, auto or taxi, or how far or how long the road is, call get_directions (walk, cycle or drive) instead of plan_bus_trip, and give the distance and time it returns. Use plan_bus_trip for buses, and whenever no way of travelling is named: "how do I get to", "how to reach" or "how do I go from A to B" means by city bus, so call plan_bus_trip, not get_directions.'
       : '',
+    'For the nearest ATM, bank, petrol pump, pharmacy, hospital, restaurant, cafe, supermarket, hotel or similar near a place, call find_nearby; give the names and straight-line distances it returns. Its distances are straight-line, not by road.',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     liveNote(),

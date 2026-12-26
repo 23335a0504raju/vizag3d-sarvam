@@ -68,6 +68,10 @@ def query(kind, bb):
             '["railway"~"^(station|halt)$"]',
             '["aeroway"~"^(aerodrome|terminal)$"]',
             '["shop"="mall"]',
+            # Everyday places (added 2026-12-26): food, money, fuel, health, post, and the common shops.
+            '["amenity"~"^(restaurant|cafe|fast_food|food_court|ice_cream|bank|atm|fuel|pharmacy|clinic|doctors|dentist|post_office|bureau_de_change|cinema)$"]',
+            '["shop"~"^(supermarket|convenience|department_store|bakery|confectionery|sweets|clothes|shoes|jewelry|electronics|mobile_phone|computer|books|optician|chemist|furniture|hardware|variety_store|general|beauty|car|motorcycle)$"]',
+            '["tourism"~"^(guest_house|hostel)$"]',
             '["natural"~"^(beach|peak|bay|cape|hill)$"]',
             '["historic"~"^(monument|memorial|fort|temple|archaeological_site)$"]',
             '["man_made"~"^(lighthouse|pier)$"]',
