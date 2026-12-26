@@ -1,4 +1,4 @@
-import { metresBetween, type BusSchedule } from './buses';
+import { metresBetween, type BusPath, type BusSchedule } from './buses';
 import { snap, type LiveBus, type LiveRoutes } from './liveBuses';
 
 /**
@@ -218,6 +218,22 @@ export function busesAtoB(
       Number(!x.number) - Number(!y.number) ||
       soonest(x) - soonest(y),
   );
+}
+
+/** What the map draws for one option: its path from where you board to where you get off, the two ends named. */
+export function abPath(schedule: BusSchedule, o: AbOption): BusPath {
+  const a = schedule.pointAt(o.shape, o.fromM);
+  const b = schedule.pointAt(o.shape, o.toM);
+  return {
+    key: `ab:${o.route}:${o.shape}:${Math.round(o.fromM)}:${Math.round(o.toM)}`,
+    route: o.route,
+    shapes: [o.shape],
+    span: { fromM: o.fromM, toM: o.toM },
+    stops: [
+      { ...a, name: `Board at ${o.board}`, number: 0 },
+      { ...b, name: `Get off at ${o.alight}`, number: 0 },
+    ],
+  };
 }
 
 /** Live buses of the option's route (same code and name) still before A on a path that goes on to B. */

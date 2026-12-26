@@ -245,7 +245,7 @@ export class BusLayer {
     if (!this.timetable) void loadTimetable().then((t) => (this.timetable = t), () => undefined);
     if (this.widget.isDestroyed() || !this.on) return;
     // Live positions belong to the present: none with the clock moved or running fast.
-    this.live.setState(this.offset === 0 && playbackSpeed() === 1, this.schedule, this.route);
+    this.live.setState(this.offset === 0 && playbackSpeed() === 1, this.schedule, this.focus());
     this.replaced.at = 0;
     this.stops ??= new BusStopsLayer(this.widget, this.schedule.places(), this.heightAt);
     // With a route on the map its own numbered stops stand for the rest.
@@ -254,10 +254,20 @@ export class BusLayer {
     this.tick();
   }
 
-  /** The points of the drawn route, for framing it. */
-  async routePoints(shapes: number[]): Promise<LonLat[]> {
+  /** The route whose buses stand out (the others fade): the selected one, else the one whose A -> B stretch is drawn. */
+  private focus(): number | null {
+    return this.route ?? (this.path?.span ? this.path.route : null);
+  }
+
+  /** The points of the drawn route, for framing it (only its stretch from A to B when it has one). */
+  async routePoints(path: BusPath): Promise<LonLat[]> {
     const schedule = await loadBuses();
-    return shapes.flatMap((s) => Array.from(schedule.shapes[s].lon, (lon, i) => ({ lon, lat: schedule.shapes[s].lat[i] })));
+    return this.pathsOf(schedule, path).flatMap((s) => Array.from(s.lon, (lon, i) => ({ lon, lat: s.lat[i] })));
+  }
+
+  private pathsOf(schedule: BusSchedule, path: BusPath) {
+    if (path.span) return [schedule.cut(path.shapes[0], path.span.fromM, path.span.toM)];
+    return path.shapes.map((i) => schedule.shapes[i]);
   }
 
   /** Moves the buses, then sleeps: often when close (smooth motion), rarely from high up. */
@@ -294,7 +304,8 @@ export class BusLayer {
       const route = schedule.patterns[schedule.trips[trip].pattern].route;
       const type = schedule.routes[route].type;
       const chosen = trip === this.trip;
-      const faded = this.route !== null && route !== this.route;
+      const focus = this.focus();
+      const faded = focus !== null && route !== focus;
       seen.add(trip);
 
       let spot = this.spot(at.shape, at.metres);
@@ -551,7 +562,8 @@ export class BusLayer {
       this.widget,
       {
         color: BUS_TYPE_COLORS[schedule.routes[this.path.route].type],
-        paths: this.path.shapes.map((i) => schedule.shapes[i]),
+        paths: this.pathsOf(schedule, this.path),
+        inward: Boolean(this.path.span),
         stops: this.path.stops.map((s) => ({ ...s, place: schedule.placeOf(s)?.id })),
       },
       this.heightAt,

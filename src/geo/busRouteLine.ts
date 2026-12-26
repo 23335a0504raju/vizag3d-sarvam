@@ -8,6 +8,7 @@ import {
   GeometryInstance,
   GroundPolylineGeometry,
   GroundPolylinePrimitive,
+  HorizontalOrigin,
   LabelCollection,
   LabelStyle,
   Material,
@@ -30,6 +31,11 @@ export interface RouteLineInput {
   /** Stops in order; only those inside the map. */
   /** `place` is the stop a click on it opens. */
   stops: { lon: number; lat: number; name: string; number: number; place?: number }[];
+  /**
+   * The two end names run towards each other (a short A -> B stretch, framed north up: names that run outwards
+   * from its ends would leave the screen).
+   */
+  inward?: boolean;
 }
 
 const DRAW_MS = 1800;
@@ -107,6 +113,10 @@ export class BusRouteLine {
 
     this.points = scene.primitives.add(drawAfterPostProcess(new PointPrimitiveCollection())) as PointPrimitiveCollection;
     this.labels = scene.primitives.add(drawAfterPostProcess(new LabelCollection())) as LabelCollection;
+    const [first, last] = [input.stops[0], input.stops[input.stops.length - 1]];
+    /** Which way an end's name runs: from the western end eastwards, from the eastern one westwards. */
+    const origin = (i: number) =>
+      !input.inward || !first || (i !== 0 && i !== input.stops.length - 1) ? undefined : (i === 0) === first.lon <= last.lon ? HorizontalOrigin.LEFT : HorizontalOrigin.RIGHT;
     input.stops.forEach((stop, i) => {
       const end = i === 0 ? '#2f8a4c' : i === input.stops.length - 1 ? '#b4472b' : undefined;
       const position = Cartesian3.fromDegrees(stop.lon, stop.lat, heightAt(stop.lon, stop.lat) + 3);
@@ -134,7 +144,8 @@ export class BusRouteLine {
         backgroundColor: Color.fromCssColorString('#ffffff').withAlpha(0.94),
         backgroundPadding: new Cartesian2(6, 3),
         verticalOrigin: VerticalOrigin.BOTTOM,
-        pixelOffset: new Cartesian2(0, -13),
+        ...(origin(i) !== undefined && { horizontalOrigin: origin(i) }),
+        pixelOffset: new Cartesian2(origin(i) === HorizontalOrigin.LEFT ? -10 : origin(i) === HorizontalOrigin.RIGHT ? 10 : 0, -13),
         distanceDisplayCondition: end ? undefined : new DistanceDisplayCondition(0, NAME_WITHIN),
         disableDepthTestDistance: SHOW_THROUGH,
       });

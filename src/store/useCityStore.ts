@@ -218,6 +218,11 @@ interface CityState {
   setBusDeparture: (departure: number | null) => void;
   /** What the map draws of the selected route; `frame` moves the camera to fit it. */
   setBusPath: (path: BusPath | null) => void;
+  /**
+   * Shows one bus's stretch from A to B (abBuses.ts abPath): buses on, that stretch drawn and framed, no route card;
+   * `selectBusRoute` then shows the whole route. Null takes the stretch away.
+   */
+  showBusStretch: (path: BusPath | null) => void;
   /** Keep the camera with the selected bus. */
   setBusFollow: (follow: boolean) => void;
   /** Open a stop's panel (null: close it); `location` also moves the camera there. */
@@ -497,6 +502,14 @@ export const useCityStore = create<CityState>((set, get) => ({
   setBusDirection: (busDirection) => set({ busDirection, busDeparture: null, busTrip: null, busFollow: false, busFrame: true }),
   setBusDeparture: (busDeparture) => set({ busDeparture, busTrip: null, busFollow: false }),
   setBusPath: (busPath) => set((s) => (s.busPath?.key === busPath?.key ? {} : { busPath, busFocus: s.busFrame ? s.busFocus + 1 : s.busFocus, busFrame: false })),
+  showBusStretch: (busPath) =>
+    set((s) =>
+      busPath === null
+        ? s.busPath?.span
+          ? { busPath: null }
+          : {}
+        : { ...NO_ROUTE, busPath, busesOn: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 },
+    ),
   setBusFollow: (busFollow) => set((s) => (s.busFollow === busFollow ? {} : { busFollow, autoRotate: false })),
   selectBusStop: (busStop, location) =>
     set((s) =>

@@ -58,6 +58,10 @@ const ATMOSPHERE_MIN_HEIGHT = 20;
 const PANEL_PX = 444;
 /** And what the bus list covers on the left (BusPanel.tsx), shown from 1024 px wide while a route is open. */
 const LIST_PX = 340;
+/** The button rail down the right of a phone (ControlRail.tsx, plus its margin). */
+const RAIL_PX = 72;
+/** Room at the sides for a stretch's end dots and the start of their names, which run inwards (busRouteLine.ts). */
+const END_LABEL_PX = 24;
 const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
 /**
  * On phones the cards are bottom sheets under a navbar about 64 px tall. They open at a peek (a line or two) and grow
@@ -231,7 +235,7 @@ export class CameraController {
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
    * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number, guide = false) {
+  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean } = {}) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -245,8 +249,11 @@ export class CameraController {
     const width = canvas.clientWidth;
     const tall = canvas.clientHeight;
     const desktop = isDesktop();
-    const left = desktop && width >= 1024 ? LIST_PX : 0;
-    const right = desktop ? PANEL_PX : 0;
+    // Room for an A -> B stretch's end dots and names.
+    const label = opts.endLabels ? END_LABEL_PX : 0;
+    const left = (desktop && width >= 1024 ? LIST_PX : 0) + label;
+    // On a phone the rail of buttons covers the right edge: the route is framed in what is left.
+    const right = (desktop ? PANEL_PX : RAIL_PX) + label;
     const top = 90;
     const bottom = desktop ? 130 : tall * (guide ? GUIDE_SHARE : SHEET_SHARE);
     const aspect = width / Math.max(1, tall);
@@ -262,7 +269,7 @@ export class CameraController {
       const metresPerPx = (2 * range * tanH) / width;
       pose.moveRight(((right - left) / 2) * metresPerPx);
       pose.moveDown(((bottom - top) / 2) * metresPerPx);
-    }
+    } else pose.moveRight(((right - left) / 2) * ((2 * range * tanH) / width));
     this.flyPose(pose);
   }
 

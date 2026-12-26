@@ -71,6 +71,8 @@ export interface BusPath {
   route: number;
   shapes: number[];
   stops: (BusStop & { number: number })[];
+  /** Only this stretch of the first shape is drawn and framed (metres along it): a trip from A to B (abBuses.ts). */
+  span?: { fromM: number; toM: number };
 }
 /** The study area (scripts/data/build_buses.py). */
 export const inMap = ({ lon, lat }: { lon: number; lat: number }) => lon >= 83.15 && lon <= 83.45 && lat >= 17.6 && lat <= 17.93;
@@ -188,6 +190,25 @@ export class BusSchedule {
     }
     const g = Math.min(1, Math.max(0, (metres - s.along[lo]) / Math.max(1e-6, s.along[hi] - s.along[lo])));
     return { lon: s.lon[lo] + (s.lon[hi] - s.lon[lo]) * g, lat: s.lat[lo] + (s.lat[hi] - s.lat[lo]) * g };
+  }
+
+  /** The stretch of a path between two distances along it, cut where they fall (for drawing part of a route). */
+  cut(shape: number, fromM: number, toM: number): { lon: Float64Array; lat: Float64Array; along: Float64Array } {
+    const s = this.shapes[shape];
+    const lon = [this.pointAt(shape, fromM).lon];
+    const lat = [this.pointAt(shape, fromM).lat];
+    const along = [0];
+    for (let i = 0; i < s.along.length; i++) {
+      if (s.along[i] <= fromM || s.along[i] >= toM) continue;
+      lon.push(s.lon[i]);
+      lat.push(s.lat[i]);
+      along.push(s.along[i] - fromM);
+    }
+    const end = this.pointAt(shape, toM);
+    lon.push(end.lon);
+    lat.push(end.lat);
+    along.push(Math.max(along[along.length - 1] + 1e-3, toM - fromM));
+    return { lon: Float64Array.from(lon), lat: Float64Array.from(lat), along: Float64Array.from(along) };
   }
 
   /**

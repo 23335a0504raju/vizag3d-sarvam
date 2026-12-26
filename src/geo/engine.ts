@@ -27,7 +27,7 @@ import { reducedMotion } from '../utils/motion';
 import { BusLayer, type BusId } from './busLayer';
 import type { StopId } from './busStopsLayer';
 import { CameraController } from './camera';
-import { loadBuses } from '../services/buses';
+import { loadBuses, type BusPath } from '../services/buses';
 import { TiltShift } from './tiltShift';
 import { FX_ENABLED, GEO_MODE, ION_AVAILABLE, ION_TOKEN, type BuildingSourceId, type ImagerySourceId, type TerrainSourceId } from './config';
 import { LandmarkLayer } from './landmarkLayer';
@@ -560,11 +560,11 @@ export class GeoEngine {
       .catch((e) => this.notice('mapped-buses', 'warning', `The mapped bus routes could not be loaded (${e instanceof Error ? e.message : String(e)}).`));
   }
 
-  private async frameBusRoute(shapes: number[]) {
-    const points = await this.buses.routePoints(shapes);
+  private async frameBusRoute(path: BusPath) {
+    const points = await this.buses.routePoints(path);
     if (this.destroyed || !points.length) return;
     const mid = points[Math.floor(points.length / 2)];
-    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen);
+    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen, { endLabels: Boolean(path.span) });
   }
 
   /**
@@ -837,7 +837,7 @@ export class GeoEngine {
     if (this.initialised && (s.busesOn !== prev.busesOn || s.busOffset !== prev.busOffset || s.busSpeed !== prev.busSpeed || s.busRoute !== prev.busRoute || s.busTrip !== prev.busTrip || s.busPath !== prev.busPath || s.busStop !== prev.busStop || s.busFollow !== prev.busFollow || (s.retry !== prev.retry && s.busesOn))) {
       this.syncBuses();
     }
-    if (s.busFocus !== prev.busFocus && s.busPath) void this.frameBusRoute(s.busPath.shapes);
+    if (s.busFocus !== prev.busFocus && s.busPath) void this.frameBusRoute(s.busPath);
     if (this.initialised && (s.mappedRoute !== prev.mappedRoute || s.mappedStop !== prev.mappedStop || (s.retry !== prev.retry && (s.mappedRoute !== null || s.mappedStop !== null)))) this.syncMapped();
     if (s.routing.route !== prev.routing.route) this.routeLayer.show(s.routing.route);
     if (this.initialised) {
