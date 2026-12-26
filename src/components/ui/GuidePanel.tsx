@@ -568,7 +568,45 @@ function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
     );
   }
   if (card.kind === 'live') {
-    return card.buses.length ? <LiveRows title={card.title} buses={card.buses} /> : <p className={`${cardBox} text-[12.5px] text-ink/65`}>{card.title}: {card.note ?? 'none right now.'}</p>;
+    const live = card.buses.length ? <LiveRows title={card.title} buses={card.buses} /> : <p className={`${cardBox} text-[12.5px] text-ink/65`}>{card.title}: {card.note ?? 'none right now.'}</p>;
+    if (!card.routes?.length) return live;
+    const open = (route: number) => {
+      // As the route card: closing the guide shows the route panel with its stops, times and live buses.
+      const s = useCityStore.getState();
+      if (s.busRoute !== route) withGuideKept(() => s.selectBusRoute(route));
+      s.setGuideOpen(false);
+    };
+    return (
+      <>
+        {live}
+        <div className={cardBox}>
+          <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">Routes through both ({card.routes.length})</p>
+          <ul className="mt-1.5 space-y-1">
+            {card.routes.slice(0, 8).map((r) => (
+              <li key={`${r.number}|${r.name}`}>
+                {r.route !== undefined ? (
+                  <button type="button" onClick={() => open(r.route!)} className="group flex w-full items-center gap-2 rounded-[10px] px-1.5 py-1 text-left hover:bg-primary/[0.06]">
+                    <BusIcon className="h-4 w-4 flex-none text-primary" />
+                    <span className="min-w-0 flex-1 truncate text-[12.5px]">
+                      <b className="font-semibold">{r.number}</b> <span className="text-ink/65">· {r.name}</span>
+                    </span>
+                    <ArrowIcon className="h-3.5 w-3.5 flex-none text-ink/30 group-hover:text-primary" />
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-2 px-1.5 py-1 text-[12.5px]">
+                    <BusIcon className="h-4 w-4 flex-none text-ink/40" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <b className="font-semibold">{r.number}</b> <span className="text-ink/65">· {r.name}</span>
+                    </span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {card.routes.length > 8 && <p className="mt-1 px-1.5 text-[11px] text-ink/55">and {card.routes.length - 8} more</p>}
+        </div>
+      </>
+    );
   }
   if (card.kind === 'route') {
     const km = card.distanceM >= 1000 ? `${(card.distanceM / 1000).toFixed(1)} km` : `${Math.round(card.distanceM / 10) * 10} m`;

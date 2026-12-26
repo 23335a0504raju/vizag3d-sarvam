@@ -120,6 +120,8 @@ interface CityState {
   mappedStop: number | null;
   /** A place picked from search (not a landmark): shown with a pin. */
   place: Place | null;
+  /** Other places shown with it, each with its own pin (the guide's answer named several); the card is for `place`. */
+  alsoPlaces: Place[];
   routing: RouteState;
   pickedBuilding: PickedBuilding | null;
   /** Data-source problems and setup messages, shown in a banner. */
@@ -224,6 +226,8 @@ interface CityState {
   /** Open an OpenStreetMap stop's sheet; `location` also moves the camera there (null: close it). */
   selectMappedStop: (stop: number | null, location?: LonLat) => void;
   showPlace: (place: Place | null) => void;
+  /** Pins for several places at once, the camera framing them all; the last one gets the card. */
+  showPlaces: (places: Place[]) => void;
   setRouteEnds: (ends: Partial<Pick<RouteState, 'from' | 'to' | 'mode'>>) => void;
   setRouteResult: (r: Pick<RouteState, 'status' | 'route' | 'error'>) => void;
   clearRoute: () => void;
@@ -312,6 +316,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   mappedRoute: null,
   mappedStop: null,
   place: null,
+  alsoPlaces: [],
   routing: { status: 'idle', from: null, to: null, mode: 'walk' },
   pickedBuilding: null,
   categoryFilter: 'all',
@@ -526,9 +531,21 @@ export const useCityStore = create<CityState>((set, get) => ({
     set((s) =>
       place
         ? // The camera stops riding with a bus, or it would cancel the flight to the place every frame.
-          { place, isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
-        : { place: null },
+          { place, alsoPlaces: [], isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
+        : { place: null, alsoPlaces: [] },
     ),
+
+  showPlaces: (places) =>
+    places.length < 2
+      ? get().showPlace(places[0] ?? null)
+      : set((s) => ({
+          place: places[places.length - 1],
+          alsoPlaces: places.slice(0, -1),
+          isExploring: true,
+          autoRotate: false,
+          busFollow: false,
+          cameraRequest: { kind: 'fit', points: places.map((p) => p.location), key: s.cameraRequest.key + 1 },
+        })),
 
   setRouteEnds: (ends) =>
     set((s) => ({ routing: { ...s.routing, ...ends, status: 'idle', route: undefined, error: undefined } })),

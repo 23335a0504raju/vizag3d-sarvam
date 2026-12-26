@@ -3,7 +3,7 @@
  * is in, from the bundled place index) and, for a place, whether its path still passes it and how many stops away.
  * Everything comes from the GPS feed and the app's data; the model only retells it.
  */
-import { ageSeconds, fetchLive, loadLiveRoutes, nextStop, snap, STALE_S, type LiveBus, type LiveRoutes, type LiveStatus } from './liveBuses';
+import { ageSeconds, liveReading, loadLiveRoutes, nextStop, snap, STALE_S, type LiveBus, type LiveRoutes, type LiveStatus } from './liveBuses';
 import { loadLocalPlaces, type LocalPlaces } from './localPlaces';
 import type { LonLat } from '../types';
 
@@ -37,9 +37,9 @@ export interface LiveNow {
   status: LiveStatus;
 }
 
-/** Fresh positions now (not the map's last poll, which runs only while buses are shown). */
+/** Positions now: the map's last poll if under 25 s old, else asked again (see liveReading). */
 export async function liveNow(): Promise<LiveNow> {
-  const [{ buses, status }, routes, places] = await Promise.all([fetchLive(), loadLiveRoutes(), loadLocalPlaces().catch(() => undefined)]);
+  const [{ buses, status }, routes, places] = await Promise.all([liveReading(), loadLiveRoutes(), loadLocalPlaces().catch(() => undefined)]);
   return { buses: buses.filter((b) => ageSeconds(b) <= STALE_S), routes, places, status };
 }
 

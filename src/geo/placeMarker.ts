@@ -13,7 +13,7 @@ import {
 import type { Place } from '../services/types';
 import { drawPin, PIN_H, PIN_W } from './landmarkLayer';
 
-/** A single ink-coloured pin for a place found by search (not one of the landmarks). */
+/** Ink-coloured pins for places found by search or named by the guide (not the landmarks). */
 export class PlaceMarker {
   private readonly pins: BillboardCollection;
   private readonly labels: LabelCollection;
@@ -29,10 +29,11 @@ export class PlaceMarker {
     this.labels = scene.primitives.add(drawAfterPostProcess(new LabelCollection()));
   }
 
-  show(place: Place | null) {
+  /** Pins for these places (none: clear), replacing any shown before. */
+  show(places: Place[]) {
     this.pins.removeAll();
     this.labels.removeAll();
-    if (place) {
+    for (const place of places) {
       const position = Cartesian3.fromDegrees(place.location.lon, place.location.lat, this.heightAt(place.location.lon, place.location.lat));
       this.pins.add({
         id: `place:${place.id}`,

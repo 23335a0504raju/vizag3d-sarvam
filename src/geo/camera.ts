@@ -185,8 +185,8 @@ export class CameraController {
    * of the visible map rather than behind the panel: sideways on desktop,
    * upwards on phones, where the panel is a bottom sheet.
    */
-  flyTo(target: LonLat, height: number, view: CameraView, opts: { panel: PanelCover; duration?: number }) {
-    this.flyPose(this.pose(target, height, view, opts.panel), opts.duration);
+  flyTo(target: LonLat, height: number, view: CameraView, opts: { panel: PanelCover; duration?: number; bottomPx?: number }) {
+    this.flyPose(this.pose(target, height, view, opts.panel, opts.bottomPx), opts.duration);
   }
 
   private flyPose(pose: Camera, duration = 2.4) {
@@ -205,8 +205,11 @@ export class CameraController {
     scene.requestRender();
   }
 
-  /** Frames a set of points (a route, a place) from the current heading, looking down at 45°. */
-  flyToFit(points: LonLat[], height: number, opts: { panel: PanelCover; minRange?: number }) {
+  /**
+   * Frames a set of points (a route, a place) from the current heading, looking down at 45°. bottomPx: a card along
+   * the bottom of the map on desktop (the place card), which the points are kept above.
+   */
+  flyToFit(points: LonLat[], height: number, opts: { panel: PanelCover; minRange?: number; bottomPx?: number }) {
     if (!points.length) return;
     let w = Infinity;
     let s = Infinity;
@@ -221,7 +224,7 @@ export class CameraController {
     const centre = { lon: (w + e) / 2, lat: (s + n) / 2 };
     const spanM = Math.max((e - w) * 111_320 * Math.cos((centre.lat * Math.PI) / 180), (n - s) * 110_574);
     const heading = CMath.toDegrees(this.widget.camera.heading);
-    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * ((opts.panel === 'guide' || opts.panel === 'trip') && !isDesktop() ? 5 : 1.9)) }, { panel: opts.panel });
+    this.flyTo(centre, height, { heading, pitch: -50, range: Math.max(opts.minRange ?? 600, spanM * ((opts.panel === 'guide' || opts.panel === 'trip') && !isDesktop() ? 5 : opts.bottomPx ? 2.4 : 1.9)) }, { panel: opts.panel, bottomPx: opts.bottomPx });
   }
 
   /**
@@ -264,7 +267,7 @@ export class CameraController {
   }
 
   /** The camera pose looking at `target`, shifted clear of the landmark panel when it is open. */
-  private pose(target: LonLat, height: number, view: CameraView, panel: PanelCover): Camera {
+  private pose(target: LonLat, height: number, view: CameraView, panel: PanelCover, bottomPx = 0): Camera {
     const { scene } = this.widget;
     const center = Cartesian3.fromDegrees(target.lon, target.lat, height);
     const hpr = new HeadingPitchRange(CMath.toRadians(view.heading), CMath.toRadians(view.pitch), view.range);
@@ -286,7 +289,18 @@ export class CameraController {
         if (panel === 'trip') pose.moveLeft((TRIP_PX / 2) * metresPerPx);
         else pose.moveRight((PANEL_PX / 2) * metresPerPx);
       }
-    } else if (panel) {
+    }
+    if (bottomPx > 0 && isDesktop()) {
+      // A card along the bottom: tilt so the target sits midway between the navbar and the card's top.
+      const frustum = scene.camera.frustum;
+      const h = scene.canvas.clientHeight;
+      if (frustum instanceof PerspectiveFrustum && frustum.fov !== undefined && h > bottomPx * 2) {
+        const aspect = scene.canvas.clientWidth / h;
+        const vfov = aspect < 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) / aspect);
+        const focalPx = h / 2 / Math.tan(vfov / 2);
+        pose.lookDown(Math.atan((h / 2 - (NAVBAR_PX + h - bottomPx) / 2) / focalPx));
+      }
+    } else if (panel && !isDesktop()) {
       const frustum = scene.camera.frustum;
       const height = scene.canvas.clientHeight;
       if (frustum instanceof PerspectiveFrustum && frustum.fov !== undefined && height > 0) {

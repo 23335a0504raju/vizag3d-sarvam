@@ -118,9 +118,10 @@ async function tts(request, key) {
 
 const MAX_SAY_CHARS = 900;
 
-// The guide's v4 Flash voice per language. Sarvam's default (shubh_enhi_ads) is an advertising voice and sounded
-// like a machine reading an ad; these are Sarvam's conversational personas. Languages not listed keep the default.
-const V4_VOICES = { 'te-IN': 'kavitha_te_conversation', 'hi-IN': 'kavya_hi_conversational', 'en-IN': 'roopa_en_conversational' };
+// The guide's v4 Flash voice per language: male voices (the user's choice over the female conversational personas
+// Kavitha, Kavya and Roopa). Sarvam gives no gender; measured median pitch of a sample: charan 120 Hz, rahul 141 Hz,
+// shubh 102 Hz, against 255-270 Hz for the female ones. Languages not listed keep Sarvam's default (shubh_enhi_ads).
+const V4_VOICES = { 'te-IN': 'charan_te_companion', 'hi-IN': 'rahul_hi_conversational', 'en-IN': 'shubh_en_narration' };
 // Temperature below Sarvam's 0.6: steadier, less sing-song delivery.
 const V4_TEMPERATURE = 0.5;
 function v4Voice(lang) {

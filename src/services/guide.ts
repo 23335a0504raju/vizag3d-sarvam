@@ -5,13 +5,14 @@ import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSc
 import { loadLocalPlaces } from './localPlaces';
 import { routing } from './registry';
 import { runRoute } from './routeRunner';
-import type { TravelMode } from './types';
+import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
 import { SarvamError } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
 import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
+import { loadLiveRoutes } from './liveBuses';
 import { busKey, describe, forModel, liveNow, liveNumbers, liveUnavailable, type LiveNow, type LiveSeen } from './guideLive';
 
 /**
@@ -40,7 +41,7 @@ export type GuideCard =
   | { kind: 'landmark'; id: string }
   | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
   | { kind: 'mappedRoute'; route: number; bus: string; name: string; stops: number; live: LiveSeen[] }
-  | { kind: 'live'; title: string; buses: LiveSeen[]; note?: string }
+  | { kind: 'live'; title: string; buses: LiveSeen[]; note?: string; routes?: { number: string; name: string; route?: number }[] }
   | { kind: 'trip'; plan: TripPlan }
   | { kind: 'route'; from: string; to: string; mode: TravelMode; distanceM: number; durationS: number; ascentM?: number; attribution: string };
 
@@ -74,6 +75,16 @@ const ALIASES: Record<string, string> = {
   'dwaraka bus station': 'RTC Complex',
   'dwarakanagar bus station': 'RTC Complex',
   'dwaraka nagar bus station': 'RTC Complex',
+  // How speech-to-text writes "RTC Complex" when it is said in Telugu (ఆర్టిజ్ కాంప్లెక్స్ came back as "Artiz Complex").
+  rtc: 'RTC Complex',
+  'r t c complex': 'RTC Complex',
+  'rtc complex road': 'RTC Complex',
+  'complex road': 'RTC Complex',
+  'artiz complex': 'RTC Complex',
+  'artis complex': 'RTC Complex',
+  'artic complex': 'RTC Complex',
+  'arts complex': 'RTC Complex',
+  'artc complex': 'RTC Complex',
 };
 
 /** Words that say what kind of place it is, not which: on their own they must not pick a landmark. */
@@ -100,7 +111,11 @@ async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resol
   const lm = LANDMARKS.find((l) => partlyNames(q, l));
   if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
   try {
-    const hit = (await loadLocalPlaces()).search(name, 1)[0];
+    const places = await loadLocalPlaces();
+    // Then as people add to a name: "Urvashi Theatre", "Urvasi Junction", "Urvashi area" found nothing.
+    const plain = name.replace(/\btheatre\b/gi, 'Theater').replace(/\bcentre\b/gi, 'Center');
+    const bare = plain.replace(/\s+\b(junction|jn|area|road|circle|centre|center|side|theater|cinema)\.?\s*$/i, '').trim();
+    const hit = [name, plain, bare].filter((n, i, all) => n && all.indexOf(n) === i).map((n) => places.search(n, 1)[0]).find(Boolean);
     if (hit) return { label: hit.name, location: hit.location, kind: hit.kind ?? 'place' };
   } catch {
     /* index unavailable: try the stops */
@@ -166,7 +181,21 @@ const describeJourney = (j: Journey, s: BusSchedule) => ({
 interface Tool {
   description: string;
   parameters: Record<string, unknown>;
-  run: (args: Record<string, unknown>, cards: GuideCard[], ctx: { lang: 'te-IN' | 'hi-IN' | 'en-IN'; signal?: AbortSignal }) => Promise<unknown>;
+  run: (args: Record<string, unknown>, cards: GuideCard[], ctx: ToolCtx) => Promise<unknown>;
+}
+
+interface ToolCtx {
+  lang: 'te-IN' | 'hi-IN' | 'en-IN';
+  signal?: AbortSignal;
+  /** The places this answer has put on the map so far: each keeps its pin (the map once kept only the last one). */
+  shown: Place[];
+}
+
+/** Puts a place on the map with those this answer showed before it, the camera framing them all. */
+function markPlace(ctx: ToolCtx, p: Resolved) {
+  const place: Place = { id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind };
+  ctx.shown = [...ctx.shown.filter((q) => q.id !== place.id), place];
+  useCityStore.getState().showPlaces(ctx.shown);
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -184,7 +213,7 @@ const TOOLS: Record<string, Tool> = {
       },
       required: ['from', 'to'],
     },
-    run: async (args, cards) => {
+    run: async (args, cards, ctx) => {
       const [schedule, timetable] = await Promise.all([loadBuses(), loadTimetable()]);
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
       if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
@@ -208,7 +237,7 @@ const TOOLS: Record<string, Tool> = {
       };
       const live = [...direct, ...change].map(liveFor);
       cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
-      useCityStore.getState().showPlace({ id: `guide:${a.label}`, name: a.label, label: a.kind, location: a.location, kind: a.kind });
+      markPlace(ctx, a);
       const withLive = (j: Journey, i: number) => {
         const l = live[i];
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
@@ -271,7 +300,7 @@ const TOOLS: Record<string, Tool> = {
   find_place: {
     description: 'Look up a place, area, landmark or bus stop in Visakhapatnam by name and show it on the 3D map. Returns what it is and where.',
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'Place name in English' } }, required: ['name'] },
-    run: async (args, cards) => {
+    run: async (args, cards, ctx) => {
       const schedule = await loadBuses().catch(() => undefined);
       const p = await resolvePlace(str(args.name), schedule);
       if (!p) return { error: `Nothing called ${args.name} found in Visakhapatnam.` };
@@ -279,7 +308,7 @@ const TOOLS: Record<string, Tool> = {
         useCityStore.getState().selectLandmark(p.landmark.id, { card: false }); // its card would fold the guide and hide the answer
         cards.push({ kind: 'landmark', id: p.landmark.id });
       } else {
-        useCityStore.getState().showPlace({ id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind });
+        markPlace(ctx, p);
         cards.push({ kind: 'place', name: p.label, note: p.kind });
       }
       const nearestLandmark = LANDMARKS.map((l) => ({ l, d: metresBetween(l.location, p.location) })).sort((x, y) => x.d - y.d)[0];
@@ -395,47 +424,80 @@ const TOOLS: Record<string, Tool> = {
 
   live_buses: {
     description:
-      'City buses live by GPS right now, with where each one is in words (area and next stop). Give "near" to list the live buses whose route passes that place, still coming towards it (how many stops away), or "number" for one bus number. Shows them on the 3D map. Use for "which buses are coming", "where is my bus", "live buses".',
+      'City buses live by GPS right now, with where each one is in words (area and next stop). Give "near" to list the live buses whose route passes that place, still coming towards it (how many stops away), or "number" for one bus number. Give "near" and "via" for buses through two places ("buses via A and B", "buses on the A to B road"): returns the routes that pass both and the buses on them live now. Shows the places and the buses on the 3D map. Use for "which buses are coming", "where is my bus", "live buses".',
     parameters: {
       type: 'object',
       properties: {
         near: { type: 'string', description: 'A place, area or bus stop in English' },
+        via: { type: 'string', description: 'Optional second place the route must also pass, in English' },
         number: { type: 'string', description: 'Optional bus number, e.g. "28A"' },
       },
     },
-    run: async (args, cards) => {
-      let now: LiveNow;
-      try {
-        now = await liveNow();
-      } catch {
-        return { error: 'Live GPS could not be reached.' };
+    run: async (args, cards, ctx) => {
+      // The places first: they are shown, and the routes through two of them are known, even with live GPS down.
+      const schedule = str(args.near) || str(args.via) ? await loadBuses().catch(() => undefined) : undefined;
+      let where: Resolved | undefined;
+      let via: Resolved | undefined;
+      if (str(args.near)) {
+        where = await resolvePlace(str(args.near), schedule);
+        if (!where) return { error: `Could not find ${args.near} in Visakhapatnam.` };
+        markPlace(ctx, where);
       }
-      const off = liveUnavailable(now.status);
-      if (off) return { error: off };
+      if (str(args.via)) {
+        via = await resolvePlace(str(args.via), schedule);
+        if (!via) return { error: `Could not find ${args.via} in Visakhapatnam.` };
+        markPlace(ctx, via);
+      }
+      const now: LiveNow | undefined = await liveNow().catch(() => undefined);
+      // Through two places: the routes whose path passes both (APSRTC's route data), and the buses on them now.
+      const both = where && via ? (now?.routes ?? (await loadLiveRoutes().catch(() => undefined)))?.passingAll([where.location, via.location]) : undefined;
+      const off = now ? liveUnavailable(now.status) : 'Live GPS could not be reached.';
+      if (off && !both?.length) return { error: off };
       const store = useCityStore.getState();
       store.busesOn || store.toggleBuses();
       const key = busKey(str(args.number));
-      let buses = key ? now.buses.filter((b) => liveNumbers(now.routes.info(b).number).includes(key) || busKey(now.routes.info(b).code) === key) : now.buses;
-      let where: Resolved | undefined;
-      if (str(args.near)) {
-        where = await resolvePlace(str(args.near), await loadBuses().catch(() => undefined));
-        if (!where) return { error: `Could not find ${args.near} in Visakhapatnam.` };
-        store.showPlace({ id: `guide:${where.label}`, name: where.label, label: where.kind, location: where.location, kind: where.kind });
+      let list: LiveSeen[] = [];
+      if (now && !off) {
+        let buses = key ? now.buses.filter((b) => liveNumbers(now.routes.info(b).number).includes(key) || busKey(now.routes.info(b).code) === key) : now.buses;
+        if (both && where && via) {
+          const codes = new Set(both.map((r) => busKey(r.code)));
+          buses = buses.filter((b) => codes.has(busKey(now.routes.info(b).code)));
+          // Coming to the first place if still ahead of it, else to the second.
+          list = buses
+            .map((b) => { const d = describe(b, now, where.location); return d.toPlace ? d : describe(b, now, via.location); })
+            .sort((a, b) => (a.toPlace?.metres ?? Infinity) - (b.toPlace?.metres ?? Infinity));
+        } else {
+          const seen = buses.map((b) => describe(b, now, where?.location));
+          list = where ? seen.filter((b) => b.toPlace).sort((a, b) => a.toPlace!.metres - b.toPlace!.metres) : seen;
+        }
       }
-      const seen = buses.map((b) => describe(b, now, where?.location));
-      const list = where ? seen.filter((b) => b.toPlace).sort((a, b) => a.toPlace!.metres - b.toPlace!.metres) : seen;
       const shown = list.slice(0, 8);
       cards.push({
         kind: 'live',
-        title: where ? `Live buses coming to ${where.label}` : key ? `Bus ${str(args.number).toUpperCase()} live now` : 'Live buses now',
+        title: both && where && via ? `Live buses via ${where.label} and ${via.label}` : where ? `Live buses coming to ${where.label}` : key ? `Bus ${str(args.number).toUpperCase()} live now` : 'Live buses now',
         buses: shown,
-        note: list.length ? undefined : 'None right now.',
+        note: off ?? (list.length ? undefined : 'None right now.'),
+        // Each route through both, opening in the bus panel (stops, times, its live buses) where the timetable has it.
+        ...(both?.length && {
+          routes: both.map((r) => {
+            const i = schedule?.routes.findIndex((t) => busKey(t.code) === busKey(r.code)) ?? -1;
+            return { number: r.number, name: r.name, ...(i >= 0 && { route: i }) };
+          }),
+        }),
       });
       return {
         ...(where ? { place: where.label } : {}),
+        ...(via ? { via: via.label } : {}),
+        ...(both
+          ? {
+              routes_via_both: both.slice(0, 5).map((r) => `${r.number} (${r.name})`),
+              how_many_routes_via_both: both.length,
+              shown: 'Both places and any live buses on these routes are on the map; the panel lists every route and opens each one. Say how many routes (they are routes, not buses) and at most 4 numbers.',
+            }
+          : {}),
         live_buses_found: list.length,
         buses: shown.map(forModel),
-        note: 'Unofficial live GPS, positions a few seconds to minutes old; no arrival times are predicted.',
+        note: off ? `${off} The routes are from APSRTC's route data.` : 'Unofficial live GPS, positions a few seconds to minutes old; no arrival times are predicted.',
       };
     },
   },
@@ -475,7 +537,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'In Vizag "Complex" means RTC Complex, the main bus station at Dwaraka Nagar.',
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
     'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
-    'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses.',
+    'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses. For buses through two places ("buses via X and Y", "buses on the X to Y road"), call live_buses once with near and via; it also shows both places.',
     'For a visit of several days, an itinerary or "what to see in N days", call plan_trip; then sum the plan up in two or three sentences (the panel shows the rest).',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
     routing
@@ -529,6 +591,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
   let corrected = false;
   let shortened = false;
   const system = systemPrompt(lang);
+  const ctx: ToolCtx = { lang, signal, shown: [] };
   for (let round = 0; round < 6; round++) {
     // Round 0 must call a tool: answering from memory, the model invented landmark facts (a "1920s British park").
     const { message } = await chat([{ role: 'system', content: system }, ...history], round === 0, signal);
@@ -569,7 +632,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
       let result: unknown;
       try {
         const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
-        result = tool ? await tool.run(args, cards, { lang, signal }) : { error: `Unknown tool ${call.function.name}` };
+        result = tool ? await tool.run(args, cards, ctx) : { error: `Unknown tool ${call.function.name}` };
       } catch (e) {
         result = { error: e instanceof Error ? e.message : String(e) };
       }

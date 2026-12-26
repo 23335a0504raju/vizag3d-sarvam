@@ -55,6 +55,8 @@ type NoticeLevel = 'info' | 'warning' | 'error';
 
 /** Longest the loading screen waits for tiles before handing over (tiles keep streaming, with an indicator). */
 const LOADER_TIMEOUT_MS = 25_000;
+/** The place card and the landmark strip under it, from the bottom of the map on desktop (MapCards, LandmarkDock). */
+const PLACE_CARD_PX = 260;
 
 /**
  * Rejects if `work` takes longer than `ms`. Cesium's own requests (the Natural Earth backdrop's tilemapresource.xml)
@@ -736,7 +738,9 @@ export class GeoEngine {
     } else if (req.kind === 'fit') {
       if (!req.points.length) return;
       const mid = req.points[Math.floor(req.points.length / 2)];
-      this.camera.flyToFit(req.points, this.heightAt(mid.lon, mid.lat), { panel: st.tripOpen ? 'trip' : cover(false), minRange: 1500 });
+      // Several places the guide named: the last one's card runs along the bottom, so they are framed above it.
+      const placeCard = st.place !== null && st.alsoPlaces.length > 0;
+      this.camera.flyToFit(req.points, this.heightAt(mid.lon, mid.lat), { panel: st.tripOpen ? 'trip' : cover(false), minRange: 1500, ...(placeCard && { bottomPx: PLACE_CARD_PX }) });
     } else if (req.kind === 'route') {
       const route = st.routing.route;
       if (!route) return;
@@ -807,7 +811,7 @@ export class GeoEngine {
       this.buildings.style = buildingStyle(this.buildingsId, s.buildingData);
       this.widget.scene.requestRender();
     }
-    if (s.place !== prev.place) this.placeMarker.show(s.place);
+    if (s.place !== prev.place || s.alsoPlaces !== prev.alsoPlaces) this.placeMarker.show(s.place ? [...s.alsoPlaces, s.place] : []);
     if (this.initialised && (s.busesOn !== prev.busesOn || s.busOffset !== prev.busOffset || s.busSpeed !== prev.busSpeed || s.busRoute !== prev.busRoute || s.busTrip !== prev.busTrip || s.busPath !== prev.busPath || s.busStop !== prev.busStop || s.busFollow !== prev.busFollow || (s.retry !== prev.retry && s.busesOn))) {
       this.syncBuses();
     }

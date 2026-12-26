@@ -63,7 +63,32 @@ export class LiveRoutes {
 
   path(b: LiveBus): LivePath | undefined {
     const i = this.doc.trips[b.id];
-    if (i === undefined) return undefined;
+    return i === undefined ? undefined : this.pathAt(i);
+  }
+
+  /**
+   * The city routes (by APSRTC code) with a trip whose path passes within `metres` of every point, in any order: for
+   * "buses through A and B". Each route once, with its number and name; those with a public number ("28A") first.
+   * Intercity services are left out (through RTC Complex alone they were 60 % of 176 routes), and so are codes with
+   * no entry in the route table (no name to give).
+   */
+  passingAll(points: { lon: number; lat: number }[], metres = 300): { number: string; code: string; name: string }[] {
+    const byCode = new Map<string, [string, string, string, string?]>();
+    for (const r of Object.values(this.doc.routes)) byCode.set(r[0], r);
+    const pathCode = new Map<number, string>();
+    for (const [trip, i] of Object.entries(this.doc.trips)) pathCode.has(i) || pathCode.set(i, trip.split('_')[0]);
+    const found = new Map<string, { number: string; code: string; name: string }>();
+    for (const [i, code] of pathCode) {
+      if (found.has(code)) continue;
+      const path = this.pathAt(i);
+      const r = byCode.get(code);
+      if (!r || r[2].startsWith('Intercity')) continue;
+      if (points.every((p) => snap(path, p).off <= metres)) found.set(code, { number: r[3] || code, code, name: r[1] });
+    }
+    return [...found.values()].sort((a, b) => Number(b.number !== b.code) - Number(a.number !== a.code));
+  }
+
+  private pathAt(i: number): LivePath {
     let out = this.cache.get(i);
     if (out) return out;
     const [flat, marks] = this.doc.paths[i];
@@ -137,11 +162,35 @@ export interface LiveStatus {
   since?: number;
 }
 
+/** The last reading /api/live gave, for whoever asks next (the map's poll and the guide share it). */
+let lastGood: { at: number; buses: LiveBus[]; status: LiveStatus } | undefined;
+
 export async function fetchLive(signal?: AbortSignal): Promise<{ buses: LiveBus[]; status: LiveStatus }> {
   const res = await fetch(`${import.meta.env.BASE_URL}api/live`, { signal });
   if (!res.ok) throw new Error(`live buses: HTTP ${res.status}`);
   const body = (await res.json()) as { buses: LiveBus[]; feed?: { state: 'live' | 'quiet' | 'offline'; since?: number } };
-  return { buses: body.buses, status: { state: body.feed?.state ?? (body.buses.length ? 'live' : 'quiet'), since: body.feed?.since } };
+  const out = { buses: body.buses, status: { state: body.feed?.state ?? (body.buses.length ? 'live' : 'quiet'), since: body.feed?.since } satisfies LiveStatus };
+  lastGood = { at: Date.now(), ...out };
+  return out;
+}
+
+/**
+ * Positions for a single answer (the guide): a reading under `freshMs` old is used as it is; otherwise asked again,
+ * once more if that fails (the feed's source can take 20 s and time out, and the next ask often finds the server's
+ * copy), and, failing both, the last reading if its buses are not yet stale. Each position keeps its own time.
+ */
+export async function liveReading(freshMs = 25_000): Promise<{ buses: LiveBus[]; status: LiveStatus }> {
+  if (lastGood && Date.now() - lastGood.at < freshMs) return lastGood;
+  try {
+    return await fetchLive();
+  } catch (e) {
+    try {
+      return await fetchLive();
+    } catch {
+      if (lastGood && Date.now() - lastGood.at < STALE_S * 1000) return lastGood;
+      throw e;
+    }
+  }
 }
 
 /** "12:37" today, else "24 Dec, 12:37" (IST). */
