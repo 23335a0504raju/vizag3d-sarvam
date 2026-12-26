@@ -5,30 +5,50 @@ Updated 2026-12-26 (Sarvam hackathon, Dec 25-30; see "Next session: plan first" 
 ## Prompt for the next chat (paste this)
 
 ```
-Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity). It is my entry in the
-Sarvam AI Year-End Hackathon (Dec 25-30, 2026), so be careful: nothing that works today may break.
-Before anything, read NEXT_SESSION.md (start with "Next session: plan first" and "Rules to keep"),
+Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity), my entry in the
+Sarvam AI Year-End Hackathon (Dec 25-30, 2026). Be careful: nothing that works today may break.
+Read NEXT_SESSION.md first ("Next feature: A to B by bus", then "Rules to keep" and "GitHub"),
 then README.md.
 
-This session is a DISCUSSION first, not building. Do not write code until I agree a plan.
-1. Tell me, briefly and honestly, what the app does today and what works well or badly
-   (NEXT_SESSION.md has the inventory). Check it in the running app where you are not sure.
-2. My problem: today it is "a map with an AI guide", weaker than Google Maps. I want it to
-   stand out from Google Maps for Vizag in particular, and to use Sarvam AI fully and
-   efficiently (cost, speed, every useful API), not as a thin chat on top of a map.
-   Research this from all sides: what Google Maps does and does not do in Vizag and in
-   Telugu, what locals and visitors actually need, what Sarvam's APIs can do that we do
-   not use yet (check Sarvam's current docs and pricing, not memory), what data exists.
-   Think hard, then give me a short list of strong, unique directions with why each wins,
-   what it costs in Sarvam credits, and what risk it carries.
-3. For the 2 days left: a realistic plan (what to build, in what order, what to drop), and
-   what resources I must get from others (keys, data, people, a phone, a recording).
-4. I will also give you my list of UI changes (cards, the right rail). Add them to the plan.
+This session has ONE feature: getting from one place to another by city bus, properly.
+Example: "Urvasi to RTC Complex". Today the app shows one bus (e.g. CH03 Madhavadhara VUDA
+Colony -> Old Head Post Office) and draws its WHOLE route, which is not what I asked.
+What I want:
+1. Ask "A to B" (typed, by voice, or in the guide, English or Telugu) -> a list of ALL the
+   buses that go from A to B: their real public numbers (28A, 6A, 28K, 541 on the highway...),
+   board stop, get-off stop, how often / next times, and live ones marked.
+2. The map shows only the A -> B part of each bus's route (start point to end point), with
+   A and B pinned.
+3. Tap one bus number -> only its A -> B part is highlighted, then ask me: "Show this bus's
+   entire route?" -> yes draws its full route from first stop to last stop.
+4. If the data does not have this, the first job is getting the data right (the root cause is
+   written in NEXT_SESSION.md). Tell me what data exists and what is missing before building,
+   and what I must get from people (APSRTC staff, a depot, locals) if open data is not enough.
 
-When we agree, build one piece at a time: look at it in the running app (desktop and a
-390x844 phone), show me screenshots, commit each finished piece. Push only when I say, from
-the 23335a0504raju account (see "GitHub").
+Start with a short plan (data first, then UI), agree it with me, then build one piece at a
+time: check it in the running app (desktop and a 390x844 phone), show me screenshots, commit
+each finished piece. Push only when I say, from the 23335a0504raju account (see "GitHub").
+Leave the bigger discussion (standing out from Google Maps, Sarvam use, 2-day plan, my UI
+list) for after this feature.
 ```
+
+## Next feature: A to B by bus (set by the user on 2026-12-26, evening)
+
+**What the user saw:** the guide, asked "Urvasi to RTC Complex", opened CH03 (Madhavadhara VUDA Colony -> Old Head Post Office) and drew its entire route across the city to Old Head Post Office (screenshot: `?buses&route=CH03`). The user expected every bus that runs Urvasi -> RTC Complex (they name 28A, 6A, 28K, and 541 that goes via the highway), only the Urvasi -> RTC Complex stretch drawn, a tap on one bus highlighting its stretch, then an offer to show that bus's whole route.
+
+**Root cause (checked 2026-12-26):**
+- `public/data/buses/vizag-buses.json` (APSRTC timetable via reclaim.city, 221 routes) has **no stop named Urvasi**. Its stops are sparse timing points (CH03: Madhavadhara VUDA Colony, Madhavadhara, Nggos Colony, Madhusudhana Nagar, Akkayyapalem, RTC Complex, ...). So `planner.ts plan()` walks from the Urvasi place to the nearest timing points and picks whatever bus serves those, which is why CH03 came up.
+- `vizag-live-routes.json` (1,035 GPS paths) also has no Urvasi stop; its paths carry only a few named stops each.
+- `vizag-osm-routes.json` (OpenStreetMap, only 34 routes with refs) has 2 stops named Urvasi: OSM is the only open source that knows that stop.
+- Public numbers: only 58 of 243 city routes have one (findmybus + OSM wiki); `LiveRoutes.tag()` falls back to "-> destination".
+
+**What a fix needs (to plan with the user):**
+- Match by *path*, not stop names: a route serves A -> B if its road path (shapes in vizag-buses.json, paths in vizag-live-routes.json) passes within ~300 m of A and then of B, in that order. `LiveRoutes.passingAll()` (services/liveBuses.ts) already does the "passes both" test for live routes; it needs the order and the A -> B slice (metres along at A and at B, from `snap()`).
+- Draw only the slice: `BusRouteLine` (geo/busRouteLine.ts) draws a whole shape; it needs a from/to metres range, plus pins at A and B (`showPlaces`).
+- The UI: a "Buses from A to B" card (guide card and the bus panel's Plan tab) listing every route, numbers first; tap -> highlight that slice; then "Show the whole route?" -> the existing full route view (`selectBusRoute`).
+- Data gaps to close: Urvasi and other common local stop names (Urvasi, Kancharapalem, Convent Junction, Gurudwara, Siripuram, NAD...) as aliases onto path points; more public numbers (28A, 6A, 28K, 541 are known locally: ask the user or a local for a code -> number list).
+
+**State at handoff:** all work is committed; `3bd7a28` (Show my location) is local, not pushed. Earlier today's commits are pushed (`8064a17`).
 
 ## Next session: plan first (set by the user on 2026-12-26)
 
