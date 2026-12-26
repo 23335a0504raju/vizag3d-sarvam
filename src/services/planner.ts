@@ -11,6 +11,8 @@ import type { FlatTrip, Timetable } from './timetable';
 export interface Endpoint {
   label: string;
   stops: { place: StopPlace; metres: number }[];
+  /** The point picked (the stop itself, or the place): "buses from A to B" matches road paths against it. */
+  at?: { lon: number; lat: number };
 }
 
 /** Stops within this distance (m) of a place that isn't itself a stop, nearest first, at most NEAREST of them. */
@@ -26,7 +28,7 @@ const WALK_M_PER_MIN = 75;
 export const walkMinutes = (metres: number) => Math.max(1, Math.round(metres / WALK_M_PER_MIN));
 
 export function stopEndpoint(place: StopPlace): Endpoint {
-  return { label: place.name, stops: [{ place, metres: 0 }] };
+  return { label: place.name, stops: [{ place, metres: 0 }], at: { lon: place.lon, lat: place.lat } };
 }
 
 /** The stops within walking distance of a point; wider (maxMetres, nearest) only where nothing closer has a bus. */
@@ -37,7 +39,7 @@ export function pointEndpoint(label: string, at: { lon: number; lat: number }, s
     .filter((s) => s.metres <= maxMetres)
     .sort((a, b) => a.metres - b.metres)
     .slice(0, nearest);
-  return { label, stops };
+  return { label, stops, at: { lon: at.lon, lat: at.lat } };
 }
 
 export interface Leg {

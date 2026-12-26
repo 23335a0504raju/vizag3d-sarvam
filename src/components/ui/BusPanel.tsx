@@ -5,7 +5,7 @@ import { busClock, formatClock, loadBuses, metresBetween, type BusSchedule } fro
 import { useCityStore } from '../../store/useCityStore';
 import { LoadError } from './LoadError';
 import { CloseIcon } from './icons';
-import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
+import { scrollWithin, SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 import { LiveList } from './LiveList';
 import { PlanTab } from './PlanTab';
 import { whereAmI } from '../../services/busLinks';
@@ -26,6 +26,8 @@ export function BusPanel() {
   const speed = useCityStore((s) => s.busSpeed);
   const route = useCityStore((s) => s.busRoute);
   const stop = useCityStore((s) => s.busStop);
+  // One bus's stretch from A to B picked in "Plan a trip" (AbList.tsx): a phone's peek says which.
+  const stretch = useCityStore((s) => (s.busPath?.span ? s.busPath : null));
   const live = useCityStore((s) => s.liveBuses.length);
   const liveStatus = useCityStore((s) => s.liveStatus);
   // With no live bus the panel says so plainly: every bus drawn is then a timetable position (never "0 live").
@@ -174,6 +176,26 @@ export function BusPanel() {
       </div>
 
       {failed && <LoadError className="mt-2">The bus timetable could not be loaded.</LoadError>}
+      {stretch && schedule && (
+        <button
+          type="button"
+          onClick={(e) => {
+            // Open to the list of buses, the picked one in view.
+            const panel = e.currentTarget.closest('[role=region]');
+            setSize('full');
+            window.setTimeout(() => scrollWithin(panel?.querySelector('section[aria-label^="Buses from"] [aria-pressed=true]')?.parentElement), 120);
+          }}
+          className="mt-2 hidden w-full items-center gap-2 text-left max-md:group-data-[sheet=peek]/sheet:flex"
+        >
+          <span className="min-w-[46px] flex-none rounded-md px-1 py-0.5 text-center font-mono text-[11.5px] font-bold text-white" style={{ background: BUS_TYPE_COLORS[schedule.routes[stretch.route].type] }}>
+            {schedule.routes[stretch.route].osmRef || schedule.routes[stretch.route].code}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
+            {stretch.stops[0].name.replace(/^Board at /, '')} → {stretch.stops[stretch.stops.length - 1].name.replace(/^Get off at /, '')}
+          </span>
+          <span className="flex-none text-[12px] font-semibold text-primary">All buses · show ↑</span>
+        </button>
+      )}
 
       <button
         type="button"
@@ -204,7 +226,7 @@ export function BusPanel() {
       </div>
       {tab === 'plan' && schedule && (
         <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
-          <PlanTab schedule={schedule} minute={minute} />
+          <PlanTab schedule={schedule} minute={minute} onPicked={() => setSize('peek')} />
         </div>
       )}
       {tab === 'live' && (

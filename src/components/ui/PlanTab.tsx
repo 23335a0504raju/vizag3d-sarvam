@@ -5,14 +5,19 @@ import { formatClock, type BusSchedule } from '../../services/buses';
 import { whereAmI } from '../../services/busLinks';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey, type Leg } from '../../services/planner';
 import { loadTimetable, type Timetable } from '../../services/timetable';
+import { endAt } from '../../services/abBuses';
+import { loadMappedBuses, type MappedBuses } from '../../services/osmBuses';
+import { loadLocalPlaces, type LocalPlaces } from '../../services/localPlaces';
 import { useCityStore } from '../../store/useCityStore';
 import { LoadError } from './LoadError';
+import { AbList } from './AbList';
 
 /**
- * "Plan a trip": pick a start and an end (a bus stop or a landmark) and see the buses that go there, direct or with
- * one change, from the published timetable for the time shown in the bus panel.
+ * "Plan a trip": pick a start and an end (a bus stop, a landmark or a named place) and see every bus whose path runs
+ * from one to the other (AbList.tsx), then timed journeys, direct or with one change, from the published timetable
+ * for the time shown in the bus panel. `onPicked` runs when a bus's stretch is drawn (a phone lowers its sheet).
  */
-export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: number }) {
+export function PlanTab({ schedule, minute, onPicked }: { schedule: BusSchedule; minute: number; onPicked?: () => void }) {
   const [timetable, setTimetable] = useState<Timetable>();
   const [failed, setFailed] = useState(false);
   const retry = useCityStore((s) => s.retry);
@@ -22,13 +27,26 @@ export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: n
   }, [retry]);
   const [from, setFrom] = useState<Endpoint | null>(null);
   const [to, setTo] = useState<Endpoint | null>(null);
+  // OSM-mapped stops (the only source that knows stops such as Urvasi) and named places, for the pickers.
+  const [mapped, setMapped] = useState<MappedBuses>();
+  const [places, setPlaces] = useState<LocalPlaces>();
+  useEffect(() => {
+    loadMappedBuses().then(setMapped, () => undefined);
+    loadLocalPlaces().then(setPlaces, () => undefined);
+  }, []);
+  /** The two ends as "buses from A to B" takes them: the point and the stop points of the same name beside it. */
+  const ab = useMemo(() => {
+    if (!from?.at || !to?.at) return undefined;
+    const stops = [...schedule.stops, ...(mapped?.stops ?? [])];
+    return { from: endAt(from.label, from.at, stops), to: endAt(to.label, to.at, stops) };
+  }, [from, to, schedule, mapped]);
 
   const result = useMemo(() => (timetable && from && to ? plan(timetable, schedule, from, to, Math.floor(minute)) : undefined), [timetable, schedule, from, to, Math.floor(minute / 5)]); // eslint-disable-line react-hooks/exhaustive-deps
   const none = result && !result.direct.length && !result.change.length;
 
   return (
     <div className="thin-scrollbar mt-2 min-h-[72px] flex-1 overflow-y-auto">
-      <Picker label="From" value={from} onChange={setFrom} schedule={schedule} />
+      <Picker label="From" value={from} onChange={setFrom} schedule={schedule} mapped={mapped} places={places} />
       <div className="my-1 flex items-center gap-2">
         <span className="h-px flex-1 bg-ink/10" />
         <button
@@ -44,15 +62,17 @@ export function PlanTab({ schedule, minute }: { schedule: BusSchedule; minute: n
         </button>
         <span className="h-px flex-1 bg-ink/10" />
       </div>
-      <Picker label="To" value={to} onChange={setTo} schedule={schedule} />
+      <Picker label="To" value={to} onChange={setTo} schedule={schedule} mapped={mapped} places={places} />
 
       {failed && <LoadError className="mt-2">The bus timetable could not be loaded.</LoadError>}
       {!from || !to ? (
-        <p className="mt-3 text-[12px] leading-snug text-ink/65">Pick a bus stop or a landmark for both ends. Buses leaving from {formatClock(minute)} IST on, as published.</p>
+        <p className="mt-3 text-[12px] leading-snug text-ink/65">Pick a bus stop, a landmark or a place for both ends. Buses leaving from {formatClock(minute)} IST on, as published.</p>
       ) : !result ? (
         failed ? null : <p className="mt-3 text-[12.5px] text-ink/65">Looking…</p>
       ) : (
         <>
+          {ab && <AbList schedule={schedule} from={ab.from} to={ab.to} minute={minute} onPicked={onPicked} />}
+          {ab && (result.direct.length > 0 || result.change.length > 0) && <h4 className="mt-4 border-t border-ink/10 pt-3 text-[12.5px] font-bold">Timed journeys, stop to stop</h4>}
           {(!from.stops.length || !to.stops.length) && (
             <p className="mt-3 text-[12.5px] text-danger">No bus stop within 1.2 km of {!from.stops.length ? from.label : to.label}.</p>
           )}
@@ -126,8 +146,8 @@ function LegRow({ leg, schedule, change }: { leg: Leg; schedule: BusSchedule; ch
   );
 }
 
-/** A text field that suggests bus stops and landmarks. */
-function Picker({ label, value, onChange, schedule }: { label: string; value: Endpoint | null; onChange: (e: Endpoint | null) => void; schedule: BusSchedule }) {
+/** A text field that suggests bus stops (timetabled and OSM-mapped), landmarks and named places. */
+function Picker({ label, value, onChange, schedule, mapped, places }: { label: string; value: Endpoint | null; onChange: (e: Endpoint | null) => void; schedule: BusSchedule; mapped?: MappedBuses; places?: LocalPlaces }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState<string>();
@@ -138,8 +158,25 @@ function Picker({ label, value, onChange, schedule }: { label: string; value: En
     const landmarks = LANDMARKS.filter((l) => [l.name, l.shortName].some((s) => s.toLowerCase().includes(q)))
       .slice(0, 3)
       .map((l) => ({ key: l.id, name: l.name, note: 'Landmark · nearest stops', pick: () => pointEndpoint(l.name, l.location, schedule) }));
-    return [...landmarks, ...stops];
-  }, [q, schedule]);
+    const seen = new Set([...landmarks, ...stops].map((o) => o.name.toLowerCase()));
+    const fresh = <T extends { name: string }>(o: T) => {
+      const k = o.name.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    };
+    const mappedStops = (mapped?.stops ?? [])
+      .filter((p) => p.name.toLowerCase().includes(q))
+      .filter(fresh)
+      .slice(0, 3)
+      .map((p) => ({ key: `m${p.id}`, name: p.name, note: 'Bus stop · mapped in OpenStreetMap', pick: () => pointEndpoint(p.name, p, schedule) }));
+    const named = q.length < 3 || !places ? [] : places
+      .search(q, 4)
+      .filter(fresh)
+      .slice(0, 3)
+      .map((p) => ({ key: `p${p.id}`, name: p.name, note: `${p.kind ?? 'Place'} · nearest stops`, pick: () => pointEndpoint(p.name, p.location, schedule) }));
+    return [...landmarks, ...stops, ...mappedStops, ...named];
+  }, [q, schedule, mapped, places]);
 
   return (
     <div className="relative">

@@ -5,6 +5,17 @@ import { useEffect, useRef, useState } from 'react';
  * applies. camera.ts frames a target clear of a sheet a third of the screen tall (SHEET_SHARE).
  */
 
+/**
+ * Scrolls the nearest scrolling box round `el` so that `el` sits at its top. Only that box moves: scrollIntoView
+ * also scrolled the page on phones.
+ */
+export function scrollWithin(el: Element | null | undefined, gap = 8) {
+  let box = el?.parentElement;
+  while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!el || !box) return;
+  box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - gap, behavior: 'smooth' });
+}
+
 /** A phone screen (under 768 px wide), following the window as it resizes or turns. */
 export function useIsPhone() {
   const query = '(max-width: 767px)';
