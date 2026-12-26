@@ -37,6 +37,7 @@ import { LightingController, TRANSITION_MS } from './lighting';
 import { MappedRouteLayer } from './mappedRouteLayer';
 import { OverlayLayer } from './overlays';
 import { PlaceMarker } from './placeMarker';
+import { MyLocationLayer } from './myLocationLayer';
 import { MapLabels } from './mapLabels';
 import { RoadsLayer } from './roadsLayer';
 import { RouteLayer } from './routeLayer';
@@ -99,6 +100,7 @@ export class GeoEngine {
   private maxGlobe = 0;
   private readonly routeLayer: RouteLayer;
   private readonly placeMarker: PlaceMarker;
+  private readonly myLocation: MyLocationLayer;
   private readonly mapLabels: MapLabels;
   private readonly lowPower: boolean;
   private readonly clickHandler: ScreenSpaceEventHandler;
@@ -193,6 +195,7 @@ export class GeoEngine {
       (trip) => useCityStore.getState().setHoveredBus(trip),
     );
     this.placeMarker = new PlaceMarker(this.widget, (lon, lat) => this.heightAt(lon, lat));
+    this.myLocation = new MyLocationLayer(this.widget, (lon, lat) => this.heightAt(lon, lat));
     this.mapped = new MappedRouteLayer(this.widget, (lon, lat) => this.heightAt(lon, lat));
     // 30 frames a second while surf is in view (20 on low-power devices).
     this.groynes = new GroyneLayer(this.widget, () => this.dem);
@@ -829,6 +832,7 @@ export class GeoEngine {
       this.buildings.style = buildingStyle(this.buildingsId, s.buildingData);
       this.widget.scene.requestRender();
     }
+    if (s.me !== prev.me) this.myLocation.show(s.me);
     if (s.place !== prev.place || s.alsoPlaces !== prev.alsoPlaces) this.placeMarker.show(s.place ? [...s.alsoPlaces, s.place] : []);
     if (this.initialised && (s.busesOn !== prev.busesOn || s.busOffset !== prev.busOffset || s.busSpeed !== prev.busSpeed || s.busRoute !== prev.busRoute || s.busTrip !== prev.busTrip || s.busPath !== prev.busPath || s.busStop !== prev.busStop || s.busFollow !== prev.busFollow || (s.retry !== prev.retry && s.busesOn))) {
       this.syncBuses();
@@ -866,6 +870,7 @@ export class GeoEngine {
     this.surf.destroy();
     this.groynes.destroy();
     this.placeMarker.destroy();
+    this.myLocation.destroy();
     this.mapLabels.destroy();
     this.camera.destroy();
     this.lighting.destroy();

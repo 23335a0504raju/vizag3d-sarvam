@@ -239,6 +239,17 @@ interface CityState {
   addNotice: (notice: Notice) => void;
   dismissNotice: (id: string) => void;
   setWorldVisible: (visible: boolean) => void;
+  /** The person's own position from the browser (null: not shown), and whether it is being found. */
+  me: MyLocation | null;
+  meStatus: 'off' | 'finding' | 'on';
+  setMe: (me: MyLocation | null, status: CityState['meStatus']) => void;
+  /** Moves the camera to the person's position. */
+  flyToMe: () => void;
+}
+
+export interface MyLocation extends LonLat {
+  /** Metres, as the browser reports it. */
+  accuracy: number;
 }
 
 /** No bus route selected. */
@@ -568,6 +579,14 @@ export const useCityStore = create<CityState>((set, get) => ({
   dismissNotice: (id) => set((s) => ({ notices: s.notices.filter((n) => n.id !== id) })),
 
   setWorldVisible: (isWorldVisible) => set({ isWorldVisible }),
+
+  me: null,
+  meStatus: 'off',
+  setMe: (me, meStatus) => set({ me, meStatus }),
+  flyToMe: () =>
+    set((s) =>
+      s.me ? { isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: { lon: s.me.lon, lat: s.me.lat }, key: s.cameraRequest.key + 1 } } : {},
+    ),
 }));
 
 /**

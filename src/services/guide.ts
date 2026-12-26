@@ -1,6 +1,7 @@
 import { getLandmark, LANDMARKS } from '../data/landmarks';
 import { useCityStore, withGuideKept, type RouteEnd } from '../store/useCityStore';
 import type { Landmark, LonLat } from '../types';
+import { inVizag } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces } from './localPlaces';
 import { routing } from './registry';
@@ -104,6 +105,15 @@ function partlyNames(q: string, l: Landmark): boolean {
 async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
   const asked = norm(name);
   if (!asked) return undefined;
+  // "Near me", "from here": the blue dot, once the person has shown their location on the map.
+  if (/^(my (current )?location|me|here|current location|where i am|my place)$/.test(asked)) {
+    const me = useCityStore.getState().me;
+    if (!me) return undefined;
+    const area = await loadLocalPlaces()
+      .then((p) => p.area(me))
+      .catch(() => undefined);
+    return { label: area ? `your location (${area.name})` : 'your location', location: { lon: me.lon, lat: me.lat }, kind: 'your location' };
+  }
   const q = norm(ALIASES[asked] ?? asked);
   const exactLm = LANDMARKS.find((l) => [l.name, l.shortName, l.id].some((n) => norm(n) === q));
   if (exactLm) return { label: exactLm.name, location: exactLm.location, landmark: exactLm, kind: 'landmark' };
@@ -387,6 +397,29 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
+  where_am_i: {
+    description: 'Where the user is now, from the location they shared on the map (the blue dot): the area, the nearest landmark and bus stop. Use for "where am I", "what is near me".',
+    parameters: { type: 'object', properties: {} },
+    run: async () => {
+      const me = useCityStore.getState().me;
+      if (!me) return failed('The user has not shared their location. Ask them to tap "Show my location" (the target button on the map) and ask again.');
+      if (!inVizag(me.lon, me.lat)) return { outside_visakhapatnam: true, note: 'The user is outside Visakhapatnam; this map and its data cover Vizag only.' };
+      const [schedule, places] = await Promise.all([loadBuses().catch(() => undefined), loadLocalPlaces().catch(() => undefined)]);
+      const area = places?.area(me);
+      const landmark = [...LANDMARKS].sort((a, b) => metresBetween(a.location, me) - metresBetween(b.location, me))[0];
+      const stop = schedule?.places().reduce((best, p) => (metresBetween(p, me) < metresBetween(best, me) ? p : best));
+      useCityStore.getState().flyToMe();
+      return {
+        area: area?.name,
+        nearest_landmark: landmark.name,
+        landmark_metres: Math.round(metresBetween(landmark.location, me)),
+        nearest_bus_stop: stop?.name,
+        bus_stop_metres: stop && Math.round(metresBetween(stop, me)),
+        location_accuracy_metres: Math.round(me.accuracy),
+        shown_on_map: true,
+      };
+    },
+  },
   landmark_info: {
     description: `Verified history, culture and facts about one of the city's 14 landmarks, and opens its panel on the map. Landmarks: ${LANDMARKS.map((l) => l.name).join('; ')}.`,
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'Landmark name' } }, required: ['name'] },
@@ -617,6 +650,9 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'For the nearest ATM, bank, petrol pump, pharmacy, hospital, restaurant, cafe, supermarket, hotel or similar near a place, call find_nearby; give the names and straight-line distances it returns. Its distances are straight-line, not by road.',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
+    useCityStore.getState().me
+      ? 'The user has shared their location (the blue dot). For "near me", "from here" or "to here", pass "my location" as the place to the tools; for "where am I", call where_am_i.'
+      : 'If the user asks "near me", "from here" or "where am I", their location is not shared yet: ask them to tap "Show my location" (the target button on the map), or to name a place.',
     liveNote(),
   ]
     .filter(Boolean)

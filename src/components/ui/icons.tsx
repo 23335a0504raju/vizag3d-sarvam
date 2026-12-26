@@ -38,6 +38,13 @@ export const SearchIcon = icon(
 );
 export const ZoomInIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const ZoomOutIcon = icon(<path d="M5 12h14" />);
+export const LocateIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </>,
+);
 export const OrbitIcon = icon(
   <>
     <ellipse cx="12" cy="12" rx="10" ry="4" />

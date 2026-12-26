@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
+import { locateMe } from '../../services/myLocation';
 import {
   BuildingIcon,
   BusIcon,
@@ -10,6 +11,7 @@ import {
   DiscoverIcon,
   LayersIcon,
   LensIcon,
+  LocateIcon,
   OrbitIcon,
   ResetIcon,
   TourIcon,
@@ -45,6 +47,7 @@ interface Group {
 export function ControlRail() {
   const isExploring = useCityStore((s) => s.isExploring);
   const slotTaken = useCityStore(selectSlotTaken);
+  const meStatus = useCityStore((st) => st.meStatus);
   const flags = useCityStore(
     useShallow((st) => ({
       autoRotate: st.autoRotate,
@@ -155,6 +158,18 @@ export function ControlRail() {
           <ZoomOutIcon />
         </button>
         {tip('Zoom out')}
+      </div>
+      <div className="group relative">
+        <button
+          type="button"
+          aria-label={meStatus === 'finding' ? 'Finding your location' : 'Show my location'}
+          aria-pressed={meStatus === 'on'}
+          onClick={locateMe}
+          className={`${btn(meStatus === 'on')} ${meStatus === 'on' ? '!text-[#1a73e8]' : ''}`}
+        >
+          <LocateIcon className={meStatus === 'finding' ? 'animate-pulse' : undefined} />
+        </button>
+        {tip(meStatus === 'finding' ? 'Finding you…' : 'Show my location')}
       </div>
       {hr}
       {groups.map((g) => {
