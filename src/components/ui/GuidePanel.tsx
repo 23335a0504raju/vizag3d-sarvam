@@ -190,8 +190,9 @@ export function GuidePanel() {
           read at a glance; its × hides the bubble until the next reply. On desktop the launcher stays while the panel is
           open and closes it; on phones the panel is a sheet over it. */}
       <div
-        className={`absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:right-6 md:bottom-6 ${
-          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : ''
+        className={`absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-6 ${
+          // One right-hand class at a time: with both, md:right-6 won and the launcher sat on the card's corner.
+          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : 'md:right-6'
         } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
       >
         {!open && !empty && !sidePanel && preview !== lastReply && (

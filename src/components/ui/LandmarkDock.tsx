@@ -14,6 +14,8 @@ export function LandmarkDock() {
   const night = useCityStore((s) => s.timeOfDay === 'night');
   // Street level has its own caption and, on touch screens, the walking stick where the strip would be.
   const street = useCityStore((s) => s.street);
+  // On desktop the trip plan takes the left side: the strip starts after it.
+  const trip = useCityStore((s) => s.tripOpen);
   const selectedId = useCityStore((s) => s.selectedLandmarkId);
   const hoveredId = useCityStore((s) => s.hoveredLandmarkId);
   const filter = useCityStore((s) => s.categoryFilter);
@@ -26,19 +28,28 @@ export function LandmarkDock() {
 
 
   useEffect(() => {
-    if (!selectedId || !rowRef.current) return;
-    rowRef.current
-      .querySelector<HTMLElement>(`[data-id="${selectedId}"]`)
-      ?.scrollIntoView({ behavior: scrollBehavior(), inline: 'center', block: 'nearest' });
-  }, [selectedId]);
+    const centre = () => {
+      const row = rowRef.current;
+      const item = selectedId ? row?.querySelector<HTMLElement>(`[data-id="${selectedId}"]`) : null;
+      if (!row || !item) return;
+      // Only the strip scrolls: scrollIntoView also scrolled the page's own boxes sideways (the whole app moved 45 px).
+      const left = row.scrollLeft + item.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - item.offsetWidth) / 2;
+      row.scrollTo({ left: Math.max(0, left), behavior: scrollBehavior() });
+    };
+    centre();
+    // The strip narrows beside a card or the trip plan over 700 ms: centre again once it has.
+    const t = window.setTimeout(centre, 750);
+    return () => window.clearTimeout(t);
+  }, [selectedId, slotTaken, trip]);
 
   return (
     <nav
       aria-label="Landmarks"
       inert={!isExploring}
       className={`pointer-events-none absolute inset-x-0 bottom-6 z-[6] flex justify-center px-3 transition-all duration-700 ease-[var(--ease-out-soft)] sm:bottom-7 sm:px-4 ${
-        slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-(--slot-clear)' : 'md:pr-[96px]'
-      } ${isExploring ? 'opacity-100' : 'translate-y-5 opacity-0'} ${hasCard ? 'max-md:invisible' : ''} ${street ? 'invisible opacity-0' : ''}`}
+        // Beside a card the guide's round button sits at the slot's edge: the strip ends before it.
+        slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-[calc(var(--slot-clear)+72px)]' : 'md:pr-[96px]'
+      } ${trip ? 'md:pl-[480px]' : ''} ${isExploring ? 'opacity-100' : 'translate-y-5 opacity-0'} ${hasCard ? 'max-md:invisible' : ''} ${street ? 'invisible opacity-0' : ''}`}
     >
       <div className={`glass-nav ${night ? 'glass-nav-night' : ''} max-w-full rounded-[16px] p-1 ${isExploring ? 'pointer-events-auto' : ''}`}>
         <div ref={rowRef} className="no-scrollbar flex snap-x gap-0.5 overflow-x-auto">

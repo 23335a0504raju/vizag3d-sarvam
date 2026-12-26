@@ -4,7 +4,7 @@ import { getLandmark } from '../../data/landmarks';
 import { BUS_TYPE_COLORS } from '../../geo/busColors';
 import { formatClock, loadBuses, type BusSchedule } from '../../services/buses';
 import type { TripPlan, TripStop } from '../../services/tripPlan';
-import { useCityStore } from '../../store/useCityStore';
+import { selectSheetOpen, useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { JourneySteps } from './GuideJourney';
 import { BusIcon, CloseIcon, WalkIcon } from './icons';
@@ -16,6 +16,12 @@ const hours = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60
  * get to each one. Places, order and suggested times are Sarvam 105B's; bus numbers and times are the published
  * timetable's. On a wide screen it sits on the left, beside the guide; on a phone it is a sheet.
  */
+/** On a phone the plan is a full sheet over the map, so what a button shows would happen under it: the sheet steps
+ * aside first (the plan is kept; the card under the guide's answer opens it again). */
+function stepAside(plan: TripPlan | null) {
+  if (!window.matchMedia('(min-width: 768px)').matches) useCityStore.getState().setTrip(plan, false);
+}
+
 export function TripPanel() {
   const plan = useCityStore((s) => s.tripPlan);
   const open = useCityStore((s) => s.tripOpen && s.isExploring);
@@ -27,6 +33,12 @@ export function TripPanel() {
   useEffect(() => {
     if (open) loadBuses().then(setSchedule, () => undefined);
   }, [open]);
+  // A card opened from search or the map while the plan is up: on a phone it would open under the plan's sheet.
+  const sheetOpen = useCityStore(selectSheetOpen);
+  useEffect(() => {
+    if (open && sheetOpen) stepAside(plan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheetOpen]);
   // A new plan starts on day 1.
   useEffect(() => setDay(0), [plan?.id]);
   // Each day shown is framed on the map: where the day starts and its places.
@@ -39,6 +51,7 @@ export function TripPanel() {
   }, [open, plan, day]);
 
   const close = () => useCityStore.getState().setTrip(plan, false);
+  const aside = () => stepAside(plan);
   const d = plan?.days[day];
 
   return (
@@ -108,6 +121,7 @@ export function TripPanel() {
               type="button"
               onClick={() => {
                 if (!d) return;
+                aside();
                 useCityStore.getState().fitPoints([plan.start.location, ...d.stops.map((s) => getLandmark(s.landmark)!.location)]);
               }}
               className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-deep"
@@ -188,10 +202,16 @@ function StopRow({ stop: s, index, plan, schedule }: { stop: TripStop; index: nu
           {s.why}
         </p>
         <div className="flex gap-1 border-t border-ink/[0.06] px-2 py-1.5">
-          <button type="button" onClick={() => useCityStore.getState().selectLandmark(l.id, { card: false })} className="h-8 rounded-full px-3 text-[12px] font-semibold text-primary hover:bg-primary/[0.08]">
+          <button type="button" onClick={() => {
+              stepAside(plan);
+              useCityStore.getState().selectLandmark(l.id, { card: false });
+            }} className="h-8 rounded-full px-3 text-[12px] font-semibold text-primary hover:bg-primary/[0.08]">
             Show on map
           </button>
-          <button type="button" onClick={() => useCityStore.getState().selectLandmark(l.id)} className="h-8 rounded-full px-3 text-[12px] font-semibold text-ink/70 hover:bg-ink/[0.06]">
+          <button type="button" onClick={() => {
+              stepAside(plan);
+              useCityStore.getState().selectLandmark(l.id);
+            }} className="h-8 rounded-full px-3 text-[12px] font-semibold text-ink/70 hover:bg-ink/[0.06]">
             Its story
           </button>
         </div>
