@@ -49,7 +49,8 @@ export function PlanTab({ schedule, minute, onPicked }: { schedule: BusSchedule;
   const ab = useMemo(() => {
     if (!from?.at || !to?.at) return undefined;
     const stops = [...schedule.stops, ...(mapped?.stops ?? [])];
-    return { from: endAt(from.label, from.at, stops), to: endAt(to.label, to.at, stops) };
+    // Each end also counts the stops named after it nearby ("MVP Colony" the stop, and "MVP", "MVP Colony Bus Stop").
+    return { from: endAt(from.label, from.at, stops, { area: from.label }), to: endAt(to.label, to.at, stops, { area: to.label }) };
   }, [from, to, schedule, mapped]);
 
   const result = useMemo(() => (timetable && from && to ? plan(timetable, schedule, from, to, Math.floor(minute)) : undefined), [timetable, schedule, from, to, Math.floor(minute / 5)]); // eslint-disable-line react-hooks/exhaustive-deps

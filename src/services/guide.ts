@@ -3,7 +3,7 @@ import { useCityStore, withGuideKept, type RouteEnd } from '../store/useCityStor
 import type { Landmark, LonLat } from '../types';
 import { inVizag } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
-import { loadLocalPlaces } from './localPlaces';
+import { loadLocalPlaces, sound } from './localPlaces';
 import { routing } from './registry';
 import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
@@ -75,6 +75,14 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
  */
 const ALIASES: Record<string, string> = {
   complex: 'RTC Complex',
+  // "Station" alone found "Wireless Station"; in Vizag it is the railway station.
+  station: 'Railway Station',
+  'the station': 'Railway Station',
+  'railway station': 'Railway Station',
+  'vizag station': 'Railway Station',
+  'vizag railway station': 'Railway Station',
+  'visakhapatnam railway station': 'Railway Station',
+  'train station': 'Railway Station',
   'bus complex': 'RTC Complex',
   'rtc bus stand': 'RTC Complex',
   'dwaraka bus station': 'RTC Complex',
@@ -122,6 +130,11 @@ async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resol
   if (exactLm) return { label: exactLm.name, location: exactLm.location, landmark: exactLm, kind: 'landmark' };
   const exactStop = schedule?.places().find((p) => norm(p.name) === q);
   if (exactStop) return { label: exactStop.name, location: exactStop, stop: exactStop, kind: 'bus stop' };
+  // "Jagadamba Centre", "Gurudwara Junction": the stop of the bare name. The place index found "Jagadamba Fast Food
+  // Centre", 5 km away, and the guide sent people to Marripalem.
+  const bareQ = q.replace(/ (junction|jn|centre|center|circle|area|bus stop|bus stand|stop)$/, '');
+  const bareStop = bareQ !== q && bareQ ? schedule?.places().find((p) => norm(p.name) === bareQ) : undefined;
+  if (bareStop) return { label: bareStop.name, location: bareStop, stop: bareStop, kind: 'bus stop' };
   const lm = LANDMARKS.find((l) => partlyNames(q, l));
   if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
   try {
@@ -136,6 +149,39 @@ async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resol
   }
   const stop = schedule?.searchStops(name)[0];
   if (stop) return { label: stop.name, location: stop, stop, kind: 'bus stop' };
+  return nearlyNamed(q, schedule);
+}
+
+/** Edit distance between two short strings. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/**
+ * Last try, a name spelled a letter off: asked in Telugu for "ఊర్వశి", the model passed "Urvasri", and the guide said
+ * it could not find Urvasi. Landmarks first, then timetable stops, then OSM-mapped stops; one letter off, two in a long
+ * name. Reached only where every other search found nothing.
+ */
+async function nearlyNamed(q: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
+  const key = sound(q.replace(/ (junction|jn|centre|center|circle|area|bus stop|bus stand|stop|theatre|theater)$/, '')).replace(/ /g, '');
+  if (key.length < 5) return undefined;
+  const allowed = key.length >= 9 ? 2 : 1;
+  const close = (n: string) => {
+    const k = sound(n).replace(/ /g, '');
+    return Math.abs(k.length - key.length) <= allowed && editDistance(k, key) <= allowed;
+  };
+  const lm = LANDMARKS.find((l) => [l.name, l.shortName].some((n) => n && close(n)));
+  if (lm) return { label: lm.name, location: lm.location, landmark: lm, kind: 'landmark' };
+  const st = schedule?.places().find((p) => close(p.name));
+  if (st) return { label: st.name, location: st, stop: st, kind: 'bus stop' };
+  const mapped = (await loadMappedBuses().catch(() => undefined))?.stops.find((p) => close(p.name));
+  if (mapped) return { label: mapped.name, location: { lon: mapped.lon, lat: mapped.lat }, kind: 'bus stop' };
   return undefined;
 }
 
@@ -175,7 +221,10 @@ async function abEndFor(p: Resolved, asked: string, schedule: BusSchedule): Prom
   const keys = [...new Set([asked, p.label].flatMap((t) => [norm(t), bare(t)]).filter(Boolean))];
   const near = (k: string) => stops.filter((s) => norm(s.name) === k && metresBetween(s, p.location) < 1500).sort((x, y) => metresBetween(x, p.location) - metresBetween(y, p.location));
   const named = keys.map(near).find((list) => list.length) ?? [];
-  const end = endAt(named[0]?.name ?? p.label, named[0] ?? p.location, stops);
+  // The other stops of that name nearby count too: "MVP Colony" is also one timetable stop, but the suburb's buses
+  // stop at "MVP Colony Bus Stop" and "MVP" (1 bus from the one stop to the railway station, 15 from its stops).
+  const area = named[0]?.name ?? (ALIASES[norm(asked)] ?? asked);
+  const end = endAt(named[0]?.name ?? p.label, named[0] ?? p.location, stops, { area });
   return named.length ? { label: end.label, points: [...end.points, { lon: p.location.lon, lat: p.location.lat }] } : end;
 }
 
@@ -189,7 +238,8 @@ const describeAb = (o: AbOption) => ({
   ...(o.near ? { walk_after_m: o.walkOut } : {}),
   ...(o.walkIn > 60 ? { walk_to_board_m: o.walkIn } : {}),
   ride_min: o.rideMin,
-  next_at_board_about: o.next.map((m) => formatClock(m)),
+  // Tomorrow's times marked: a 3-a-day bus at 15:02 listed 19:40, 08:00, 12:50, and the answer said "next around 12:50".
+  next_at_board_about: o.next.map((m) => (m >= 1440 ? `${formatClock(m - 1440)} tomorrow` : formatClock(m))),
   ...(o.every ? { every_min_about: o.every } : {}),
   ...(o.live.length ? { live_on_the_way: o.live.length } : {}),
 });
@@ -283,7 +333,7 @@ const TOOLS: Record<string, Tool> = {
       type: 'object',
       properties: {
         from: { type: 'string', description: 'Start: a place, area, landmark or bus stop name in English, e.g. "Gajuwaka"' },
-        to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda". In Vizag "Complex" means RTC Complex, the main bus station.' },
+        to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda". In Vizag "Complex" means RTC Complex, the main bus station. "Railway station" or "station" is Visakhapatnam Railway Station, which is not RTC Complex. Pass the places the user named; never swap one for another.' },
         leave_at: { type: 'string', description: 'Optional departure time, 24-hour "HH:MM" IST; omit for now' },
       },
       required: ['from', 'to'],
@@ -352,16 +402,29 @@ const TOOLS: Record<string, Tool> = {
               all_buses_a_to_b: {
                 count_direct: abDirect.length,
                 count_with_walk_at_end: ab.length - abDirect.length,
-                // The ones with a number on the bus first: that is what people look for at the stop.
-                buses: [...ab.filter((o) => o.number), ...ab.filter((o) => !o.number)].slice(0, 12).map(describeAb),
-                note: 'Every timetabled route whose road path passes the start and then the end. Name the numbered buses first. Times at the boarding point are about (worked out between timing points). The panel lists them all and draws the first one\'s stretch on the map.',
+                // The numbers on the bus are what people look for at the stop: with three or more of them, only those
+                // (a Hindi answer once read out a dozen route codes such as AB01 and KM02, which no bus shows).
+                ...(() => {
+                  const numbered = ab.filter((o) => o.number);
+                  const list = numbered.length >= 3 ? numbered.slice(0, 10) : [...numbered, ...ab.filter((o) => !o.number)].slice(0, 8);
+                  return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
+                })(),
+                drawn_on_map: ab[0].number || ab[0].code,
+                note: 'Every timetabled route whose road path passes the start and then the end. Name the bus drawn_on_map first (the map shows its stretch), then one or two others, the soonest first, not the whole list. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
               },
             }
           : {}),
-        direct: direct.map((j, i) => withLive(j, i)),
-        with_one_change: change.map((j, i) => withLive(j, direct.length + i)),
-        note:
-          direct.length || change.length
+        // With direct buses from A to B, the timed stop-to-stop trips stay in the panel only: given both, answers mixed
+        // them ("bus 99 from Convent", "BM06 and AB01", a 28-minute ride where the list said 40).
+        ...(abDirect.length
+          ? {}
+          : {
+              direct: direct.map((j, i) => withLive(j, i)),
+              with_one_change: change.map((j, i) => withLive(j, direct.length + i)),
+            }),
+        note: abDirect.length
+          ? 'Answer from all_buses_a_to_b. Walks are straight-line estimates.'
+          : direct.length || change.length
             ? 'Times are the published timetable; live_bus_coming, where given, is a bus of that route on live GPS now, which may not be the timetabled trip. Walks are straight-line estimates. The panel shows each trip step by step.'
             : 'No bus in the next four hours, even with one change.',
       };

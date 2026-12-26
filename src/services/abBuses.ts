@@ -216,7 +216,8 @@ export function busesAtoB(
       Math.round((x.walkIn + x.walkOut) / 150) - Math.round((y.walkIn + y.walkOut) / 150) ||
       Number(y.live.length > 0) - Number(x.live.length > 0) ||
       Number(!x.number) - Number(!y.number) ||
-      soonest(x) - soonest(y),
+      soonest(x) - soonest(y) ||
+      y.perDay - x.perDay,
   );
 }
 
@@ -254,9 +255,28 @@ function liveOnTheWay(opt: { code: string; name: string }, from: AbEnd, routes?:
 }
 
 /** A place and the stop points that share its name nearby (both sides of the road), as one end. */
-export function endAt(label: string, at: { lon: number; lat: number }, stops: { lon: number; lat: number; name: string }[] = []): AbEnd {
+export function endAt(label: string, at: { lon: number; lat: number }, stops: { lon: number; lat: number; name: string }[] = [], opts: { area?: string } = {}): AbEnd {
   const key = (s: string) => s.toLowerCase().replace(/\b(bus\s*stop|bus\s*stand|junction|jn|theat(er|re))\b|[^a-z0-9]/g, '');
   const k = key(label);
   const same = k ? stops.filter((s) => key(s.name) === k && metresBetween(s, at) < 400) : [];
-  return { label, points: [at, ...same.map(({ lon, lat }) => ({ lon, lat }))] };
+  // An area, a landmark or a named place, not one stop: its stops are spread out ("MVP Colony", "MVP", "MVP Colony
+  // Bus Stop" lie 1 km apart, and only one bus passed 400 m from the suburb's middle; 15 pass its stops).
+  const words = opts.area ? distinctive(opts.area) : [];
+  const area = words.length ? stops.filter((s) => metresBetween(s, at) < AREA_M && words.some((w) => w.test(s.name))) : [];
+  const seen = new Set<string>();
+  const points = [at, ...same, ...area].map(({ lon, lat }) => ({ lon, lat })).filter((p) => !seen.has(`${p.lon},${p.lat}`) && seen.add(`${p.lon},${p.lat}`));
+  return { label, points };
+}
+
+/** How far from an area's point its named stops may be (m). */
+const AREA_M = 1500;
+/** Words that name no place on their own ("New Gajuwaka", "MVP Colony", "Railway Station"). */
+const COMMON = new Set(['new', 'old', 'sri', 'the', 'main', 'road', 'colony', 'nagar', 'beach', 'station', 'junction', 'jn', 'centre', 'center', 'circle', 'area', 'bus', 'stop', 'stand', 'complex', 'park', 'temple', 'theatre', 'theater', 'hill', 'hills', 'gate', 'cross', 'x', 'up', 'down', 'south', 'north', 'east', 'west', 'big', 'small', 'near', 'opp', 'and', 'of',
+  // A stop sharing only one of these is another place ("Railway Newcolony" is 1 km from the railway station).
+  'railway', 'rtc', 'apsrtc', 'market', 'hospital', 'school', 'college', 'university', 'office', 'post', 'police', 'church', 'mosque', 'masjid', 'bazar', 'bazaar', 'depot', 'gate', 'layout', 'peta', 'palem', 'puram']);
+/** The whole name and each of its uncommon words, as whole-word patterns. */
+function distinctive(name: string): RegExp[] {
+  const words = name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const keep = [words.join(' '), ...words.filter((w) => w.length >= 3 && !COMMON.has(w))].filter((w, i, all) => w && all.indexOf(w) === i);
+  return keep.map((w) => new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i'));
 }
