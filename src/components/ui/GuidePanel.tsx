@@ -81,6 +81,8 @@ export function GuidePanel() {
   const sheetOpen = useCityStore(selectSheetOpen);
   // On a phone the bus sheet fills the bottom left; the launcher shrinks to its orb in the column beside it.
   const busSheet = useCityStore((s) => s.busesOn && s.isExploring && !(s.control && !s.busSheet));
+  // Discover and Map data reach down to the launcher: its reply bubble would cover their last rows.
+  const sidePanel = useCityStore((s) => s.isExploring && (s.discoverOpen || s.dataPanelOpen));
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -192,7 +194,7 @@ export function GuidePanel() {
           sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : ''
         } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
       >
-        {!open && !empty && preview !== lastReply && (
+        {!open && !empty && !sidePanel && preview !== lastReply && (
           <div
             className={`glass relative mb-1.5 flex max-w-[min(280px,calc(100vw-110px))] md:mb-0 md:max-w-[300px] items-start gap-1 rounded-2xl rounded-br-md py-2 pr-1.5 pl-3 shadow-[0_14px_32px_-12px_rgba(16,42,72,0.45)] ${
               sheetOpen || busSheet ? 'max-md:hidden' : ''

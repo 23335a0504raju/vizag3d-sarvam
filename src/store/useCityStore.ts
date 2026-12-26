@@ -150,6 +150,8 @@ interface CityState {
   setWalkPad: (pad: { x: number; y: number; run: boolean } | null) => void;
   /** Control Room: the holographic city at night with live bus data. */
   control: boolean;
+  /** Whether the buses were on when the Control Room was entered: leaving it turns them back off if it turned them on. */
+  busesBeforeControl: boolean;
   /** Control Room: colour the hologram by population density (otherwise plain cyan). */
   controlPop: boolean;
   toggleControlPop: () => void;
@@ -390,13 +392,22 @@ export const useCityStore = create<CityState>((set, get) => ({
   walkPad: null,
   setWalkPad: (walkPad) => set({ walkPad }),
   control: false,
+  busesBeforeControl: false,
   controlPop: true,
   toggleControlPop: () => set((s) => ({ controlPop: !s.controlPop })),
   toggleTour: () =>
     set((s) => (s.tour ? { tour: false, tourStop: null } : { tour: true, street: false, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
   setTourStop: (tourStop) => set({ tourStop }),
   toggleStreet: () => set((s) => (s.street ? { street: false, walkPad: null } : { street: true, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null })),
-  toggleControl: () => set((s) => (s.control ? { control: false, busSheet: true } : { control: true, busesOn: true, busSheet: false, timeOfDay: s.timeOfDay === 'morning' ? 'sunset' : s.timeOfDay })),
+  toggleControl: () =>
+    set((s) =>
+      s.control
+        ? // Leaving: buses the Control Room turned on go off again, unless their panel was opened meanwhile.
+          s.busesBeforeControl || s.busSheet
+          ? { control: false, busSheet: true }
+          : { control: false, busSheet: true, busesOn: false }
+        : { control: true, busesBeforeControl: s.busesOn, busesOn: true, busSheet: false, timeOfDay: s.timeOfDay === 'morning' ? 'sunset' : s.timeOfDay },
+    ),
 
   toggleOutlines: () => set((s) => ({ outlines: !s.outlines })),
 

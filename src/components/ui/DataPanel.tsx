@@ -55,7 +55,7 @@ export function DataPanel() {
       data-panel
       role="dialog"
       aria-label="Map data"
-      className={`glass-dark thin-scrollbar outline-none absolute top-[84px] right-2.5 bottom-[104px] z-[21] w-[min(360px,calc(100%-20px))] animate-[pop_0.25s_var(--ease-out-soft)] overflow-y-auto rounded-[24px] p-4 md:top-[96px]  md:bottom-auto md:max-h-[calc(100%-190px)] ${
+      className={`glass-dark thin-scrollbar outline-none absolute top-[84px] right-[72px] bottom-[104px] left-2.5 z-[21] md:left-auto md:w-[min(360px,calc(100%-20px))] animate-[pop_0.25s_var(--ease-out-soft)] overflow-y-auto rounded-[24px] p-4 md:top-[96px]  md:bottom-auto md:max-h-[calc(100%-190px)] ${
         slotTaken ? 'md:right-[calc(var(--slot-clear)+64px)]' : 'md:right-[84px]'
       }`}
     >

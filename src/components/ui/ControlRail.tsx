@@ -131,6 +131,7 @@ export function ControlRail() {
       {text}
     </span>
   );
+  // While a menu is open the rail sits above the Discover and Map data panels, which its menu would otherwise open under.
   const hr = <hr className="mx-2 my-[3px] h-px border-0 bg-ink/[0.08]" />;
 
   return (
@@ -138,7 +139,7 @@ export function ControlRail() {
       ref={ref}
       aria-hidden={!isExploring}
       inert={!isExploring}
-      className={`glass absolute right-2.5 bottom-[136px] z-[6] flex flex-col gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
+      className={`glass absolute right-2.5 bottom-[136px] ${openId ? 'z-[23]' : 'z-[6]'} flex flex-col gap-0.5 rounded-[18px] p-[5px] transition-all duration-700 ease-[var(--ease-out-soft)] md:top-1/2 md:bottom-auto md:-translate-y-1/2 ${
         slotTaken ? 'max-md:pointer-events-none max-md:opacity-0 md:right-(--slot-clear)' : 'md:right-6'
       } ${isExploring ? 'opacity-100' : 'pointer-events-none translate-x-4 opacity-0'}`}
     >
