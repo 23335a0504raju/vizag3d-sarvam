@@ -19,9 +19,9 @@ export function BusPanel() {
   const on = useCityStore((s) => s.busesOn);
   const isExploring = useCityStore((s) => s.isExploring);
   const isDrawerOpen = useCityStore((s) => s.isDrawerOpen);
-  // The Control Room turns the buses on for the map; on a phone its own panel carries the bus figures, so the
-  // sheet stays out of the way until the bus button is pressed.
-  const folded = useCityStore((s) => s.control && !s.busSheet);
+  // Closed with its × (or folded by the Control Room) the panel is hidden and the buses stay on the map; the rail's
+  // bus button brings it back, and pressed again turns the buses off.
+  const folded = useCityStore((s) => !s.busSheet);
   const offset = useCityStore((s) => s.busOffset);
   const speed = useCityStore((s) => s.busSpeed);
   const route = useCityStore((s) => s.busRoute);
@@ -30,7 +30,7 @@ export function BusPanel() {
   const liveStatus = useCityStore((s) => s.liveStatus);
   // With no live bus the panel says so plainly: every bus drawn is then a timetable position (never "0 live").
   const liveWords = liveStatusText(liveStatus, live);
-  const { toggleBuses, setBusOffset, setBusSpeed, busNow, selectBusRoute } = useCityStore.getState();
+  const { closeBusSheet, setBusOffset, setBusSpeed, busNow, selectBusRoute } = useCityStore.getState();
 
   const [schedule, setSchedule] = useState<BusSchedule>();
   const [mapped, setMapped] = useState<MappedBuses>();
@@ -115,7 +115,7 @@ export function BusPanel() {
         <h3 className="font-display text-[18px] font-medium">
           City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{live ? 'Live + timetable' : 'Timetable'}</span>
         </h3>
-        <button type="button" onClick={toggleBuses} aria-label="Hide buses" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
+        <button type="button" onClick={closeBusSheet} aria-label="Close the bus panel (buses stay on the map)" title="Close (buses stay on)" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
       </div>

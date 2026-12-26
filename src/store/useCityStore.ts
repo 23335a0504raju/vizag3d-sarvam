@@ -203,6 +203,8 @@ interface CityState {
   toggleTrees: () => void;
   setDataPanelOpen: (open: boolean) => void;
   toggleBuses: () => void;
+  /** Closes the bus panel and keeps the buses on the map (the rail's bus button brings the panel back). */
+  closeBusSheet: () => void;
   setBusOffset: (minutes: number) => void;
   /** Change the playback speed without moving the clock. */
   setBusSpeed: (speed: number) => void;
@@ -459,12 +461,13 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleBuses: () => {
     setPlayback(1);
     set((s) =>
-      // In the Control Room the buses are already on with their panel folded away: the button shows it.
-      s.busesOn && !s.busSheet && s.control
+      // With the buses on and their panel closed (or folded by the Control Room), the button shows the panel again.
+      s.busesOn && !s.busSheet
         ? { busSheet: true }
         : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, busOffset: 0, busSpeed: 1 },
     );
   },
+  closeBusSheet: () => set({ busSheet: false }),
   setBusOffset: (busOffset) => set({ busOffset }),
   setBusSpeed: (busSpeed) =>
     set((s) => {

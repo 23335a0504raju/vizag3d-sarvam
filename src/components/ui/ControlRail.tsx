@@ -59,6 +59,7 @@ export function ControlRail() {
       dataPanelOpen: st.dataPanelOpen,
       buildingData: st.buildingData,
       busesOn: st.busesOn,
+      busSheet: st.busSheet,
     })),
   );
   // Actions never change; reading them once keeps the rail out of unrelated store updates (the camera moves often).
@@ -229,10 +230,10 @@ export function ControlRail() {
       })}
       {hr}
       <div className="group relative">
-        <button type="button" aria-label="City buses" aria-pressed={s.busesOn} onClick={s.toggleBuses} className={btn(s.busesOn)}>
+        <button type="button" aria-label={!s.busesOn ? 'City buses' : s.busSheet ? 'Turn city buses off' : 'Show the bus panel'} aria-pressed={s.busesOn} onClick={s.toggleBuses} className={btn(s.busesOn)}>
           <BusIcon />
         </button>
-        {tip(s.busesOn ? 'City buses: on' : 'City buses')}
+        {tip(!s.busesOn ? 'City buses' : s.busSheet ? 'City buses: on (press to turn off)' : 'Show the bus panel')}
       </div>
     </div>
   );

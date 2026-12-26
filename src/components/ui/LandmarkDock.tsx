@@ -10,7 +10,7 @@ export function LandmarkDock() {
   const isExploring = useCityStore((s) => s.isExploring);
   const slotTaken = useCityStore(selectSlotTaken);
   // On phones a card takes the strip's place, so the two don't stack up over the map.
-  const hasCard = useCityStore((s) => s.busesOn || s.place !== null || s.pickedBuilding !== null);
+  const hasCard = useCityStore((s) => (s.busesOn && s.busSheet) || s.place !== null || s.pickedBuilding !== null);
   const night = useCityStore((s) => s.timeOfDay === 'night');
   // Street level has its own caption and, on touch screens, the walking stick where the strip would be.
   const street = useCityStore((s) => s.street);

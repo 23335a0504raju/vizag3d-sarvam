@@ -19,7 +19,8 @@ export function MapCards() {
   const setPicked = useCityStore((s) => s.setPickedBuilding);
   const isDrawerOpen = useCityStore((s) => s.isDrawerOpen);
   const isExploring = useCityStore((s) => s.isExploring);
-  const busesOn = useCityStore((s) => s.busesOn);
+  // The bus panel's place on the left: only while it is shown (closed, the buses stay on but take no room).
+  const busesOn = useCityStore((s) => s.busesOn && s.busSheet);
   const elevationM = useElevation(place?.location);
   // On a phone the directions stay folded until asked for, so the card stays small.
   const [directions, setDirections] = useState(false);
