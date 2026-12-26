@@ -7,6 +7,7 @@ import {
   LabelCollection,
   LabelStyle,
   PointPrimitiveCollection,
+  PrimitiveCollection,
   VerticalOrigin,
   type CesiumWidget,
   type Label,
@@ -34,10 +35,27 @@ interface Entry {
   position: Cartesian3;
   label: Label;
   dot?: PointPrimitive;
+  /** The map square whose collections hold this name. */
+  cell: Cell;
   /** Text box at scale 1 (px). */
   w: number;
   h: number;
 }
+
+/**
+ * The names of one map square, in collections of their own. One collection of all 5,021 names was rewritten whole
+ * (every glyph, about 50,000) whenever a few names came or went while the map moved: 17 ms of every frame on a slow
+ * phone, the most of any one thing. Now only a square whose names change is rewritten, and a square with none on
+ * screen is switched off and costs nothing.
+ */
+interface Cell {
+  labels: LabelCollection;
+  dots: PointPrimitiveCollection;
+  shown: number;
+}
+
+/** A map square's side, in degrees (about 1.6 km). */
+const CELL_DEG = 0.015;
 
 interface PlacesFile {
   kinds: string[];
@@ -165,8 +183,9 @@ const M_LAT = 110_574;
 const M_LON = 111_320 * Math.cos((17.72 * Math.PI) / 180);
 
 export class MapLabels {
-  private readonly labels: LabelCollection;
-  private readonly dots: PointPrimitiveCollection;
+  /** Every square's collections; switched off as a whole when the names are. */
+  private readonly root: PrimitiveCollection;
+  private readonly cells = new Map<string, Cell>();
   private entries: Entry[] = [];
   private visible = false;
   private night = false;
@@ -188,11 +207,8 @@ export class MapLabels {
     private readonly occupied: () => Cartesian3[],
   ) {
     const { scene } = widget;
-    // Drawn after the tilt-shift blur, as the landmark labels, so names stay sharp.
-    this.dots = scene.primitives.add(drawAfterPostProcess(new PointPrimitiveCollection()));
-    this.labels = scene.primitives.add(drawAfterPostProcess(new LabelCollection()));
-    this.dots.show = false;
-    this.labels.show = false;
+    this.root = scene.primitives.add(new PrimitiveCollection());
+    this.root.show = false;
     this.removeListener = scene.postRender.addEventListener(() => this.onFrame());
   }
 
@@ -200,8 +216,7 @@ export class MapLabels {
   setVisible(on: boolean) {
     this.visible = on;
     if (on) void (this.loaded ??= this.load().catch((e) => console.warn('[vizag] map labels', e)));
-    this.labels.show = on;
-    this.dots.show = on;
+    this.root.show = on;
     this.lastHeading = NaN; // place again at once
     this.widget.scene.requestRender();
   }
@@ -275,11 +290,29 @@ export class MapLabels {
     this.widget.scene.requestRender();
   }
 
+  /** The square a point lies in, made on first use. */
+  private cellAt(position: Cartesian3): Cell {
+    const c = this.widget.scene.globe.ellipsoid.cartesianToCartographic(position);
+    const key = `${Math.floor((c.longitude * 180) / Math.PI / CELL_DEG)}:${Math.floor((c.latitude * 180) / Math.PI / CELL_DEG)}`;
+    let cell = this.cells.get(key);
+    if (!cell) {
+      // Drawn after the tilt-shift blur, as the landmark labels, so names stay sharp; dots under their names.
+      const dots = this.root.add(drawAfterPostProcess(new PointPrimitiveCollection())) as PointPrimitiveCollection;
+      const labels = this.root.add(drawAfterPostProcess(new LabelCollection())) as LabelCollection;
+      dots.show = false;
+      labels.show = false;
+      cell = { labels, dots, shown: 0 };
+      this.cells.set(key, cell);
+    }
+    return cell;
+  }
+
   private add(o: { tier: Tier; priority: number; far: number; position: Cartesian3; text: string; font: string; group?: keyof typeof GROUP }) {
     if (this.measure) this.measure.font = o.font;
     const textW = this.measure ? this.measure.measureText(o.text).width : o.text.length * 6.5;
     const dotted = o.tier === 'poi';
-    const label = this.labels.add({
+    const cell = this.cellAt(o.position);
+    const label = cell.labels.add({
       position: o.position,
       text: o.text,
       font: o.font,
@@ -291,8 +324,8 @@ export class MapLabels {
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       show: false,
     });
-    const dot = dotted ? this.dots.add({ position: o.position, pixelSize: 7, outlineWidth: 1.5, disableDepthTestDistance: Number.POSITIVE_INFINITY, show: false }) : undefined;
-    const e: Entry = { tier: o.tier, priority: o.priority, far: o.far, position: o.position, label, dot, w: textW + (dotted ? 12 : 0) + 6 + (o.tier === 'road' ? ROAD_PAD * 2 : 0), h: 16 };
+    const dot = dotted ? cell.dots.add({ position: o.position, pixelSize: 7, outlineWidth: 1.5, disableDepthTestDistance: Number.POSITIVE_INFINITY, show: false }) : undefined;
+    const e: Entry = { tier: o.tier, priority: o.priority, far: o.far, position: o.position, label, dot, cell, w: textW + (dotted ? 12 : 0) + 6 + (o.tier === 'road' ? ROAD_PAD * 2 : 0), h: 16 };
     (e as Entry & { group?: string }).group = o.group;
     this.paint(e);
     this.entries.push(e);
@@ -360,6 +393,7 @@ export class MapLabels {
       if (s) boxes.push(s.x - 60, s.y - 72, s.x + 60, s.y + 4);
     }
     let changed = false;
+    for (const cell of this.cells.values()) cell.shown = 0;
     for (const e of this.entries) {
       let show = false;
       const d = Cartesian3.distance(cam.positionWC, e.position);
@@ -377,9 +411,18 @@ export class MapLabels {
           }
         }
       }
+      if (show) e.cell.shown++;
       if (e.label.show !== show) {
         e.label.show = show;
         if (e.dot) e.dot.show = show;
+        changed = true;
+      }
+    }
+    for (const cell of this.cells.values()) {
+      const on = cell.shown > 0;
+      if (cell.labels.show !== on) {
+        cell.labels.show = on;
+        cell.dots.show = on;
         changed = true;
       }
     }
@@ -390,8 +433,7 @@ export class MapLabels {
     window.clearTimeout(this.timer);
     this.removeListener();
     if (this.widget.isDestroyed()) return;
-    this.widget.scene.primitives.remove(this.labels);
-    this.widget.scene.primitives.remove(this.dots);
+    this.widget.scene.primitives.remove(this.root);
   }
 }
 

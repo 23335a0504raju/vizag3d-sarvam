@@ -507,8 +507,8 @@ export class GeoEngine {
 
   /**
    * Low-power devices render at CSS pixels (useBrowserRecommendedResolution). On a dense screen, start at 1.5x
-   * that instead (2.25x the pixels), and watch frames drawn back to back (the camera moving): if their median
-   * is over 40 ms (under 25 fps), go back to CSS pixels for the rest of the visit.
+   * that instead (2.25x the pixels), and keep watching frames drawn back to back (the camera moving), 40 at a time:
+   * once their median is over 40 ms (under 25 fps), go back to CSS pixels for the rest of the visit.
    */
   private sharpenIfFast() {
     const { scene } = this.widget;
@@ -522,10 +522,13 @@ export class GeoEngine {
       // Only frames drawn back to back count; an idle scene renders on demand.
       if (gap > 250) return;
       gaps.push(gap);
-      if (gaps.length < 90) return;
-      off();
-      gaps.sort((a, b) => a - b);
-      if (gaps[gaps.length >> 1] > 40) {
+      // 40 moving frames are enough to tell: at 90 a slow phone lagged for several seconds before it eased off.
+      if (gaps.length < 40) return;
+      const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+      // Fast enough: keep watching. The opening flight ran fast, then with buses on a phone panned at 10 fps.
+      gaps.length = 0;
+      if (median > 40) {
+        off();
         this.widget.resolutionScale = 1;
         scene.requestRender();
       }

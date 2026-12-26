@@ -15,6 +15,8 @@ import { liveStatusText } from '../../services/liveBuses';
  * City buses: the time shown and a searchable route list. Picking a route opens RouteSheet.tsx. The list comes
  * from the timetable; the map also shows live GPS buses (geo/liveBusLayer.ts), and the panel says which is which.
  */
+const FIRST_ROWS = 40;
+
 export function BusPanel() {
   const on = useCityStore((s) => s.busesOn);
   const isExploring = useCityStore((s) => s.isExploring);
@@ -39,6 +41,8 @@ export function BusPanel() {
   const [failed, setFailed] = useState(false);
   const retry = useCityStore((s) => s.retry);
   const [query, setQuery] = useState('');
+  // The first rows only, until asked: all 243 at once held a slow phone for over a second when the panel opened.
+  const [allRows, setAllRows] = useState(false);
   const [near, setNear] = useState<{ busy?: boolean; error?: string; stops?: { id: number; name: string; metres: number }[] }>();
   const [tab, setTab] = useState<'live' | 'routes' | 'plan'>('routes');
   // On a wider screen the panel opens small (the clock and a way in); its lists drop down on demand.
@@ -274,7 +278,7 @@ export function BusPanel() {
         className="mt-2 w-full rounded-xl border border-ink/15 bg-card px-3 py-1.5 text-[13px] max-md:min-h-10 md:group-data-[mini=true]/sheet:hidden"
       />
       <ul className="thin-scrollbar mt-1.5 min-h-[72px] max-md:min-h-[120px] flex-1 overflow-y-auto max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
-        {list.map((r) => (
+        {(allRows ? list : list.slice(0, FIRST_ROWS)).map((r) => (
           <li key={r.id}>
             <button
               type="button"
@@ -300,6 +304,13 @@ export function BusPanel() {
             </button>
           </li>
         ))}
+        {!allRows && list.length > FIRST_ROWS && (
+          <li>
+            <button type="button" onClick={() => setAllRows(true)} className="w-full rounded-lg px-2 py-2 text-left text-[12.5px] font-semibold text-primary hover:bg-primary/10 max-md:min-h-10">
+              Show all {list.length} routes
+            </button>
+          </li>
+        )}
         {schedule && !list.length && !mappedList.length && <li className="px-2 py-1.5 text-[12.5px] text-ink/65">No route matches.</li>}
         {mappedList.length > 0 && <li className="px-2 pt-2 pb-0.5 text-[10.5px] font-bold tracking-[0.05em] text-ink/65 uppercase">Mapped in OpenStreetMap · no timetable</li>}
         {mappedList.map((id) => (

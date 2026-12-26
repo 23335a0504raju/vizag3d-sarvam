@@ -147,7 +147,16 @@ export function VoiceOrb({
     let last = performance.now();
     let raf = 0;
     let visible = true;
+    // Idle, the orb drifts slowly: 60 redraws a second kept phones busy for nothing. Full rate only while it listens or
+    // speaks; idle at 30 fps, 15 on phones and machines with four cores or fewer (as the map's low-power test).
+    const lowPower = window.matchMedia('(max-width: 760px)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+    const idleGap = 1000 / (lowPower ? 15 : 30);
     const frame = (now: number) => {
+      const wantNow = Math.max(0, Math.min(1, latest.current.getActivity?.() ?? 0));
+      if (act < 0.02 && wantNow < 0.02 && now - last < idleGap - 2) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(64, now - last);
       last = now;
       const { getActivity: get, colors: target, calm: speed } = latest.current;
