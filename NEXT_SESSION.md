@@ -1,6 +1,6 @@
 # Handoff: next session
 
-Updated 2026-12-26 night (Sarvam hackathon, Dec 25-30; see "Session 2026-12-26 night" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-26 late night (Sarvam hackathon, Dec 25-30; see "Session 2026-12-26 late night" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
@@ -23,6 +23,17 @@ Build one piece at a time: check it in the running app (desktop 1440x900 and a 3
 show me screenshots with map-visible %, commit each finished piece. Push only when I say, from
 the 23335a0504raju account (see "GitHub").
 ```
+
+## Session 2026-12-26 late night: last phone sheets, A to B by bus done (4 local commits, NOT pushed)
+
+On top of the 10 commits below (all 14 unpushed). Commits, oldest first:
+- `fc477de` **MappedSheet and TripPanel on the three-height sheet** (peek / half / full). Trip plan peek: "Day 1 · CH16 › A024 · board Railway Newcolony 08:30 · 55 min"; it no longer covers the rail; "Show on map" drops it to the peek, "Its story" still steps it aside; on phones it is framed as a card (camera.ts no longer treats 'trip' as the guide's tall sheet). Old two-size helpers (`useSheet`, `SHEET_HEIGHT`, `SheetGrip`, `SheetMore`) removed. Route sheet and guide full = 80svh. Map visible at peek on 390x844: mapped route 78%, mapped stop 78%, trip 74%.
+- `e0ca908` **A to B piece 2, the stretch**: `BusPath.span` (metres on its first shape), `BusSchedule.cut()`, `abPath(schedule, option)`, store `showBusStretch(path)` (buses on, no route card; null clears; `selectBusRoute` gives the whole route). The bus layer draws and frames only the stretch, ends named "Board at …" / "Get off at …" (names run inward, `inward` in busRouteLine.ts) and fades other routes' buses. Route framing on phones now keeps clear of the rail (RAIL_PX) for all routes.
+- `846f4c2` **piece 3, the list**: `AbList.tsx` in the bus panel's Plan a trip (above the timed journeys, which are unchanged). Pickers also offer OSM-mapped stops (Urvasi) and named places; `Endpoint.at`. A tap draws that bus's stretch; the picked row has "Show the whole route 28A". Phones: list scrolls into view, a pick lowers the sheet to a peek "28A Urvasi → RTC Complex · All buses · show ↑" (opens full at the picked row). Urvasi -> RTC Complex: 58 buses, 37 direct, 6A first.
+- `a655b54` **piece 4, guide and search**: `plan_bus_trip` adds `all_buses_a_to_b` for the model (numbered first, board/get off, next times about, every, live on the way), pushes an `ab` guide card (AbList, `bare`) and draws the first bus's stretch instead of opening a whole route (old behaviour kept when no bus passes both ends). `abEndFor` uses a stop of the very name asked within 1.5 km (OSM "Urvasi"). Top search: "A to B" / "from A to B" / "... by bus" offers "Buses from A to B" first, which opens Plan a trip filled in (store `busPlan`, `planBusTrip`; PlanTab's `suggest()` resolves the names).
+- **Not checked with the real model**: the guide was tested with a stand-in for Sarvam (puppeteer answered `/api/sarvam/chat`); 0 real Sarvam calls this session. Check one real "Urvasi to RTC Complex" in English, Telugu and Hindi before the demo. The answer still names the start as the place index has it ("Urvasi Theater") in `from`.
+- Known, not changed: on phones the bus panel's half height shows clock, speed and pickers before the list (the list is scrolled to); the place pins the guide adds for both ends sit next to the stretch's own end dots; 28A is 7th for Urvasi -> RTC Complex (sorted by walk, live, number, soonest).
+- Test scripts (scratchpad of this session): sheets2.mjs (sheets), stretch.mjs, plan.mjs (Plan tab flow), guide.mjs (guide with a mock model), search.mjs.
 
 ## Session 2026-12-26 night: phone sheets and bus numbers (10 local commits, NOT pushed)
 
