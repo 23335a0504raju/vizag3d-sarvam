@@ -12,6 +12,7 @@ import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyGuide } from './GuideJourney';
 import { LONG, useVoiceCapture } from './VoiceSearch';
 import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 
 interface Bubble {
   who: 'you' | 'guide';
@@ -93,14 +94,21 @@ export function GuidePanel() {
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const voice = useVoice();
+  // On a phone the guide is a bottom sheet: it opens as a peek (the latest line and the input) so the map stays in
+  // view, grows to half when an answer brings cards, and to nearly full on a drag.
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  const peek = phone && size === 'peek';
 
   useEffect(() => {
     if (!open) {
       voice.stop();
       return;
     }
+    setSize('peek');
     loadBuses().then(setSchedule, () => undefined);
-    window.setTimeout(() => inputRef.current?.focus(), 250);
+    // Not on a phone: its keyboard would cover the map before anything is asked.
+    if (!window.matchMedia('(max-width: 767px)').matches) window.setTimeout(() => inputRef.current?.focus(), 250);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => {
@@ -126,6 +134,8 @@ export function GuidePanel() {
       const turn = await askGuide(history, q, ctl.signal);
       setHistory(turn.history);
       setBubbles((b) => [...b, { who: 'guide', text: turn.answer, cards: turn.cards }]);
+      // Cards (buses, places, a route) need room: a phone sheet grows from its peek to half.
+      if (turn.cards.length) setSize((v) => (v === 'peek' ? 'half' : v));
       if (voiceOn && turn.answer) voice.say(turn.answer).catch(() => undefined);
     } catch (e) {
       if (ctl.signal.aborted) return;
@@ -243,15 +253,17 @@ export function GuidePanel() {
         aria-label="Ask Vizag, the voice guide"
         aria-hidden={!open}
         inert={!open}
-        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex max-h-[min(560px,70svh)] flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-6 md:bottom-[96px] md:max-h-[min(640px,calc(100svh-196px))] md:origin-bottom-right md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
+        data-size={size}
+        className={`glass-dark absolute inset-x-2 bottom-2 z-[26] flex ${phone ? (size === 'full' ? 'h-[86svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-500 ease-[var(--ease-out-soft)] md:inset-x-auto md:right-6 md:bottom-[96px] md:max-h-[min(640px,calc(100svh-196px))] md:origin-bottom-right md:w-[min(380px,var(--sheet-w))] md:rounded-[28px] ${
           open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 md:translate-y-3 md:scale-95'
         }`}
       >
-        <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4">
-          <MiniOrb className="h-9 w-9" />
+        {phone && <SheetGrip3 size={size} onSize={setSize} />}
+        <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4 max-md:gap-2 max-md:pt-3.5 max-md:pb-0.5 max-md:pl-3.5 max-md:pr-1.5">
+          <MiniOrb className="h-9 w-9 max-md:h-7 max-md:w-7" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-[16px] leading-tight font-bold">Ask Vizag</h2>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink/60">
+            <h2 className="text-[16px] leading-tight font-bold max-md:inline max-md:text-[15px]">Ask Vizag</h2>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink/60 max-md:mt-0 max-md:ml-2 max-md:text-[11px]">
               Powered by <SarvamMark /> <b className="font-bold text-ink/80">Sarvam AI</b>
             </p>
           </div>
@@ -278,7 +290,18 @@ export function GuidePanel() {
           </button>
         </header>
 
-        <div ref={listRef} aria-live="polite" className="thin-scrollbar min-h-[140px] flex-1 overflow-y-auto px-4 pb-4">
+        {peek && (
+          <PeekLine
+            empty={empty}
+            phase={phase}
+            busy={busy}
+            reply={lastReply}
+            onAsk={(q) => void ask(q)}
+            onMore={() => setSize('half')}
+            onStop={voice.stop}
+          />
+        )}
+        <div ref={listRef} aria-live="polite" className={`thin-scrollbar relative min-h-[140px] flex-1 overflow-y-auto px-4 pb-4 ${peek ? 'hidden' : ''}`}>
           {empty ? (
             <div className="flex min-h-full flex-col items-center pt-2 text-center">
               {open && mic.supported && (
@@ -362,9 +385,9 @@ export function GuidePanel() {
             e.preventDefault();
             void ask(text);
           }}
-          className="flex-none border-t border-ink/[0.07] px-3 pt-2.5 pb-2"
+          className="flex-none border-t border-ink/[0.07] px-3 pt-2.5 pb-2 max-md:pt-2"
         >
-          {!empty && phase !== 'idle' && (
+          {!empty && phase !== 'idle' && !peek && (
             <p className="mb-2 flex items-center justify-between gap-2 px-1 text-[12px] font-semibold text-ink/65" role="status">
               <span className="flex items-center gap-1.5">
                 <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${phase === 'listening' ? 'bg-accent' : 'bg-primary'}`} />
@@ -378,7 +401,7 @@ export function GuidePanel() {
             </p>
           )}
           <div className="flex items-center gap-1.5 rounded-[22px] bg-paper p-1 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.1)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_rgba(14,107,168,0.55)]">
-            {!empty && mic.supported && (
+            {(!empty || peek) && mic.supported && (
               <button type="button" onClick={talk} aria-label={PHASE[phase].action} title={PHASE[phase].action} className="relative flex-none rounded-full">
                 {open && <VoiceOrb getActivity={activity} colors={orbColors} calm={0.45} className="w-11" />}
               </button>
@@ -401,12 +424,58 @@ export function GuidePanel() {
               <SendIcon className="h-[18px] w-[18px]" />
             </button>
           </div>
-          <p className="mt-2 px-1 text-center text-[10.5px] leading-snug text-ink/50">
+          <p className={`mt-2 px-1 text-center text-[10.5px] leading-snug text-ink/50 ${phone && size !== 'full' ? 'hidden' : ''}`}>
             Hears with Saaras, thinks with Sarvam 105B, speaks with Bulbul. Bus times are the published timetable, not live.
           </p>
         </form>
       </section>
     </>
+  );
+}
+
+/**
+ * The phone sheet's peek: one line between the header and the input. Empty: the example questions in a row that
+ * scrolls sideways. Working: what the guide is doing. Answered: the reply in two lines, and how many cards came with it;
+ * a tap opens the sheet to half.
+ */
+function PeekLine({ empty, phase, busy, reply, onAsk, onMore, onStop }: { empty: boolean; phase: Phase; busy: boolean; reply?: Bubble; onAsk: (q: string) => void; onMore: () => void; onStop: () => void }) {
+  if (phase !== 'idle' && phase !== 'speaking')
+    return (
+      <p role="status" className="flex flex-none items-center gap-2 px-4 pt-1 pb-2 text-[13px] font-semibold text-ink/75">
+        <span className={`h-2 w-2 animate-pulse rounded-full ${phase === 'listening' ? 'bg-accent' : 'bg-primary'}`} />
+        {PHASE[phase].title}
+        <span className="truncate font-normal text-ink/55">{busy ? 'Sarvam 105B is looking it up' : ''}</span>
+      </p>
+    );
+  if (empty || !reply)
+    return (
+      <div className="flex flex-none gap-1.5 overflow-x-auto px-3.5 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {EXAMPLES.map((e, i) => {
+          const Icon = EXAMPLE_ICONS[i] ?? MicIcon;
+          return (
+            <button key={e} type="button" onClick={() => onAsk(e)} className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full bg-paper px-3 text-[12.5px] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_rgba(11,31,51,0.08)]">
+              <Icon className="h-3.5 w-3.5 flex-none text-primary" />
+              {e}
+            </button>
+          );
+        })}
+      </div>
+    );
+  const cards = reply.cards?.length ?? 0;
+  return (
+    <div className="flex flex-none items-start gap-2 px-4 pt-1 pb-2">
+      <button type="button" onClick={onMore} className="min-w-0 flex-1 text-left">
+        <span lang={replyLanguage(reply.text).slice(0, 2)} className={`line-clamp-2 text-[13.5px] leading-snug ${reply.error ? 'text-danger' : 'text-ink'}`}>
+          {reply.text}
+        </span>
+        <span className="mt-0.5 block text-[12px] font-semibold text-primary">{cards ? `${cards} ${cards === 1 ? 'result' : 'results'} · show ↑` : 'Show the conversation ↑'}</span>
+      </button>
+      {phase === 'speaking' && (
+        <button type="button" onClick={onStop} className="flex-none rounded-full bg-primary/10 px-2.5 py-1 text-[12px] font-semibold text-primary">
+          Stop
+        </button>
+      )}
+    </div>
   );
 }
 
