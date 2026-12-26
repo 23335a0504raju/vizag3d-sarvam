@@ -275,6 +275,8 @@ What was found, then what was done:
 
 Origin (https://github.com/23335a0504raju/VizagCity.git) was last pushed on 2026-12-16 (night lighting and phone cards). The active `gh` account (`rajuspotmies`) has no write access (403); when the user says to push, switch to the owner account `23335a0504raju` (`gh auth switch -u 23335a0504raju`), push, then switch back. Every push deploys to Vercel.
 
+**Rule (the user, 2026-12-26):** every push goes from the personal account `23335a0504raju` only: switch to it first, then push. Never push while `rajuspotmies` is active; if the switch fails, do not push.
+
 ## Waiting on the user
 
 - **Famous places:** which ones besides Simhachalam and Kailasagiri, and what is wrong with each.
