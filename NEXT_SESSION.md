@@ -1,27 +1,57 @@
 # Handoff: next session
 
-Updated 2026-12-25 (Sarvam hackathon, functionality stage; see the section below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-26 (Sarvam hackathon, Dec 25-30; see "Next session: plan first" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
 ```
-Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity). Work as a senior UI/UX
-developer. Before changing anything, read NEXT_SESSION.md, then README.md and scripts/data/README.md.
-Follow the "Rules to keep" in NEXT_SESSION.md.
+Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity). It is my entry in the
+Sarvam AI Year-End Hackathon (Dec 25-30, 2026), so be careful: nothing that works today may break.
+Before anything, read NEXT_SESSION.md (start with "Next session: plan first" and "Rules to keep"),
+then README.md.
 
-Where things stand (2026-12-23):
-- origin/main has everything up to the 2026-12-21 tree rebuild (679b8be). The 2026-12-23 UI/UX pass is a local
-  commit, NOT pushed. Don't push until I say; when I do, push from the owner account (see "GitHub").
-- Sky Park is finished for now; move on to other parts of the app.
+This session is a DISCUSSION first, not building. Do not write code until I agree a plan.
+1. Tell me, briefly and honestly, what the app does today and what works well or badly
+   (NEXT_SESSION.md has the inventory). Check it in the running app where you are not sure.
+2. My problem: today it is "a map with an AI guide", weaker than Google Maps. I want it to
+   stand out from Google Maps for Vizag in particular, and to use Sarvam AI fully and
+   efficiently (cost, speed, every useful API), not as a thin chat on top of a map.
+   Research this from all sides: what Google Maps does and does not do in Vizag and in
+   Telugu, what locals and visitors actually need, what Sarvam's APIs can do that we do
+   not use yet (check Sarvam's current docs and pricing, not memory), what data exists.
+   Think hard, then give me a short list of strong, unique directions with why each wins,
+   what it costs in Sarvam credits, and what risk it carries.
+3. For the 2 days left: a realistic plan (what to build, in what order, what to drop), and
+   what resources I must get from others (keys, data, people, a phone, a recording).
+4. I will also give you my list of UI changes (cards, the right rail). Add them to the plan.
 
-Pick up from "Open work" in NEXT_SESSION.md. The UI/UX pass (item 1) is done; what is left needs my answer
-("ask") or a real phone, so show me a short plan and ask which to do.
-
-For each change: look at it in the running app first (desktop and 390x844 phone) and say what you see
-and what data exists. Keep positions and facts real, say what is invented, show me screenshots,
-measure frame rate before and after (alternating old and new), commit when a piece is finished,
-push only when I say.
+When we agree, build one piece at a time: look at it in the running app (desktop and a
+390x844 phone), show me screenshots, commit each finished piece. Push only when I say, from
+the 23335a0504raju account (see "GitHub").
 ```
+
+## Next session: plan first (set by the user on 2026-12-26)
+
+The user wants the next session to start as a discussion, then build:
+
+- **Goal:** the app must stand out from Google Maps for Vizag, not be "a Google map with an AI inside" (the user's words: today it is formal, not comparable to Google Maps and works less). Use Sarvam fully and efficiently, with better usability. Research from all sides before proposing; no new feature until a plan is agreed.
+- **Order:** (1) what exists and how well it works; (2) research and a short list of unique directions; (3) a 2-day plan (hackathon ends 2026-12-30) with what to drop; (4) what the user must get from others; (5) the user's own UI list (cards, the right rail), which they will give next session.
+- **Nothing that works may break.** Test every change on desktop and a 390x844 phone; rerun the UI audit (below) before any push.
+
+### What exists today (inventory for the discussion)
+
+- **3D city:** Cesium, open data (OSM, Microsoft, Google Open Buildings 2.5D heights, Copernicus terrain), 242,709 buildings, 14 landmarks with photos, cards, stories and models; time of day; tour; street level; Control Room (population density); Discover (places near the view).
+- **Buses:** the APSRTC timetable (reclaim.city, 221 routes) with buses moving on it, a journey planner (walk, board, ride, change, arrive), OSM-mapped routes (34), live GPS (reclaim.city feed, sometimes empty).
+- **Sarvam today** (proxy `api/sarvam.js`): Saaras v4 hears the guide's and search's mic (transcribe); Sarvam 105B (`sarvam-105b-conversations`) runs the guide with tool calls (bus planner, place search, directions, landmark texts, live buses, the camera) and plans multi-day trips (a second JSON-only call); Bulbul v4 Flash speaks the guide's replies (streamed, conversational voices per language), Bulbul v3 narrates landmarks; Sarvam Translate translates stories; transliteration turns Telugu and Hindi typing into search. Answers are checked so no number appears that a tool did not give.
+- **Weak spots seen:** walking and driving directions are off on the live site until `VITE_ORS_BASE_URL=/api/ors` is set in Vercel; live GPS goes empty for hours (APSRTC's input stops); the trip planner sometimes puts far-apart places on one day; Telugu and Hindi landmark names and the new voices have not been checked by a person; nothing tested on a real phone mic or iPhone Safari; first visit after a deploy can be slow (CDN cold).
+
+### Session 2026-12-26: footer, rail and UI audit (pushed)
+
+- Footer wordmark through the Rushikonda photo (React Bits MaskedHeading, `94af548`).
+- Rail audit problems fixed (`e0491a9`): menu above Discover and Map data, Map data clear of the rail and the guide button on phones, the Control Room puts the buses back as it found them.
+- UI audit (`d51a217`): 21 states (every card, panel, rail option, trip plan, and combinations) at 1440x900 and 390x844, checking for covered buttons, sideways-shifted boxes and errors; then every rail button and option tapped as a visitor would. Fixed: the guide's round button sat on the card's corner on desktop; selecting a far landmark shifted the whole app 45 px sideways (`scrollIntoView` in the strip); the strip ran under the guide's button and the trip plan; on phones the trip sheet hid what its own buttons showed and any card opened while it was up. All rail options work and switch off again on both sizes.
+- **Seen, left for the user's list:** on phones the folded route card shows its title over an empty band (the next row is cut by the peek); on phones Map data covers the folded Control Room bar; once the trip sheet steps aside on a phone, only the card under the guide's answer opens it again; the reply bubble hiding beside Discover / Map data was not checked with a real answer (it needs a Sarvam call).
+- **Audit scripts** (rerun before a push; they need the test server on 5195): scratchpad `265527437845/audit.mjs` (states, `node audit.mjs [desk|phone]`) and `rail.mjs` (taps). They block `/api/sarvam`, so the trip plan uses the app's own fallback and no credits are spent.
 
 ## Session 2026-12-25: functionality (local commits, not pushed)
 
