@@ -24,6 +24,34 @@ show me screenshots with map-visible %, commit each finished piece. Push only wh
 the 23335a0504raju account (see "GitHub").
 ```
 
+## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
+
+The user asked the guide (Telugu) about Kancharapalem and RTC Complex: it answered with `live_buses` near+via
+("Live buses via Kancharapalem and RTC Complex"), the map stayed on RK Beach, only an RTC Complex place card opened.
+The user: "when searched for particular stop to stop it showed but not showed in map showing that two places like in
+google maps they show at directions section ... think in that way more proper and correct manner and features".
+What a directions view needs (to plan with the user, then build piece by piece):
+- Both ends on the map at once, as A and B pins with their names, and the camera framed on both and the way between.
+- One directions panel (From / To boxes, swap, mode tabs Bus · Walk · Cycle · Drive) instead of separate cards; the
+  guide, the top search ("X to Y"), a place card's "Go to..." and the bus panel's Plan a trip all open it filled in.
+- Bus tab: the A to B list (AbList) with walk to the boarding stop, ride, walk from the stop at the end, total time;
+  the picked option drawn as walk (dashed) + bus stretch + walk, framed whole.
+- Walk / Drive tabs: the openrouteservice route (needs `VITE_ORS_BASE_URL=/api/ors` set in Vercel by the user).
+- Guide: any question with two places (live_buses near+via included) opens the directions view; never only one end.
+
+## Asked repeatedly: hide the landmark strip (done 2026-12-26, `e6948fa`)
+
+The user asked several times for a way to hide the bottom row of landmark names and said it kept being forgotten.
+Done: a down-arrow button at the start of the strip hides it; a "Places" pill brings it back; kept per device.
+Keep it working in any change to the strip or the bottom of the screen.
+
+## Speed on phones and slow machines (2026-12-26, `4203bc9`)
+
+Map names in 1.6 km squares (one 5,021-name collection was rewritten whole while panning: 62% of frame drawing);
+panning 200 vs 137 frames in 4 s. Orb idle at 30/15 fps; bus panel first 40 routes; resolution check keeps watching.
+Still heavy on a 4x slowed phone: turning buses on (~0.9-1.3 s to first paint, Cesium shader compiles and stop labels)
+and a landmark tap (pins, beach and surf build). Not measured on a production build (the scripts use dev hooks).
+
 ## Session 2026-12-26 late night: last phone sheets, A to B by bus done (4 local commits, NOT pushed)
 
 On top of the 10 commits below (all 14 unpushed). Commits, oldest first:
