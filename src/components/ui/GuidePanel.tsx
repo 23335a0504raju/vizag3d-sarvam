@@ -81,7 +81,7 @@ export function GuidePanel() {
   const setOpen = useCityStore((s) => s.setGuideOpen);
   const sheetOpen = useCityStore(selectSheetOpen);
   // On a phone the bus sheet fills the bottom left; the launcher shrinks to its orb in the column beside it.
-  const busSheet = useCityStore((s) => s.busesOn && s.isExploring && s.busSheet);
+  const busSheet = useCityStore((s) => s.isExploring && ((s.busesOn && s.busSheet) || s.discoverOpen));
   // Discover and Map data reach down to the launcher: its reply bubble would cover their last rows.
   const sidePanel = useCityStore((s) => s.isExploring && (s.discoverOpen || s.dataPanelOpen));
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
