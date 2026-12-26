@@ -16,7 +16,8 @@ const FIRST = 6;
  * to B on the map; the picked row then offers the whole route (RouteSheet.tsx). Times at A are worked out between
  * the timetable's timing points, so they are "about".
  */
-export function AbList({ schedule, from, to, minute, onPicked }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void }) {
+/** `bare`: inside a guide card (no scrolling the list into view, no leaving the stretch to the list's lifetime). */
+export function AbList({ schedule, from, to, minute, onPicked, bare }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void; bare?: boolean }) {
   const [extra, setExtra] = useState<{ routes?: LiveRoutes; mapped?: MappedBuses; done: boolean }>({ done: false });
   useEffect(() => {
     let alive = true;
@@ -39,14 +40,14 @@ export function AbList({ schedule, from, to, minute, onPicked }: { schedule: Bus
   const picked = path?.span ? path.key : null;
   const [all, setAll] = useState(false);
   // The stretch belongs to this list: it goes when the list does (another A or B, another tab).
-  useEffect(() => () => useCityStore.getState().showBusStretch(null), [from, to]);
+  useEffect(() => (bare ? undefined : () => useCityStore.getState().showBusStretch(null)), [from, to, bare]);
   // On a phone the pickers and the clock fill the sheet: bring the list up once it is there.
   const phone = useIsPhone();
   const section = useRef<HTMLElement>(null);
   const ready = options !== undefined;
   useEffect(() => {
-    if (ready && phone) scrollWithin(section.current);
-  }, [ready, phone, from, to]);
+    if (ready && phone && !bare) scrollWithin(section.current);
+  }, [ready, phone, from, to, bare]);
 
   if (!options) return <p className="mt-3 text-[12.5px] text-ink/65">Finding every bus from {from.label} to {to.label}…</p>;
   const direct = options.filter((o) => !o.near);
@@ -60,7 +61,7 @@ export function AbList({ schedule, from, to, minute, onPicked }: { schedule: Bus
   };
 
   return (
-    <section ref={section} className="mt-3 scroll-mt-2" aria-label={`Buses from ${from.label} to ${to.label}`}>
+    <section ref={section} className={bare ? '' : 'mt-3'} aria-label={`Buses from ${from.label} to ${to.label}`}>
       <h4 className="text-[12.5px] font-bold">
         Buses from {from.label} to {to.label}{' '}
         <span className="font-medium text-ink/65">

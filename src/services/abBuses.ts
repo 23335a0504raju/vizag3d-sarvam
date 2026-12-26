@@ -220,6 +220,9 @@ export function busesAtoB(
   );
 }
 
+/** A stop name as short as a map label can be: "APSRTC Complex South City Bus Stop" -> "APSRTC Complex South". */
+const short = (name: string) => name.replace(/\s+(city\s+)?bus\s+(stop|stand|station)$/i, '').trim() || name;
+
 /** What the map draws for one option: its path from where you board to where you get off, the two ends named. */
 export function abPath(schedule: BusSchedule, o: AbOption): BusPath {
   const a = schedule.pointAt(o.shape, o.fromM);
@@ -230,8 +233,8 @@ export function abPath(schedule: BusSchedule, o: AbOption): BusPath {
     shapes: [o.shape],
     span: { fromM: o.fromM, toM: o.toM },
     stops: [
-      { ...a, name: `Board at ${o.board}`, number: 0 },
-      { ...b, name: `Get off at ${o.alight}`, number: 0 },
+      { ...a, name: `Board at ${short(o.board)}`, number: 0 },
+      { ...b, name: `Get off at ${short(o.alight)}`, number: 0 },
     ],
   };
 }

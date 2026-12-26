@@ -15,6 +15,7 @@ import { loadMappedBuses } from './osmBuses';
 import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
 import { loadLiveRoutes } from './liveBuses';
 import { busKey, describe, forModel, liveNow, liveNumbers, liveUnavailable, type LiveNow, type LiveSeen } from './guideLive';
+import { abPath, busesAtoB, endAt, type AbEnd, type AbOption } from './abBuses';
 
 /**
  * "Ask Vizag": a city guide on Sarvam 105B with tool calling. The model never answers bus questions from memory:
@@ -38,6 +39,8 @@ export interface ChatMessage {
 /** What a tool showed, for the panel to draw under the answer (real data, not the model's retelling of it). */
 export type GuideCard =
   | { kind: 'journeys'; from: string; to: string; direct: Journey[]; change: Journey[]; minute: number; live: (LiveSeen | undefined)[] }
+  /** Every bus whose path runs from A to B (abBuses.ts), drawn as a list the person can tap (AbList.tsx). */
+  | { kind: 'ab'; from: AbEnd; to: AbEnd; minute: number }
   | { kind: 'place'; name: string; note: string }
   | { kind: 'nearby'; title: string; places: Place[] }
   | { kind: 'landmark'; id: string }
@@ -159,6 +162,35 @@ function endpointFor(p: Resolved, asked: string, schedule: BusSchedule): Endpoin
   return stops.length === 1 && stops[0].metres === 0 ? stopEndpoint(stops[0].place) : { label: p.label, stops };
 }
 
+/**
+ * One end for "buses from A to B": the place, and the stops of the asked name beside it. OpenStreetMap maps a stop
+ * called Urvasi where the place index has "Urvasi Theater" and the timetable has nothing of that name, so a stop of
+ * the very name asked, within 1.5 km, gives the point and the label.
+ */
+async function abEndFor(p: Resolved, asked: string, schedule: BusSchedule): Promise<AbEnd> {
+  const mapped = await loadMappedBuses().catch(() => undefined);
+  const stops = [...schedule.stops, ...(mapped?.stops ?? [])];
+  const k = norm(asked);
+  const named = k ? stops.filter((s) => norm(s.name) === k && metresBetween(s, p.location) < 1500).sort((x, y) => metresBetween(x, p.location) - metresBetween(y, p.location)) : [];
+  const end = endAt(named[0]?.name ?? p.label, named[0] ?? p.location, stops);
+  return named.length ? { label: end.label, points: [...end.points, { lon: p.location.lon, lat: p.location.lat }] } : end;
+}
+
+/** One bus from busesAtoB, as the model gets it. */
+const describeAb = (o: AbOption) => ({
+  bus: o.number || o.code,
+  ...(o.number ? {} : { note: 'APSRTC route code; the number on the bus is not known' }),
+  towards: o.destination,
+  board_at: o.board,
+  get_off_at: o.alight,
+  ...(o.near ? { walk_after_m: o.walkOut } : {}),
+  ...(o.walkIn > 60 ? { walk_to_board_m: o.walkIn } : {}),
+  ride_min: o.rideMin,
+  next_at_board_about: o.next.map((m) => formatClock(m)),
+  ...(o.every ? { every_min_about: o.every } : {}),
+  ...(o.live.length ? { live_on_the_way: o.live.length } : {}),
+});
+
 /** "18:30", "6:30 pm", "6 pm" -> minutes after midnight; undefined when absent or unreadable. */
 function parseTime(text: unknown): number | undefined {
   if (typeof text !== 'string') return undefined;
@@ -262,6 +294,16 @@ const TOOLS: Record<string, Tool> = {
       if (!from.stops.length || !to.stops.length) return { error: `No bus stop within 1.2 km of ${!from.stops.length ? a.label : b.label}.` };
       const minute = parseTime(args.leave_at) ?? Math.floor(realClock());
       const result = plan(timetable, schedule, from, to, minute);
+      // Every bus whose road path runs from A to B: the planner's timing points miss stops such as Urvasi, and it
+      // once offered only CH03 for Urvasi -> RTC Complex, where 6A, 28, 28A and dozens more run.
+      const [abFrom, abTo, liveRoutes, liveBuses] = await Promise.all([
+        abEndFor(a, str(args.from), schedule),
+        abEndFor(b, str(args.to), schedule),
+        loadLiveRoutes().catch(() => undefined),
+        liveNow().then((n) => n.buses, () => undefined),
+      ]);
+      const mappedStops = (await loadMappedBuses().catch(() => undefined))?.stops;
+      const ab = busesAtoB(schedule, abFrom, abTo, minute, { routes: liveRoutes, live: liveBuses, stops: mappedStops });
       const direct = result.direct.slice(0, 3);
       const change = result.change.slice(0, direct.length ? 1 : 3);
       // For each trip: a bus of its first route live by GPS now and still coming to the boarding stop, if any.
@@ -276,13 +318,17 @@ const TOOLS: Record<string, Tool> = {
           .sort((x, y) => x.toPlace!.metres - y.toPlace!.metres)[0];
       };
       const live = [...direct, ...change].map(liveFor);
+      if (ab.length) cards.push({ kind: 'ab', from: abFrom, to: abTo, minute });
       cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
       // Both ends get a pin, unless a landmark (its own pin is there: a second one covered its name, "Ram RK Beach ach").
       for (const end of [a, b]) if (!end.landmark) markPlace(ctx, end);
       // The best trip's first bus is drawn on the map and framed at once, as "Show this bus's route on the map" does;
       // asked "Simhachalam to beach", the answer listed trips but the map showed none.
       const best = (direct[0] ?? change[0])?.legs[0];
-      if (best) {
+      if (ab.length) {
+        // Only the first bus's stretch from A to B, not its whole route across the city; the list offers the rest.
+        useCityStore.getState().showBusStretch(abPath(schedule, ab[0]));
+      } else if (best) {
         const st = useCityStore.getState();
         st.busesOn || st.toggleBuses();
         withGuideKept(() => useCityStore.getState().openBusDeparture(best.route, best.trip));
@@ -291,10 +337,22 @@ const TOOLS: Record<string, Tool> = {
         const l = live[i];
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
       };
+      const abDirect = ab.filter((o) => !o.near);
       return {
         from: a.label,
         to: b.label,
         leaving_after: formatClock(minute),
+        ...(ab.length
+          ? {
+              all_buses_a_to_b: {
+                count_direct: abDirect.length,
+                count_with_walk_at_end: ab.length - abDirect.length,
+                // The ones with a number on the bus first: that is what people look for at the stop.
+                buses: [...ab.filter((o) => o.number), ...ab.filter((o) => !o.number)].slice(0, 12).map(describeAb),
+                note: 'Every timetabled route whose road path passes the start and then the end. Name the numbered buses first. Times at the boarding point are about (worked out between timing points). The panel lists them all and draws the first one\'s stretch on the map.',
+              },
+            }
+          : {}),
         direct: direct.map((j, i) => withLive(j, i)),
         with_one_change: change.map((j, i) => withLive(j, direct.length + i)),
         note:

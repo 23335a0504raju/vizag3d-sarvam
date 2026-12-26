@@ -51,6 +51,15 @@ export function BusPanel() {
     if (!on) setSize('peek');
   }, [on]);
 
+  // "A to B" from the top search: the Plan tab, open (PlanTab fills in the two ends).
+  const planKey = useCityStore((s) => s.busPlan?.key);
+  useEffect(() => {
+    if (!planKey) return;
+    setTab('plan');
+    setMini(false);
+    setSize((v) => (v === 'peek' ? 'half' : v));
+  }, [planKey]);
+
   // Whole minutes only: the panel shows no seconds, so it re-renders once a minute of bus time, not on a timer.
   const [minute, setMinute] = useState(() => Math.floor(busClock(useCityStore.getState().busOffset)));
 

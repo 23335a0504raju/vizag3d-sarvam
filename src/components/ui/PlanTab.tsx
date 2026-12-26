@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LANDMARKS } from '../../data/landmarks';
 import { BUS_TYPE_COLORS } from '../../geo/busColors';
 import { formatClock, type BusSchedule } from '../../services/buses';
@@ -34,6 +34,17 @@ export function PlanTab({ schedule, minute, onPicked }: { schedule: BusSchedule;
     loadMappedBuses().then(setMapped, () => undefined);
     loadLocalPlaces().then(setPlaces, () => undefined);
   }, []);
+  // "A to B" from the top search: each end is the first suggestion its picker would make for that text.
+  const request = useCityStore((s) => s.busPlan);
+  const done = useRef(0);
+  useEffect(() => {
+    if (!request || done.current === request.key || !mapped || !places) return;
+    done.current = request.key;
+    const a = suggest(request.from, schedule, mapped, places)[0];
+    const b = suggest(request.to, schedule, mapped, places)[0];
+    setFrom(a ? a.pick() : null);
+    setTo(b ? b.pick() : null);
+  }, [request, mapped, places, schedule]);
   /** The two ends as "buses from A to B" takes them: the point and the stop points of the same name beside it. */
   const ab = useMemo(() => {
     if (!from?.at || !to?.at) return undefined;
@@ -146,37 +157,41 @@ function LegRow({ leg, schedule, change }: { leg: Leg; schedule: BusSchedule; ch
   );
 }
 
+/** What the pickers suggest for a text: landmarks, timetabled stops, OSM-mapped stops (Urvasi), then named places. */
+function suggest(text: string, schedule: BusSchedule, mapped?: MappedBuses, places?: LocalPlaces) {
+  const q = text.trim().toLowerCase();
+  if (!q) return [];
+  const stops = schedule.searchStops(q).slice(0, 5).map((p) => ({ key: `s${p.id}`, name: p.name, note: 'Bus stop', pick: () => stopEndpoint(p) }));
+  const landmarks = LANDMARKS.filter((l) => [l.name, l.shortName].some((s) => s.toLowerCase().includes(q)))
+    .slice(0, 3)
+    .map((l) => ({ key: l.id, name: l.name, note: 'Landmark · nearest stops', pick: () => pointEndpoint(l.name, l.location, schedule) }));
+  const seen = new Set([...landmarks, ...stops].map((o) => o.name.toLowerCase()));
+  const fresh = <T extends { name: string }>(o: T) => {
+    const k = o.name.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
+  const mappedStops = (mapped?.stops ?? [])
+    .filter((p) => p.name.toLowerCase().includes(q))
+    .filter(fresh)
+    .slice(0, 3)
+    .map((p) => ({ key: `m${p.id}`, name: p.name, note: 'Bus stop · mapped in OpenStreetMap', pick: () => pointEndpoint(p.name, p, schedule) }));
+  const named = q.length < 3 || !places ? [] : places
+    .search(q, 4)
+    .filter(fresh)
+    .slice(0, 3)
+    .map((p) => ({ key: `p${p.id}`, name: p.name, note: `${p.kind ?? 'Place'} · nearest stops`, pick: () => pointEndpoint(p.name, p.location, schedule) }));
+  return [...landmarks, ...stops, ...mappedStops, ...named];
+}
+
 /** A text field that suggests bus stops (timetabled and OSM-mapped), landmarks and named places. */
 function Picker({ label, value, onChange, schedule, mapped, places }: { label: string; value: Endpoint | null; onChange: (e: Endpoint | null) => void; schedule: BusSchedule; mapped?: MappedBuses; places?: LocalPlaces }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState<string>();
   const q = text.trim().toLowerCase();
-  const options = useMemo(() => {
-    if (!q) return [];
-    const stops = schedule.searchStops(q).slice(0, 5).map((p) => ({ key: `s${p.id}`, name: p.name, note: 'Bus stop', pick: () => stopEndpoint(p) }));
-    const landmarks = LANDMARKS.filter((l) => [l.name, l.shortName].some((s) => s.toLowerCase().includes(q)))
-      .slice(0, 3)
-      .map((l) => ({ key: l.id, name: l.name, note: 'Landmark · nearest stops', pick: () => pointEndpoint(l.name, l.location, schedule) }));
-    const seen = new Set([...landmarks, ...stops].map((o) => o.name.toLowerCase()));
-    const fresh = <T extends { name: string }>(o: T) => {
-      const k = o.name.toLowerCase();
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    };
-    const mappedStops = (mapped?.stops ?? [])
-      .filter((p) => p.name.toLowerCase().includes(q))
-      .filter(fresh)
-      .slice(0, 3)
-      .map((p) => ({ key: `m${p.id}`, name: p.name, note: 'Bus stop · mapped in OpenStreetMap', pick: () => pointEndpoint(p.name, p, schedule) }));
-    const named = q.length < 3 || !places ? [] : places
-      .search(q, 4)
-      .filter(fresh)
-      .slice(0, 3)
-      .map((p) => ({ key: `p${p.id}`, name: p.name, note: `${p.kind ?? 'Place'} · nearest stops`, pick: () => pointEndpoint(p.name, p.location, schedule) }));
-    return [...landmarks, ...stops, ...mappedStops, ...named];
-  }, [q, schedule, mapped, places]);
+  const options = useMemo(() => suggest(q, schedule, mapped, places), [q, schedule, mapped, places]);
 
   return (
     <div className="relative">

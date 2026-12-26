@@ -10,7 +10,7 @@ import { geocoding } from '../../services/registry';
 import { ServiceError, type Place } from '../../services/types';
 import { useCityStore } from '../../store/useCityStore';
 import { scrollToSection } from '../../utils/scroll';
-import { SearchIcon } from './icons';
+import { BusIcon, SearchIcon } from './icons';
 import { MicButton, toQuery } from './VoiceSearch';
 import { hasIndicScript, toLatin, type Heard } from '../../services/sarvam';
 
@@ -22,6 +22,8 @@ type Row =
   | { kind: 'mstop'; stop: number }
   | { kind: 'lplace'; place: Place }
   | { kind: 'search' }
+  /** "Urvasi to RTC Complex": every bus from one to the other (the bus panel's Plan a trip). */
+  | { kind: 'ab'; from: string; to: string }
   | { kind: 'place'; place: Place };
 
 /** Looks like a bus number (has a digit, short): worth saying so when no route has it. */
@@ -99,7 +101,9 @@ export function SearchBox() {
   }, [local, q, hits]);
 
   const rows: Row[] = useMemo(() => {
-    const r: Row[] = hits.map((l) => ({ kind: 'landmark', id: l.id }));
+    const ab = q.match(/^(?:from\s+)?(.{2,}?)\s+(?:to|->|→)\s+(.{2,}?)(?:\s+(?:by\s+)?bus(?:es)?)?$/i);
+    const r: Row[] = ab ? [{ kind: 'ab', from: ab[1].trim(), to: ab[2].trim() }] : [];
+    r.push(...hits.map((l) => ({ kind: 'landmark' as const, id: l.id })));
     r.push(...localHits.map((place) => ({ kind: 'lplace' as const, place })));
     // With the bus layer off, bus rows appear only for something that looks like a route number ("28A"): a place
     // name such as "Anandapuram" is a place first, and its bus stops and routes would bury it.
@@ -235,6 +239,10 @@ export function SearchBox() {
       showPlace(row.place);
       scrollToSection('world');
       close();
+    } else if (row.kind === 'ab') {
+      useCityStore.getState().planBusTrip(row.from, row.to);
+      scrollToSection('world');
+      close();
     } else {
       void searchPlaces(fromKeyboard);
     }
@@ -329,6 +337,21 @@ export function SearchBox() {
               onClick: () => activate(row),
               className: cls,
             };
+            if (row.kind === 'ab') {
+              return (
+                <button key="ab" {...common}>
+                  <span className="grid h-6 w-6 flex-none place-items-center rounded-md bg-primary/[0.1] text-primary">
+                    <BusIcon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      Buses from {row.from} to {row.to}
+                    </span>
+                    <small className="block truncate text-xs font-medium text-ink/65">Every bus that runs from one to the other, with times</small>
+                  </span>
+                </button>
+              );
+            }
             if (row.kind === 'landmark') {
               const l = LANDMARKS.find((x) => x.id === row.id)!;
               return (

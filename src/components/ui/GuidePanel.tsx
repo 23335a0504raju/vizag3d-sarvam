@@ -10,6 +10,7 @@ import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyGuide } from './GuideJourney';
+import { AbList } from './AbList';
 import { LONG, useVoiceCapture } from './VoiceSearch';
 import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
@@ -359,7 +360,7 @@ export function GuidePanel() {
                         Listen
                       </button>
                     )}
-                    {b.cards?.map((c, k) => <Card key={k} card={c} schedule={schedule} />)}
+                    {b.cards?.map((c, k) => <Card key={k} card={c} schedule={schedule} onMap={() => setSize('peek')} />)}
                   </div>
                 ),
               )}
@@ -518,7 +519,15 @@ function SarvamMark() {
 
 const cardBox = 'mt-2 rounded-[16px] bg-card p-3 shadow-[0_0_0_1px_rgba(11,31,51,0.09),0_4px_12px_-6px_rgba(16,42,72,0.18)]';
 
-function Card({ card, schedule }: { card: GuideCard; schedule?: BusSchedule }) {
+function Card({ card, schedule, onMap }: { card: GuideCard; schedule?: BusSchedule; onMap?: () => void }) {
+  if (card.kind === 'ab') {
+    if (!schedule) return null;
+    return (
+      <div className={cardBox}>
+        <AbList schedule={schedule} from={card.from} to={card.to} minute={card.minute} onPicked={onMap} bare />
+      </div>
+    );
+  }
   if (card.kind === 'journeys') {
     if (!schedule) return null;
     if (!card.direct.length && !card.change.length) return <p className={`${cardBox} text-[12.5px] text-ink/65`}>No bus from {card.from} to {card.to} in the next four hours.</p>;

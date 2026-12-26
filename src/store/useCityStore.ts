@@ -223,6 +223,9 @@ interface CityState {
    * `selectBusRoute` then shows the whole route. Null takes the stretch away.
    */
   showBusStretch: (path: BusPath | null) => void;
+  /** "Urvasi to RTC Complex" typed in the top search: the bus panel opens on Plan a trip with both ends filled in. */
+  busPlan: { from: string; to: string; key: number } | null;
+  planBusTrip: (from: string, to: string) => void;
   /** Keep the camera with the selected bus. */
   setBusFollow: (follow: boolean) => void;
   /** Open a stop's panel (null: close it); `location` also moves the camera there. */
@@ -510,6 +513,9 @@ export const useCityStore = create<CityState>((set, get) => ({
           : {}
         : { ...NO_ROUTE, busPath, busesOn: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 },
     ),
+  busPlan: null,
+  planBusTrip: (from, to) =>
+    set((s) => ({ busPlan: { from, to, key: (s.busPlan?.key ?? 0) + 1 }, busesOn: true, busSheet: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
   setBusFollow: (busFollow) => set((s) => (s.busFollow === busFollow ? {} : { busFollow, autoRotate: false })),
   selectBusStop: (busStop, location) =>
     set((s) =>
