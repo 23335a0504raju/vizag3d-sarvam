@@ -9,7 +9,7 @@ import { Directions, useElevation } from './Directions';
 import { ArrowIcon, CloseIcon, PinIcon } from './icons';
 import { Narrator } from './Narrator';
 import { Photo } from './Photo';
-import { SHEET_HEIGHT, SheetGrip, SheetMore, useSheet } from './PhoneSheet';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -43,11 +43,16 @@ export function LandmarkDrawer() {
     scrollRef.current?.scrollTo({ top: 0 });
     setTab('overview');
   }, [selectedId]);
-  const [size, setSize] = useSheet(open);
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  useEffect(() => {
+    if (!open) setSize('peek');
+  }, [open]);
+  const peek = phone && size === 'peek';
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, open);
   const pick = (t: Tab) => {
-    setSize('full');
+    if (size === 'peek') setSize('half');
     setTab(t);
     scrollRef.current?.scrollTo({ top: 0 });
   };
@@ -78,13 +83,13 @@ export function LandmarkDrawer() {
       aria-hidden={!open}
       inert={!open}
       data-sheet={size}
-      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${SHEET_HEIGHT[size]} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
+      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >
       {landmark && category && (
         <>
-          <div className="relative mx-2 mt-2 h-[120px] flex-none overflow-hidden rounded-[24px] bg-paper-2 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.09)] max-md:group-data-[sheet=peek]/sheet:hidden md:h-[200px]">
+          <div className="relative mx-2 mt-2 h-[120px] max-md:mt-[18px] max-md:group-data-[sheet=half]/sheet:h-[88px] flex-none overflow-hidden rounded-[24px] bg-paper-2 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.09)] max-md:group-data-[sheet=peek]/sheet:hidden md:h-[200px]">
             {photo ? (
               <Photo
                 fallback={<p className="grid h-full place-items-center px-8 text-center text-[13px] font-medium text-ink/65">The photo could not be loaded.</p>}
@@ -127,9 +132,9 @@ export function LandmarkDrawer() {
             </button>
           </div>
 
-          <div className="flex-none px-6 pt-4 max-md:group-data-[sheet=peek]/sheet:pt-6">
+          <div className="flex-none px-6 pt-4 max-md:group-data-[sheet=peek]/sheet:px-5 max-md:group-data-[sheet=peek]/sheet:pt-5 max-md:group-data-[sheet=peek]/sheet:pb-3">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.02em] text-balance">{landmark.name}</h2>
+              <h2 className="font-display text-[26px] max-md:text-[22px] max-md:group-data-[sheet=peek]/sheet:text-[19px] leading-[1.1] font-medium tracking-[-0.02em] text-balance">{landmark.name}</h2>
               <span className="flex-none font-mono text-[11px] text-ink/65 tabular-nums max-md:group-data-[sheet=peek]/sheet:hidden">
                 {String(index + 1).padStart(2, '0')}/{LANDMARKS.length}
               </span>
@@ -138,7 +143,7 @@ export function LandmarkDrawer() {
                 type="button"
                 onClick={closeDrawer}
                 aria-label="Close and return to the city"
-                className="tap relative grid h-8 w-8 flex-none place-items-center self-start rounded-full bg-ink/[0.06] text-ink md:hidden group-data-[sheet=full]/sheet:hidden"
+                className="tap relative grid h-8 w-8 flex-none place-items-center self-start rounded-full bg-ink/[0.06] text-ink md:hidden group-data-[sheet=half]/sheet:hidden group-data-[sheet=full]/sheet:hidden"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -147,6 +152,12 @@ export function LandmarkDrawer() {
               <PinIcon className="h-3.5 w-3.5 flex-none text-primary" />
               <span className="truncate">{landmark.area}</span>
             </div>
+            {peek && (
+              <button type="button" onClick={() => setSize('half')} className="mt-1.5 block w-full text-left">
+                <span className="line-clamp-1 text-[13.5px] font-semibold text-ink/80">{landmark.tagline}</span>
+                <span className="mt-0.5 block text-right text-[12px] font-semibold text-primary">Photo, story, directions · show ↑</span>
+              </button>
+            )}
             <div className="max-md:group-data-[sheet=peek]/sheet:hidden">
               <Narrator landmark={landmark} active={open} />
             </div>
@@ -177,11 +188,11 @@ export function LandmarkDrawer() {
             </div>
           </div>
 
-          <div ref={scrollRef} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5">
+          <div ref={scrollRef} className={`thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 ${peek ? 'hidden' : ''}`}>
             <div key={`${landmark.id}-${tab}`} className="stagger">
               {tab === 'overview' && (
                 <>
-                  <p className="text-[16px] leading-snug font-semibold text-ink/80 max-md:group-data-[sheet=peek]/sheet:line-clamp-1">{landmark.tagline}</p>
+                  <p className="text-[16px] leading-snug font-semibold text-ink/80">{landmark.tagline}</p>
                   <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3" style={{ animationDelay: '40ms' }}>
                     {[
                       { label: 'Experience', value: landmark.experience },
@@ -298,7 +309,7 @@ export function LandmarkDrawer() {
             </div>
           </div>
 
-          <div className="mx-2 mb-2 flex flex-none items-center justify-between gap-2 border-t border-ink/[0.07] px-2 pt-2 max-md:group-data-[sheet=peek]/sheet:hidden">
+          <div className="mx-2 mb-2 flex flex-none items-center justify-between gap-2 border-t border-ink/[0.07] px-2 pt-2 max-md:group-data-[sheet=peek]/sheet:hidden max-md:group-data-[sheet=half]/sheet:hidden">
             <button
               type="button"
               onClick={() => stepLandmark(-1)}
@@ -319,8 +330,7 @@ export function LandmarkDrawer() {
           </div>
         </>
       )}
-      <SheetGrip size={size} onSize={setSize} />
-      <SheetMore onSize={setSize} />
+      {phone && <SheetGrip3 size={size} onSize={setSize} />}
     </aside>
   );
 }
