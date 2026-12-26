@@ -35,11 +35,11 @@ export function LiveBusCard() {
       {bus && info && (
         <div className="glass-dark pointer-events-auto w-max max-w-[260px] -translate-x-1/2 -translate-y-full rounded-[14px] px-3.5 py-2.5 text-[12.5px] text-ink/70" role="status">
           <div className="flex items-center gap-2">
-            <span className="rounded-md bg-[#15803d] px-1.5 py-0.5 font-mono text-[13px] font-bold text-white">{info.number}</span>
+            <span className="rounded-md bg-[#15803d] px-1.5 py-0.5 font-mono text-[13px] font-bold text-white">{routes?.tag(bus) ?? info.number}</span>
             <span className="text-[10.5px] font-bold tracking-[0.05em] text-[#166534] uppercase">Live GPS</span>
           </div>
           <b className="mt-1 block text-[13.5px] leading-snug font-semibold text-ink">{info.name || 'Route not named'}</b>
-          {info.type && <span className="block text-[11.5px]">{info.type}{info.number !== info.code && ` · APSRTC code ${info.code}`}</span>}
+          {info.type && <span className="block text-[11.5px]">{info.type} · APSRTC code {info.code}{info.number === info.code && ' (no public number known)'}</span>}
           {next && <span className="block">Next stop: {next}</span>}
           <span className="block">
             {(bus.speed ?? 0) < 1 ? 'Stopped at its last report, ' : 'Last GPS report '}

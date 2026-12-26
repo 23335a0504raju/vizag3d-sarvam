@@ -22,6 +22,7 @@ import { BUS_SHADER } from './busShader';
 import { AXLE_M, metresBetween, type BusSchedule } from '../services/buses';
 import { ageSeconds, fetchLive, liveRoute, loadLiveRoutes, pointOn, POLL_MS, snap, STALE_S, type LiveBus, type LivePath, type LiveRoutes } from '../services/liveBuses';
 import { liveCardAnchor } from '../store/labelAnchor';
+import { clear, coverBoxes, labelBox, setLiveLabelBoxes } from './labelRoom';
 import { useCityStore } from '../store/useCityStore';
 import { BUS_TYPE_COLORS } from './busColors';
 import { BusRouteLine } from './busRouteLine';
@@ -101,6 +102,10 @@ export class LiveBusLayer {
   private lineFor: string | null = null;
   private lastRender = 0;
   private lastDraw = 0;
+  /** Buses whose number label has room on screen: not under a bar or card, nor on a nearer bus's label. */
+  private roomy = new Set<string>();
+  private lastDeclutter = 0;
+  private declutterTimer = 0;
   private down: { x: number; y: number } | undefined;
   private readonly scratch = new Cartesian2();
   private readonly urls = new Map<string, Promise<string>>();
@@ -127,7 +132,10 @@ export class LiveBusLayer {
     ];
     for (const [type, fn] of this.listeners) widget.canvas.addEventListener(type, fn as EventListener);
     this.disposers = [
-      widget.scene.postRender.addEventListener(() => this.placeCard()),
+      widget.scene.postRender.addEventListener(() => {
+        this.placeCard();
+        this.declutterSoon();
+      }),
       useCityStore.subscribe((s, prev) => s.liveRoute !== prev.liveRoute && this.showRoute()),
     ];
   }
@@ -221,13 +229,13 @@ export class LiveBusLayer {
         m.path = this.routes?.path(bus);
         if (m.path) this.place(m);
       }
-      const number = this.routes?.info(bus).number ?? bus.code;
+      const number = this.routes?.tag(bus) ?? bus.code;
       const city = this.schedule && liveRoute(bus, this.routes?.info(bus).code ?? bus.code, this.schedule);
       const colour = city === undefined ? OTHER : BUS_TYPE_COLORS[this.schedule!.routes[city].type];
       if (colour !== m.colour) this.dropModel(m);
       m.colour = colour;
       const age = ageSeconds(bus);
-      m.label.text = `● ${number}${age > 90 ? ` · ${Math.round(age / 60)}m` : ''}`;
+      m.label.text = `${number.startsWith('→') || number.startsWith('↔') ? '' : '● '}${number}${age > 90 ? ` · ${Math.round(age / 60)}m` : ''}`;
     }
     for (const [id, m] of this.drawn) {
       if (!seen.has(id)) this.remove(id, m);
@@ -276,6 +284,57 @@ export class LiveBusLayer {
     if (target < now - BACK_M) return (m.drawnAt = target);
     // Catches up smoothly, at up to twice the reported speed.
     return (m.drawnAt = now + Math.min(Math.max(0, target - now), Math.max(8, 2 * speed) * seconds));
+  }
+
+  /** Declutters at most every 150 ms while the map moves, and once more when it stops. */
+  private declutterSoon() {
+    window.clearTimeout(this.declutterTimer);
+    if (!this.labels || this.widget.isDestroyed()) return;
+    const now = performance.now();
+    if (now - this.lastDeclutter > 150) this.declutter();
+    else this.declutterTimer = window.setTimeout(() => this.declutter(), 160);
+  }
+
+  /** Shows a bus's label only where it is clear of the page's bars and cards and of nearer buses' labels. */
+  private declutter() {
+    if (!this.labels || this.widget.isDestroyed()) return;
+    this.lastDeclutter = performance.now();
+    const { scene, camera } = this.widget;
+    const boxes = [...coverBoxes(scene.canvas)];
+    const own: number[] = [];
+    const height = scene.canvas.clientHeight;
+    const width = scene.canvas.clientWidth;
+    const chosen = useCityStore.getState().liveRoute;
+    const order = [...this.drawn.entries()]
+      .map(([id, m]) => ({ id, m, d: Cartesian3.distance(camera.positionWC, m.top) }))
+      .filter((e) => e.d < LABEL_RANGE)
+      .sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen) || a.d - b.d);
+    const roomy = new Set<string>();
+    for (const { id, m, d } of order) {
+      const s = scene.cartesianToCanvasCoordinates(m.top, this.scratch);
+      if (!s) continue;
+      const scale = d <= 400 ? 1 : 1 - 0.2 * Math.min(1, (d - 400) / (LABEL_RANGE - 400));
+      const box = labelBox(s.x, s.y, m.label.text, scale, 10);
+      // Whole labels only: one cut by the screen's edge reads as a stray code.
+      if (box[0] < 0 || box[2] > width || box[1] < 0 || box[3] > height || !clear(boxes, ...box)) continue;
+      boxes.push(...box);
+      own.push(...box);
+      roomy.add(id);
+    }
+    setLiveLabelBoxes(own);
+    let changed = roomy.size !== this.roomy.size;
+    for (const [id, m] of this.drawn) {
+      const show = m.label.show ? roomy.has(id) : false;
+      if (m.label.show !== show) changed = true;
+      m.label.show = show;
+      // A label that is now clear comes back at the next draw (which also knows whether its bus is faded).
+      if (!m.label.show && roomy.has(id) && !this.roomy.has(id)) changed = true;
+    }
+    this.roomy = roomy;
+    if (changed) {
+      this.draw();
+      scene.requestRender();
+    }
   }
 
   /** Redraws often while a bus is moving and the camera is near, rarely otherwise. */
@@ -336,7 +395,7 @@ export class LiveBusLayer {
       m.dot.pixelSize = faded ? 7 : 11;
       m.dot.show = !(m.model && modelled && distance < DOT_BEYOND);
       m.label.position = m.top;
-      m.label.show = !faded;
+      m.label.show = !faded && this.roomy.has(id);
     }
     if (changed || now - this.lastRender > 900) {
       this.lastRender = now;
@@ -439,6 +498,9 @@ export class LiveBusLayer {
   private stop() {
     window.clearInterval(this.poll);
     window.clearTimeout(this.timer);
+    window.clearTimeout(this.declutterTimer);
+    setLiveLabelBoxes([]);
+    this.roomy.clear();
     this.poll = 0;
     this.abort?.abort();
     this.buses = [];

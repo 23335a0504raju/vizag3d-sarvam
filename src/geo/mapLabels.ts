@@ -1,3 +1,4 @@
+import { coverBoxes } from './labelRoom';
 import {
   Cartesian2,
   Cartesian3,
@@ -154,7 +155,6 @@ const ROAD_PAD = 22;
  * What covers the map (the navbar, the landmark strip, the control rail, the guide and its button, cards and
  * panels): no name is placed under them. On a phone names slid under the rail and the guide's button.
  */
-const COVERS = 'header, nav, [data-map-cover], [aria-label^="Open Ask Vizag"], [aria-label^="Close Ask Vizag"], [aria-label="Ask Vizag, the voice guide"], [aria-label="City buses (scheduled)"]';
 
 /** Gap kept between labels (px). */
 const GAP = 4;
@@ -353,13 +353,7 @@ export class MapLabels {
       for (let i = 0; i < boxes.length; i += 4) if (x0 < boxes[i + 2] && x1 > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1]) return false;
       return true;
     };
-    const canvasBox = scene.canvas.getBoundingClientRect();
-    for (const el of document.querySelectorAll<HTMLElement>(COVERS)) {
-      if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) continue;
-      boxes.push(r.left - canvasBox.left, r.top - canvasBox.top, r.right - canvasBox.left, r.bottom - canvasBox.top);
-    }
+    boxes.push(...coverBoxes(scene.canvas));
     // The landmarks' pins and names come first.
     for (const p of this.occupied()) {
       const s = scene.cartesianToCanvasCoordinates(p, scratch);
@@ -400,3 +394,4 @@ export class MapLabels {
     this.widget.scene.primitives.remove(this.dots);
   }
 }
+

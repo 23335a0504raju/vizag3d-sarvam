@@ -24,8 +24,9 @@ import {
   type Label,
   type PointPrimitive,
 } from 'cesium';
-import { AXLE_M, busClock, busNumber, loadBuses, playbackSpeed, type BusPath, type BusSchedule } from '../services/buses';
-import { replacedTrips } from '../services/liveBuses';
+import { AXLE_M, busClock, loadBuses, playbackSpeed, type BusPath, type BusSchedule } from '../services/buses';
+import { replacedTrips, shortPlace } from '../services/liveBuses';
+import { clear, coverBoxes, labelBox, liveLabelBoxes } from './labelRoom';
 import { loadTimetable, type Timetable } from '../services/timetable';
 import type { LonLat } from '../types';
 import { busCardAnchor } from '../store/labelAnchor';
@@ -365,6 +366,9 @@ export class BusLayer {
   }
 
   /** Route numbers over the nearest buses (not the one the camera rides with). */
+  private lastRoom = 0;
+  private readonly roomScratch = new Cartesian2();
+
   private updateNumbers(placed: Placed[]) {
     const schedule = this.schedule!;
     this.labels ??= this.widget.scene.primitives.add(drawAfterPostProcess(new LabelCollection())) as LabelCollection;
@@ -380,7 +384,7 @@ export class BusLayer {
       if (!label) {
         label = this.labels.add({
           position: bus.position,
-          text: busNumber(route),
+          text: route.osmRef || `→ ${shortPlace(schedule.patterns[schedule.trips[bus.trip].pattern].destination)}`,
           font: '700 12px "JetBrains Mono", ui-monospace, monospace',
           fillColor: Color.WHITE,
           style: LabelStyle.FILL,
@@ -390,6 +394,7 @@ export class BusLayer {
           horizontalOrigin: HorizontalOrigin.CENTER,
           verticalOrigin: VerticalOrigin.BOTTOM,
           pixelOffset: new Cartesian2(0, -6),
+          show: false,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
           scaleByDistance: new NearFarScalar(400, 1, LABEL_RANGE, 0.8),
           translucencyByDistance: new NearFarScalar(LABEL_RANGE * 0.8, 1, LABEL_RANGE, 0),
@@ -397,7 +402,27 @@ export class BusLayer {
         this.numbers.set(bus.trip, label);
       }
       label.position = Cartesian3.fromDegrees(bus.lon, bus.lat, bus.height + BUS_HEIGHT_M * bus.scale + 0.5);
-      label.show = true;
+    }
+    // Every 150 ms at most: a label shows only clear of the bars and cards, the live buses' labels and nearer buses' labels.
+    const now = performance.now();
+    if (now - this.lastRoom > 150 || keep.size !== this.numbers.size) {
+      this.lastRoom = now;
+      const { scene } = this.widget;
+      const boxes = [...coverBoxes(scene.canvas), ...liveLabelBoxes];
+      const width = scene.canvas.clientWidth;
+      const height = scene.canvas.clientHeight;
+      for (const bus of chosen) {
+        const label = this.numbers.get(bus.trip)!;
+        const s = scene.cartesianToCanvasCoordinates(label.position, this.roomScratch);
+        let show = false;
+        if (s) {
+          const scale = bus.distance <= 400 ? 1 : 1 - 0.2 * Math.min(1, (bus.distance - 400) / (LABEL_RANGE - 400));
+          const box = labelBox(s.x, s.y, label.text, scale, 6);
+          show = box[0] >= 0 && box[2] <= width && box[1] >= 0 && box[3] <= height && clear(boxes, ...box);
+          if (show) boxes.push(...box);
+        }
+        label.show = show;
+      }
     }
     for (const [trip, label] of this.numbers) {
       if (keep.has(trip)) continue;

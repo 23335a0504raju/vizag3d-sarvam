@@ -61,6 +61,34 @@ export class LiveRoutes {
     return r ? { number: r[3] || r[0], code: r[0], name: r[1], type: r[2] } : { number: b.code, code: b.code, name: '', type: '' };
   }
 
+  /**
+   * What to write on a live bus: the number on the bus where known ("28A"), else where it is going ("→ Narsipatnam":
+   * the last stop of its path, or the far end of its route's name). APSRTC's codes (B113, PM01, 9516) mean nothing to
+   * a rider, and open data has a public number for only 58 of 243 city routes; intercity buses have none at all.
+   */
+  tag(b: LiveBus): string {
+    const r = this.doc.routes[b.routeId];
+    if (r?.[3]) return r[3];
+    const ends = (r?.[1] ?? '').split(' – ');
+    const stops = this.path(b)?.stops;
+    if (ends.length === 2) {
+      // Paths are cut at the map's edge, so the last stop of an intercity bus is where it leaves the city
+      // ("Kurmannapalem" for Narsipatnam): the direction comes from the route's two ends where a stop names one.
+      const k = (s: string) => s.toLowerCase().replace(/\bvsp\b|city\s*bus\s*(stop|station)|bus\s*(stop|station)|[^a-z0-9]/g, '');
+      const is = (stop: string | undefined, end: string) => !!stop && (k(stop).includes(k(end)) || k(end).includes(k(stop)));
+      const last = stops?.at(-1)?.name;
+      const first = stops?.[0]?.name;
+      const to = is(last, ends[1]) || is(first, ends[0]) ? ends[1] : is(last, ends[0]) || is(first, ends[1]) ? ends[0] : undefined;
+      if (to) return `→ ${shortPlace(to)}`;
+      // A city route's last mapped stop is still a place in the city.
+      if (last && r?.[2].startsWith('City')) return `→ ${shortPlace(last)}`;
+      const vizag = (s: string) => /visakhapatnam|^vizag|rtc complex/i.test(s);
+      return `↔ ${shortPlace(vizag(ends[1]) && !vizag(ends[0]) ? ends[0] : ends[1])}`;
+    }
+    const last = stops?.at(-1)?.name;
+    return last ? `→ ${shortPlace(last)}` : b.code;
+  }
+
   path(b: LiveBus): LivePath | undefined {
     const i = this.doc.trips[b.id];
     return i === undefined ? undefined : this.pathAt(i);
@@ -108,6 +136,29 @@ export class LiveRoutes {
     this.cache.set(i, out);
     return out;
   }
+}
+
+/** A stop or town name short enough for a bus's tag: "Rtc Complex Vsp" → "RTC Complex", "Visakhapatnam" → "Vizag". */
+export function shortPlace(name: string): string {
+  const s = name
+    .replace(/\s*-?\s*vsp\b\.?/i, '')
+    .replace(/\brtc\b/i, 'RTC')
+    .replace(/visakhapatnam/i, 'Vizag')
+    .replace(/\s*(city\s*)?bus\s*(stop|station|stand)$/i, '')
+    .replace(/\s*(city\s*)?bus\s*(stop|station|stand)$/i, '')
+    .replace(/(\D)\d+$/, '$1')
+    .replace(/\btown\s*koth\w*\s*r\w*d\b/i, 'Town Kotha Road')
+    .replace(/^gwk\b/i, 'Gajuwaka')
+    .replace(/^mdwd\b/i, 'Madhurawada')
+    .replace(/\bpost office\b/i, 'PO')
+    .replace(/[-\s]+$/, '')
+    .trim();
+  if (s.length <= 18) return s;
+  // Cut at a word, never mid-word: "Amaravathi Colony" reads better as "Amaravathi" than "Amaravathi Colo…".
+  const words = s.split(/\s+/);
+  let out = words[0];
+  for (const w of words.slice(1)) if ((out + ' ' + w).length <= 18) out += ' ' + w; else break;
+  return out;
 }
 
 /** Where a point falls on a path: metres along it and metres off it. */
