@@ -143,9 +143,11 @@ export class BusRouteLine {
         showBackground: true,
         backgroundColor: Color.fromCssColorString('#ffffff').withAlpha(0.94),
         backgroundPadding: new Cartesian2(6, 3),
-        verticalOrigin: VerticalOrigin.BOTTOM,
+        // A stretch's two end names go under their dots: the directions' A and B pins stand above them (a name
+        // above covered the pin).
+        verticalOrigin: origin(i) !== undefined ? VerticalOrigin.TOP : VerticalOrigin.BOTTOM,
         ...(origin(i) !== undefined && { horizontalOrigin: origin(i) }),
-        pixelOffset: new Cartesian2(origin(i) === HorizontalOrigin.LEFT ? -10 : origin(i) === HorizontalOrigin.RIGHT ? 10 : 0, -13),
+        pixelOffset: new Cartesian2(origin(i) === HorizontalOrigin.LEFT ? -10 : origin(i) === HorizontalOrigin.RIGHT ? 10 : 0, origin(i) !== undefined ? 13 : -13),
         distanceDisplayCondition: end ? undefined : new DistanceDisplayCondition(0, NAME_WITHIN),
         disableDepthTestDistance: SHOW_THROUGH,
       });

@@ -62,6 +62,8 @@ const LIST_PX = 340;
 const RAIL_PX = 72;
 /** Room at the sides for a stretch's end dots and the start of their names, which run inwards (busRouteLine.ts). */
 const END_LABEL_PX = 24;
+/** With directions' A and B pins too: their names sit centred over the pins, about 100 px wide (placeMarker.ts). */
+const END_PIN_PX = 72;
 const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
 /**
  * On phones the cards are bottom sheets under a navbar about 64 px tall. They open at a peek (a line or two) and grow
@@ -235,7 +237,7 @@ export class CameraController {
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
    * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean } = {}) {
+  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean } = {}) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -250,7 +252,8 @@ export class CameraController {
     const tall = canvas.clientHeight;
     const desktop = isDesktop();
     // Room for an A -> B stretch's end dots and names.
-    const label = opts.endLabels ? END_LABEL_PX : 0;
+    // On a phone 72 px a side left the route 174 px of a 390 px screen: zoomed far out.
+    const label = opts.endPins ? (desktop ? END_PIN_PX : 30) : opts.endLabels ? END_LABEL_PX : 0;
     const left = (desktop && width >= 1024 ? LIST_PX : 0) + label;
     // On a phone the rail of buttons covers the right edge: the route is framed in what is left.
     const right = (desktop ? PANEL_PX : RAIL_PX) + label;

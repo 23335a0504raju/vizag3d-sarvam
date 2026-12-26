@@ -4,6 +4,7 @@ import type { Landmark, LonLat } from '../types';
 import { inVizag } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces, sound } from './localPlaces';
+import { hasIndicScript, toLatin } from './translit';
 import { routing } from './registry';
 import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
@@ -113,7 +114,9 @@ function partlyNames(q: string, l: Landmark): boolean {
  * Finds a named place: a landmark of that exact name, then a bus stop of that exact name, then a landmark named in
  * part, then the OSM place index, then any stop.
  */
-async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
+export async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
+  // A name passed in Telugu or Hindi letters ("కంచరపాలెం"): looked up in English letters.
+  if (hasIndicScript(name)) name = toLatin(name);
   const asked = norm(name);
   if (!asked) return undefined;
   // "Near me", "from here": the blue dot, once the person has shown their location on the map.
@@ -128,6 +131,10 @@ async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resol
   const q = norm(ALIASES[asked] ?? asked);
   const exactLm = LANDMARKS.find((l) => [l.name, l.shortName, l.id].some((n) => norm(n) === q));
   if (exactLm) return { label: exactLm.name, location: exactLm.location, landmark: exactLm, kind: 'landmark' };
+  // The same name spelled another way ("kailaasagiri", from Telugu letters): the landmark, not "Kailasagiri Sign".
+  const qSound = sound(q).replace(/ /g, '');
+  const soundLm = qSound.length >= 5 ? LANDMARKS.find((l) => [l.name, l.shortName].some((n) => n && sound(n).replace(/ /g, '') === qSound)) : undefined;
+  if (soundLm) return { label: soundLm.name, location: soundLm.location, landmark: soundLm, kind: 'landmark' };
   const exactStop = schedule?.places().find((p) => norm(p.name) === q);
   if (exactStop) return { label: exactStop.name, location: exactStop, stop: exactStop, kind: 'bus stop' };
   // "Jagadamba Centre", "Gurudwara Junction": the stop of the bare name. The place index found "Jagadamba Fast Food
@@ -214,6 +221,7 @@ function endpointFor(p: Resolved, asked: string, schedule: BusSchedule): Endpoin
  * the very name asked, within 1.5 km, gives the point and the label.
  */
 async function abEndFor(p: Resolved, asked: string, schedule: BusSchedule): Promise<AbEnd> {
+  if (hasIndicScript(asked)) asked = toLatin(asked);
   const mapped = await loadMappedBuses().catch(() => undefined);
   const stops = [...schedule.stops, ...(mapped?.stops ?? [])];
   // "Urvasi Theatre", "Urvasi Junction" (as the model or the place index spell it) still mean the stop "Urvasi".
@@ -288,6 +296,9 @@ interface ToolCtx {
 }
 
 /** Puts a place on the map with those this answer showed before it, the camera framing them all. */
+/** A directions end as a map place: the label people asked by ("Urvasi"), at the place found. */
+const endPlace = (label: string, p: Resolved): Place => ({ id: `end:${label}`, name: label, label: p.kind, location: p.location, kind: p.kind });
+
 function markPlace(ctx: ToolCtx, p: Resolved) {
   const place: Place = { id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind };
   ctx.shown = [...ctx.shown.filter((q) => q.id !== place.id), place];
@@ -338,7 +349,7 @@ const TOOLS: Record<string, Tool> = {
       },
       required: ['from', 'to'],
     },
-    run: async (args, cards, ctx) => {
+    run: async (args, cards) => {
       const [schedule, timetable] = await Promise.all([loadBuses(), loadTimetable()]);
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
       if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
@@ -373,20 +384,23 @@ const TOOLS: Record<string, Tool> = {
       const live = [...direct, ...change].map(liveFor);
       if (ab.length) cards.push({ kind: 'ab', from: abFrom, to: abTo, minute });
       cards.push({ kind: 'journeys', from: a.label, to: b.label, direct, change, minute, live });
-      // Both ends get a pin, unless a landmark (its own pin is there: a second one covered its name, "Ram RK Beach ach").
-      // A drawn A -> B stretch names its own two ends: pins there covered its labels ("Urvasi Theater" over "Board at Urvasi").
-      if (!ab.length) for (const end of [a, b]) if (!end.landmark) markPlace(ctx, end);
+      // Directions: A and B pins on the map, the camera on both and the way between (asked "Kancharapalem to RTC
+      // Complex", only an RTC Complex card opened and the map stayed where it was).
+      const ends = { a: endPlace(ab.length ? abFrom.label : a.label, a), b: endPlace(ab.length ? abTo.label : b.label, b) };
       // The best trip's first bus is drawn on the map and framed at once, as "Show this bus's route on the map" does;
       // asked "Simhachalam to beach", the answer listed trips but the map showed none.
       const best = (direct[0] ?? change[0])?.legs[0];
       if (ab.length) {
         // Only the first bus's stretch from A to B, not its whole route across the city; the list offers the rest.
-        useCityStore.getState().showBusStretch(abPath(schedule, ab[0]));
+        useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, ab[0]));
       } else if (best) {
         const st = useCityStore.getState();
         st.busesOn || st.toggleBuses();
         withGuideKept(() => useCityStore.getState().openBusDeparture(best.route, best.trip));
-      } else if (a.landmark) useCityStore.getState().selectLandmark(a.landmark.id, { card: false });
+        // The first bus's route is drawn, but the camera frames the two ends: B was off screen with 10K's whole route.
+        useCityStore.setState({ busFrame: false });
+        useCityStore.getState().showDirections(ends.a, ends.b);
+      } else useCityStore.getState().showDirections(ends.a, ends.b);
       const withLive = (j: Journey, i: number) => {
         const l = live[i];
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
@@ -681,8 +695,34 @@ const TOOLS: Record<string, Tool> = {
       const now: LiveNow | undefined = await liveNow().catch(() => undefined);
       // Through two places: the routes whose path passes both (APSRTC's route data), and the buses on them now.
       const both = where && via ? (now?.routes ?? (await loadLiveRoutes().catch(() => undefined)))?.passingAll([where.location, via.location]) : undefined;
+      // Two places: directions from the first to the second, as plan_bus_trip shows them (A and B pins, the camera on
+      // both, the first bus's stretch). Asked about Kancharapalem and RTC Complex, the map stayed on RK Beach.
+      let abCard: GuideCard | undefined;
+      let abInfo: Record<string, unknown> | undefined;
+      if (where && via && schedule) {
+        const [abFrom, abTo] = await Promise.all([abEndFor(where, str(args.near), schedule), abEndFor(via, str(args.via), schedule)]);
+        const mappedStops = (await loadMappedBuses().catch(() => undefined))?.stops;
+        const minute = Math.floor(realClock());
+        const ab = busesAtoB(schedule, abFrom, abTo, minute, { routes: now?.routes, live: now?.buses, stops: mappedStops });
+        const ends = { a: endPlace(ab.length ? abFrom.label : where.label, where), b: endPlace(ab.length ? abTo.label : via.label, via) };
+        if (ab.length) {
+          abCard = { kind: 'ab', from: abFrom, to: abTo, minute };
+          useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, ab[0]));
+          const direct = ab.filter((o) => !o.near);
+          abInfo = {
+            count_direct: direct.length,
+            first_direct: direct.slice(0, 4).map((o) => o.number || o.code),
+            drawn_on_map: `${ab[0].number || ab[0].code}, from ${ab[0].board} to ${ab[0].alight}`,
+          };
+        } else useCityStore.getState().showDirections(ends.a, ends.b);
+      }
       const off = now ? liveUnavailable(now.status) : 'Live GPS could not be reached.';
-      if (off && !both?.length) return { error: off };
+      if (off && !both?.length) {
+        // Live GPS down: the timetabled buses from A to B still answer it.
+        if (!abCard) return { error: off };
+        cards.push(abCard);
+        return { place: where?.label, via: via?.label, live: off, timetabled_buses_from_place_to_via: abInfo, shown: 'Both places and the first bus\'s stretch are on the map; the panel lists every bus.' };
+      }
       const store = useCityStore.getState();
       store.busesOn || store.toggleBuses();
       const key = busKey(str(args.number));
@@ -715,9 +755,11 @@ const TOOLS: Record<string, Tool> = {
           }),
         }),
       });
+      if (abCard) cards.push(abCard);
       return {
         ...(where ? { place: where.label } : {}),
         ...(via ? { via: via.label } : {}),
+        ...(abInfo ? { timetabled_buses_from_place_to_via: abInfo } : {}),
         ...(both
           ? {
               routes_via_both: both.slice(0, 5).map((r) => `${r.number} (${r.name})`),

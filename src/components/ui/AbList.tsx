@@ -56,7 +56,12 @@ export function AbList({ schedule, from, to, minute, onPicked, bare }: { schedul
 
   const pick = (o: AbOption) => {
     const p = abPath(schedule, o);
-    useCityStore.getState().showBusStretch(picked === p.key ? null : p);
+    if (picked === p.key) useCityStore.getState().showBusStretch(null);
+    else {
+      // Directions: A and B pins with the stretch, the camera on all of it.
+      const end = (e: AbEnd, id: string) => ({ id: `end:${id}:${e.label}`, name: e.label, label: 'bus stop', location: e.points[0] });
+      useCityStore.getState().showDirections(end(from, 'a'), end(to, 'b'), p);
+    }
     if (picked !== p.key) onPicked?.();
   };
 

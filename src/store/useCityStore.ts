@@ -223,6 +223,13 @@ interface CityState {
    * `selectBusRoute` then shows the whole route. Null takes the stretch away.
    */
   showBusStretch: (path: BusPath | null) => void;
+  /**
+   * Directions: where you start (A) and where you go (B), as lettered pins on the map, the camera framing both and
+   * the way between. Asked "Kancharapalem to RTC Complex", the guide opened only an RTC Complex card and the map
+   * stayed on RK Beach. `path`: the bus stretch from A to B, drawn at once.
+   */
+  abEnds: { a: Place; b: Place } | null;
+  showDirections: (a: Place, b: Place, path?: BusPath | null) => void;
   /** "Urvasi to RTC Complex" typed in the top search: the bus panel opens on Plan a trip with both ends filled in. */
   busPlan: { from: string; to: string; key: number } | null;
   planBusTrip: (from: string, to: string) => void;
@@ -332,6 +339,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   busDirection: null,
   busDeparture: null,
   busPath: null,
+  abEnds: null,
   busStop: null,
   busFollow: false,
   busFrame: false,
@@ -472,7 +480,7 @@ export const useCityStore = create<CityState>((set, get) => ({
       // With the buses on and their panel closed (or folded by the Control Room), the button shows the panel again.
       s.busesOn && !s.busSheet
         ? { busSheet: true }
-        : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, busOffset: 0, busSpeed: 1 },
+        : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, abEnds: null, busOffset: 0, busSpeed: 1 },
     );
   },
   closeBusSheet: () => set({ busSheet: false }),
@@ -493,7 +501,7 @@ export const useCityStore = create<CityState>((set, get) => ({
     set(
       busRoute === null
         ? NO_ROUTE
-        : { ...NO_ROUTE, busRoute, busesOn: true, busFrame: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false },
+        : { ...NO_ROUTE, abEnds: null, busRoute, busesOn: true, busFrame: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false },
     ),
   selectBusTrip: (busTrip, route) =>
     set((s) =>
@@ -508,11 +516,24 @@ export const useCityStore = create<CityState>((set, get) => ({
   showBusStretch: (busPath) =>
     set((s) =>
       busPath === null
-        ? s.busPath?.span
-          ? { busPath: null }
+        ? s.busPath?.span || s.abEnds
+          ? { busPath: s.busPath?.span ? null : s.busPath, abEnds: null }
           : {}
         : { ...NO_ROUTE, busPath, busesOn: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 },
     ),
+  showDirections: (a, b, busPath) =>
+    set((s) => ({
+      abEnds: { a, b },
+      // No place card: the two pins and the way between are the answer.
+      place: null,
+      alsoPlaces: [],
+      isExploring: true,
+      autoRotate: false,
+      busFollow: false,
+      ...(busPath
+        ? { ...NO_ROUTE, busPath, busesOn: true, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 }
+        : { cameraRequest: { kind: 'fit' as const, points: [a.location, b.location], key: s.cameraRequest.key + 1 } }),
+    })),
   busPlan: null,
   planBusTrip: (from, to) =>
     set((s) => ({ busPlan: { from, to, key: (s.busPlan?.key ?? 0) + 1 }, busesOn: true, busSheet: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
@@ -569,7 +590,7 @@ export const useCityStore = create<CityState>((set, get) => ({
     set((s) =>
       place
         ? // The camera stops riding with a bus, or it would cancel the flight to the place every frame.
-          { place, alsoPlaces: [], isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
+          { place, alsoPlaces: [], abEnds: null, isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
         : { place: null, alsoPlaces: [] },
     ),
 
@@ -579,6 +600,7 @@ export const useCityStore = create<CityState>((set, get) => ({
       : set((s) => ({
           place: places[places.length - 1],
           alsoPlaces: places.slice(0, -1),
+          abEnds: null,
           isExploring: true,
           autoRotate: false,
           busFollow: false,
@@ -586,7 +608,7 @@ export const useCityStore = create<CityState>((set, get) => ({
         })),
 
   setRouteEnds: (ends) =>
-    set((s) => ({ routing: { ...s.routing, ...ends, status: 'idle', route: undefined, error: undefined } })),
+    set((s) => ({ abEnds: null, routing: { ...s.routing, ...ends, status: 'idle', route: undefined, error: undefined } })),
 
   setRouteResult: (r) => set((s) => ({ routing: { ...s.routing, ...r } })),
 

@@ -37,6 +37,7 @@ import { LightingController, TRANSITION_MS } from './lighting';
 import { MappedRouteLayer } from './mappedRouteLayer';
 import { OverlayLayer } from './overlays';
 import { PlaceMarker } from './placeMarker';
+import type { Place } from '../services/types';
 import { MyLocationLayer } from './myLocationLayer';
 import { MapLabels } from './mapLabels';
 import { RoadsLayer } from './roadsLayer';
@@ -563,11 +564,25 @@ export class GeoEngine {
       .catch((e) => this.notice('mapped-buses', 'warning', `The mapped bus routes could not be loaded (${e instanceof Error ? e.message : String(e)}).`));
   }
 
+  /** Directions' A and B pins; an end beside the stretch's own named end goes without its name. */
+  private showEnds(ends: { a: Place; b: Place } | null, path: BusPath | null) {
+    const stops = path?.span ? path.stops : [];
+    const near = (p: Place, i: number) => {
+      const s = stops[i];
+      return Boolean(s) && Math.hypot((s.lon - p.location.lon) * 106_000, (s.lat - p.location.lat) * 110_600) < 150;
+    };
+    // A landmark's own pin and name are there already.
+    const named = (p: Place, i: number) => p.kind !== 'landmark' && !near(p, i);
+    this.placeMarker.showEnds(ends, ends ? { a: named(ends.a, 0), b: named(ends.b, 1) } : undefined);
+  }
+
   private async frameBusRoute(path: BusPath) {
-    const points = await this.buses.routePoints(path);
+    const ends = useCityStore.getState().abEnds;
+    // Directions: both ends in view with the stretch, the walks to and from it included.
+    const points = [...(await this.buses.routePoints(path)), ...(ends && path.span ? [ends.a.location, ends.b.location] : [])];
     if (this.destroyed || !points.length) return;
     const mid = points[Math.floor(points.length / 2)];
-    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen, { endLabels: Boolean(path.span) });
+    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen, { endLabels: Boolean(path.span), endPins: Boolean(ends && path.span) });
   }
 
   /**
@@ -837,6 +852,7 @@ export class GeoEngine {
     }
     if (s.me !== prev.me) this.myLocation.show(s.me);
     if (s.place !== prev.place || s.alsoPlaces !== prev.alsoPlaces) this.placeMarker.show(s.place ? [...s.alsoPlaces, s.place] : []);
+    if (s.abEnds !== prev.abEnds || s.busPath !== prev.busPath) this.showEnds(s.abEnds, s.busPath);
     if (this.initialised && (s.busesOn !== prev.busesOn || s.busOffset !== prev.busOffset || s.busSpeed !== prev.busSpeed || s.busRoute !== prev.busRoute || s.busTrip !== prev.busTrip || s.busPath !== prev.busPath || s.busStop !== prev.busStop || s.busFollow !== prev.busFollow || (s.retry !== prev.retry && s.busesOn))) {
       this.syncBuses();
     }
