@@ -25,7 +25,7 @@ import {
   type PointPrimitive,
 } from 'cesium';
 import { AXLE_M, busClock, loadBuses, playbackSpeed, type BusPath, type BusSchedule } from '../services/buses';
-import { replacedTrips, shortPlace } from '../services/liveBuses';
+import { loadLiveRoutes, replacedTrips, shortPlace, type LiveRoutes } from '../services/liveBuses';
 import { clear, coverBoxes, labelBox, liveLabelBoxes } from './labelRoom';
 import { loadTimetable, type Timetable } from '../services/timetable';
 import type { LonLat } from '../types';
@@ -133,6 +133,8 @@ export class BusLayer {
   private readonly dots = new Map<number, PointPrimitive>();
   private labels: LabelCollection | undefined;
   private readonly numbers = new Map<number, Label>();
+  /** The public route numbers (findmybus / OSM wiki table), once loaded: what the labels say. */
+  private routeNumbers: LiveRoutes | undefined;
   /** Buses drawn in the last update, the pointer over the map (mouse only), and the bus under it. */
   private placed: Placed[] = [];
   private pointer: Cartesian2 | undefined;
@@ -243,6 +245,13 @@ export class BusLayer {
     this.schedule = await loadBuses();
     // Only sharpens which timetable bus a live one replaces, so nothing waits for it.
     if (!this.timetable) void loadTimetable().then((t) => (this.timetable = t), () => undefined);
+    // The number on the bus comes from the findmybus / OSM wiki table (56 of the 221 routes); the timetable's own
+    // osmRef has 15, 9 of them wrong. Labels already drawn are rewritten when it arrives.
+    if (!this.routeNumbers)
+      void loadLiveRoutes().then((r) => {
+        this.routeNumbers = r;
+        for (const [trip, label] of this.numbers) label.text = this.labelText(trip);
+      }, () => undefined);
     if (this.widget.isDestroyed() || !this.on) return;
     // Live positions belong to the present: none with the clock moved or running fast.
     this.live.setState(this.offset === 0 && playbackSpeed() === 1, this.schedule, this.route);
@@ -369,6 +378,15 @@ export class BusLayer {
   private lastRoom = 0;
   private readonly roomScratch = new Cartesian2();
 
+  /** What a timetable bus's label says: the number on the bus where known ("28A"), else where it is going. */
+  private labelText(trip: number): string {
+    const schedule = this.schedule!;
+    const pattern = schedule.patterns[schedule.trips[trip].pattern];
+    const route = schedule.routes[pattern.route];
+    const number = this.routeNumbers ? this.routeNumbers.numberFor(route.code, route.name) : route.osmRef;
+    return number || `→ ${shortPlace(pattern.destination)}`;
+  }
+
   private updateNumbers(placed: Placed[]) {
     const schedule = this.schedule!;
     this.labels ??= this.widget.scene.primitives.add(drawAfterPostProcess(new LabelCollection())) as LabelCollection;
@@ -384,7 +402,7 @@ export class BusLayer {
       if (!label) {
         label = this.labels.add({
           position: bus.position,
-          text: route.osmRef || `→ ${shortPlace(schedule.patterns[schedule.trips[bus.trip].pattern].destination)}`,
+          text: this.labelText(bus.trip),
           font: '700 12px "JetBrains Mono", ui-monospace, monospace',
           fillColor: Color.WHITE,
           style: LabelStyle.FILL,
