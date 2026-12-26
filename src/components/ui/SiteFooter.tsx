@@ -3,9 +3,13 @@ import { useReveal } from '../../hooks/useReveal';
 import { useCityStore } from '../../store/useCityStore';
 import { scrollToSection } from '../../utils/scroll';
 import { ArrowIcon, GitHubIcon, LogoMark } from './icons';
+import MaskedHeading from './MaskedHeading/MaskedHeading';
 import { NIGHT_SPARKS, Sparkles } from './Sparkles';
 
 const REPO = 'https://github.com/23335a0504raju/vizag3d-sarvam';
+/** Rushikonda beach, Amit Chattopadhyay, CC BY 2.0 (Wikimedia Commons): the same photo the Rushikonda landmark uses. */
+const WORDMARK_PHOTO =
+  'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Rushikonda_beach_view_001.jpg/960px-Rushikonda_beach_view_001.jpg';
 
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -128,11 +132,29 @@ export function SiteFooter() {
         </div>
       </div>
 
-      {/* The name, large and faint, with a light sweeping across it. */}
-      <div aria-hidden className="pointer-events-none mx-auto mt-12 max-w-[1320px] overflow-hidden px-[18px] sm:px-[clamp(20px,6vw,96px)]">
-        <p className="footer-wordmark font-display text-[clamp(64px,15vw,220px)] leading-[0.8] font-extrabold tracking-[-0.06em] whitespace-nowrap">
-          Vizag 3D
-        </p>
+      {/* The name, large, with Rushikonda's sea showing through the letters; the photo drifts under them and follows the pointer. */}
+      <div aria-hidden className="mx-auto mt-10 max-w-[1320px] overflow-hidden px-[18px] sm:px-[clamp(20px,6vw,96px)]">
+        <MaskedHeading
+          text="Vizag 3D"
+          tag="p"
+          src={WORDMARK_PHOTO}
+          className="font-display whitespace-nowrap"
+          align="center"
+          weight={800}
+          tracking={-0.06}
+          lineHeight={1}
+          textScale={0.16}
+          reveal="rise"
+          trigger="view"
+          fillScale={1.3}
+          parallax={14}
+          spotlight
+          spotlightRadius={120}
+          outline
+          outlineColor="rgb(127 211 255 / 0.35)"
+          brightness={1.2}
+          style={{ paddingBottom: '0.2em' }}
+        />
       </div>
 
       <div className="relative border-t border-white/10">
@@ -150,7 +172,8 @@ export function SiteFooter() {
               footprints: Microsoft Global ML Building Footprints (CDLA-Permissive-2.0) and Google Open Buildings v3 (CC BY
               4.0). Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0). Terrain: Copernicus DEM GLO-30 © DLR
               e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA.
-              Imagery and Cesium ion layers are credited on the map. Photos: Wikimedia Commons, credited on each landmark.
+              Imagery and Cesium ion layers are credited on the map. Photos: Wikimedia Commons, credited on each landmark; the photo in the footer’s name is Rushikonda beach by
+              Amit Chattopadhyay (CC BY 2.0).
               Bus timetables, stops and live positions (unofficial): reclaim.city, github.com/reclaimchennai/apsrtc (ODbL),
               collected from APSRTC’s Live Track app. Population density (Control Room): Meta High Resolution Population
               Density Maps, Meta Data for Good and CIESIN Columbia University (CC BY 4.0). Walking, cycling and driving
