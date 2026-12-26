@@ -89,6 +89,17 @@ export class LiveRoutes {
     return last ? `→ ${shortPlace(last)}` : b.code;
   }
 
+  /**
+   * The number on the bus for a timetable route, by APSRTC code and route name (findmybus / OSM wiki table), or ''.
+   * Both are needed: one code can carry two routes, and only one of them a number (G009: 541 one way only).
+   */
+  numberFor(code: string, name: string): string {
+    const k = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    this.numbers ??= new Map(Object.values(this.doc.routes).map((r) => [`${r[0]}|${k(r[1])}`, r[3] ?? '']));
+    return this.numbers.get(`${code}|${k(name)}`) ?? '';
+  }
+  private numbers: Map<string, string> | undefined;
+
   path(b: LiveBus): LivePath | undefined {
     const i = this.doc.trips[b.id];
     return i === undefined ? undefined : this.pathAt(i);
