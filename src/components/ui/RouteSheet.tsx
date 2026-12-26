@@ -7,7 +7,8 @@ import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { LoadError } from './LoadError';
 import { CopyLink } from './CopyLink';
 import { CloseIcon } from './icons';
-import { SHEET_HEIGHT, SheetGrip, SheetMore, useSheet } from './PhoneSheet';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
+import { useRouteNumbers } from './useRouteNumbers';
 
 /** Height of one stop in the timeline (px); the bus marker slides by it. */
 const ROW = 46;
@@ -43,7 +44,12 @@ export function RouteSheet() {
   const last = useRef<number>(null);
   if (route !== null) last.current = route;
   const shown = route ?? last.current;
-  const [size, setSize] = useSheet(open);
+  // On a phone: a peek (number, where it goes, the next bus), half (stats and the timeline), nearly full.
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  useEffect(() => {
+    if (!open) setSize('peek');
+  }, [open]);
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, open);
 
@@ -56,19 +62,19 @@ export function RouteSheet() {
       aria-hidden={!open}
       inert={!open}
       data-sheet={size}
-      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${SHEET_HEIGHT[size]} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
+      className={`group/sheet glass-dark outline-none absolute inset-x-2 bottom-2 z-20 flex ${phone ? (size === 'full' ? 'h-[86svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col overflow-hidden rounded-[28px] transition-all duration-700 ease-[var(--ease-out-soft)] md:inset-x-auto md:top-[90px] md:right-5 md:bottom-5 md:h-auto md:w-(--sheet-w) md:rounded-[32px] ${
         open ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-20 opacity-0 md:translate-x-16 md:translate-y-0'
       }`}
     >
-      {shown !== null && data && <Details key={shown} route={shown} open={open} drawn={drawn} {...data} />}
+      {shown !== null && data && <Details key={shown} route={shown} open={open} drawn={drawn} peek={phone && size === 'peek'} onMore={() => setSize('half')} {...data} />}
       {shown !== null && !data && (failed ? <LoadError className="p-6">The bus timetable could not be loaded.</LoadError> : <p className="p-6 text-[13px] text-ink/65">Loading the timetable…</p>)}
-      <SheetGrip size={size} onSize={setSize} />
-      <SheetMore onSize={setSize} />
+      {phone && <SheetGrip3 size={size} onSize={setSize} />}
     </aside>
   );
 }
 
-function Details({ route, open, drawn, schedule, timetable }: { route: number; open: boolean; drawn: boolean; schedule: BusSchedule; timetable: Timetable }) {
+function Details({ route, open, drawn, peek, onMore, schedule, timetable }: { route: number; open: boolean; drawn: boolean; peek: boolean; onMore: () => void; schedule: BusSchedule; timetable: Timetable }) {
+  const numbers = useRouteNumbers();
   const offset = useCityStore((s) => s.busOffset);
   const speed = useCityStore((s) => s.busSpeed);
   const busTrip = useCityStore((s) => s.busTrip);
@@ -87,6 +93,7 @@ function Details({ route, open, drawn, schedule, timetable }: { route: number; o
   const minute = busClock(offset, now);
 
   const info = schedule.routes[route];
+  const number = numbers?.numberFor(info.code, info.name) ?? '';
   const color = BUS_TYPE_COLORS[info.type];
   const directions = timetable.directions(route);
 
@@ -150,15 +157,15 @@ function Details({ route, open, drawn, schedule, timetable }: { route: number; o
 
   return (
     <>
-      <header className="stagger flex-none px-5 pt-4 pb-3" style={{ background: `linear-gradient(180deg, ${color}18, transparent)` }}>
+      <header className="stagger flex-none px-5 pt-4 pb-3 max-md:px-4 max-md:pt-5 max-md:pb-2.5" style={{ background: `linear-gradient(180deg, ${color}18, transparent)` }}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="rounded-lg px-2.5 py-1 font-mono text-[13px] font-bold text-white" style={{ background: color }} title={info.osmRef ? 'Public route number, matched with OpenStreetMap' : 'APSRTC route code'}>
-              {info.osmRef || info.code}
+            <span className="rounded-lg px-2.5 py-1 font-mono text-[13px] font-bold text-white" style={{ background: color }} title={number ? 'The number on the bus (findmybus / OpenStreetMap wiki)' : 'APSRTC route code'}>
+              {number || info.code}
             </span>
             <span className="truncate text-[11.5px] font-semibold text-ink/75">
               {schedule.types[info.type]}
-              {info.osmRef && ` · APSRTC code ${info.code}`}
+              {number && ` · APSRTC code ${info.code}`}
             </span>
           </div>
           <span className="ml-auto flex-none">
@@ -182,9 +189,17 @@ function Details({ route, open, drawn, schedule, timetable }: { route: number; o
             ))}
           </p>
         )}
-        <h2 className="mt-2 font-display text-[23px] leading-[1.15] font-medium tracking-[-0.02em] text-balance">
+        <h2 className="mt-2 font-display text-[23px] leading-[1.15] font-medium tracking-[-0.02em] text-balance max-md:mt-1.5 max-md:text-[18px]">
           {direction.from} <span style={{ color }}>→</span> {direction.to}
         </h2>
+        {peek && (
+          <button type="button" onClick={onMore} className="mt-1 block w-full text-left">
+            <span className="block text-[12.5px] text-ink/75 tabular-nums">
+              <b className="font-semibold text-ink">{running}</b> on the road · {next ? 'next' : 'tomorrow'} <b className="font-semibold text-ink">{formatClock((next ?? direction.trips[0]).run[0])}</b> · {minutes} min · {direction.trips.length} a day
+            </span>
+            <span className="mt-0.5 block text-[12px] font-semibold text-primary">Stops and times · show ↑</span>
+          </button>
+        )}
         {directions.length > 1 && (
           <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto max-md:group-data-[sheet=peek]/sheet:hidden" role="tablist" aria-label="Direction">
             {directions.map((d, i) => (
@@ -203,7 +218,7 @@ function Details({ route, open, drawn, schedule, timetable }: { route: number; o
         )}
       </header>
 
-      <div ref={scroll} className="max-md:group-data-[sheet=peek]/sheet:invisible thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+      <div ref={scroll} className={`${peek ? 'hidden' : ''} thin-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5`}>
         <dl className="grid grid-cols-4 gap-1.5 text-center">
           <Stat label="On the road" value={String(running)} />
           <Stat label={next ? 'Next leaves' : 'Tomorrow'} value={formatClock((next ?? direction.trips[0]).run[0])} />

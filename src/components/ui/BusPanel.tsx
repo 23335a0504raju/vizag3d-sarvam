@@ -5,7 +5,8 @@ import { busClock, formatClock, loadBuses, metresBetween, type BusSchedule } fro
 import { useCityStore } from '../../store/useCityStore';
 import { LoadError } from './LoadError';
 import { CloseIcon } from './icons';
-import { SheetGrip, useSheet } from './PhoneSheet';
+import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
+import { numberMatches, routeLabel, useRouteNumbers } from './useRouteNumbers';
 import { LiveList } from './LiveList';
 import { PlanTab } from './PlanTab';
 import { whereAmI } from '../../services/busLinks';
@@ -42,7 +43,13 @@ export function BusPanel() {
   // On a wider screen the panel opens small (the clock and a way in); its lists drop down on demand.
   const [mini, setMini] = useState(true);
   // On a phone the panel opens compact (time and search); the grip, the search box or a tab opens it fully.
-  const [size, setSize] = useSheet(on);
+  // Three heights on a phone: the peek (title, clock, search), half (a tab's list) and nearly full (typing a search).
+  const phone = useIsPhone();
+  const [size, setSize] = useState<Sheet3>('peek');
+  useEffect(() => {
+    if (!on) setSize('peek');
+  }, [on]);
+  const numbers = useRouteNumbers();
   // Whole minutes only: the panel shows no seconds, so it re-renders once a minute of bus time, not on a timer.
   const [minute, setMinute] = useState(() => Math.floor(busClock(useCityStore.getState().busOffset)));
 
@@ -72,11 +79,13 @@ export function BusPanel() {
   const list = useMemo(() => {
     if (!schedule) return [];
     // A search keeps its ranking; otherwise the busiest routes come first.
+    // The number on the bus first ("28A" is KV03 in the timetable), then APSRTC's codes, names and stops.
+    const byNumber = numbers && query.trim() ? schedule.routes.map((r, id) => ({ id, n: numbers.numberFor(r.code, r.name) })).filter((x) => numberMatches(x.n, query)).map((x) => x.id) : [];
     const ids = query.trim()
-      ? schedule.search(query)
+      ? [...byNumber, ...schedule.search(query).filter((id) => !byNumber.includes(id))]
       : schedule.routes.map((_, id) => id).sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || schedule.routes[a].name.localeCompare(schedule.routes[b].name));
     return ids.map((id) => ({ ...schedule.routes[id], id }));
-  }, [schedule, query, counts]);
+  }, [schedule, query, counts, numbers]);
 
   /** Routes OSM maps by a number the timetable doesn't carry, for a typed search. */
   const mappedList = useMemo(() => (mapped && query.trim() ? mapped.search(query).slice(0, 8) : []), [mapped, query]);
@@ -106,13 +115,13 @@ export function BusPanel() {
       aria-label="City buses (scheduled)"
       data-sheet={size}
       data-mini={mini}
-      className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex max-h-[62svh] flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] md:data-[mini=true]:p-3 ${
+      className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] md:data-[mini=true]:p-3 ${
         folded ? 'hidden' : isDrawerOpen ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
       }`}
     >
-      <SheetGrip size={size} onSize={setSize} />
+      {phone && <SheetGrip3 size={size} onSize={setSize} />}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-[18px] font-medium">
+        <h3 className="font-display text-[18px] font-medium max-md:text-[17px]">
           City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{live ? 'Live + timetable' : 'Timetable'}</span>
         </h3>
         <button type="button" onClick={closeBusSheet} aria-label="Close the bus panel (buses stay on the map)" title="Close (buses stay on)" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
@@ -122,7 +131,7 @@ export function BusPanel() {
       <p className="mt-0.5 text-[11.5px] leading-snug text-ink/65 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">{liveWords.note}</p>
 
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="font-mono text-[20px] font-semibold tabular-nums">
+        <span className="font-mono text-[20px] font-semibold max-md:text-[17px] tabular-nums">
           {formatClock(minute)} <span className="text-[11px] font-normal text-ink/65">IST{offset === 0 && speed === 1 ? ', now' : speed === 0 ? ', paused' : speed > 1 ? `, ${speed}×` : ''}</span>
         </span>
         <span className="text-right text-[12px] leading-tight text-ink/65 tabular-nums">
@@ -188,7 +197,7 @@ export function BusPanel() {
             aria-selected={tab === t}
             onClick={() => {
               setTab(t);
-              setSize('full');
+              setSize((v) => (v === 'peek' ? 'half' : v));
             }}
             className={`rounded-full max-md:min-h-10 px-3 py-1 text-[12px] font-semibold ${tab === t ? 'bg-ink text-card' : 'bg-ink/[0.06] text-ink/70 hover:bg-ink/[0.12]'}`}
           >
@@ -241,12 +250,16 @@ export function BusPanel() {
           <li key={r.id}>
             <button
               type="button"
-              onClick={() => selectBusRoute(r.id)}
+              onClick={() => {
+                selectBusRoute(r.id);
+                // Back from the route, the list comes back at half, not over the whole map.
+                setSize((v) => (v === 'full' ? 'half' : v));
+              }}
               aria-current={r.id === route}
               className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] max-md:min-h-10 ${r.id === route ? 'bg-ink/[0.1]' : 'hover:bg-ink/[0.06]'}`}
             >
               <Dot type={r.type} />
-              <b className="w-[38px] flex-none font-mono text-[11px] font-semibold">{r.osmRef || r.code}</b>
+              <b className="w-[44px] flex-none truncate font-mono text-[11px] font-semibold" title={`APSRTC code ${r.code}`}>{routeLabel(numbers, r)}</b>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{r.name}</span>
                 {schedule?.confusable(r.id) && (
