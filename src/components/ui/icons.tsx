@@ -73,11 +73,11 @@ export const PinIcon = icon(
     <circle cx="12" cy="9.5" r="2.5" />
   </>,
 );
-export const ArrowIcon = ({ direction = 'right', ...p }: IconProps & { direction?: 'left' | 'right' | 'down' }) => (
+export const ArrowIcon = ({ direction = 'right', ...p }: IconProps & { direction?: 'left' | 'right' | 'down' | 'up' }) => (
   <svg
     {...base}
     {...p}
-    style={{ transform: direction === 'left' ? 'scaleX(-1)' : direction === 'down' ? 'rotate(90deg)' : undefined, ...p.style }}
+    style={{ transform: direction === 'left' ? 'scaleX(-1)' : direction === 'down' ? 'rotate(90deg)' : direction === 'up' ? 'rotate(-90deg)' : undefined, ...p.style }}
   >
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>

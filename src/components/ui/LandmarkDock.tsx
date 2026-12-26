@@ -1,12 +1,31 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES } from '../../data/categories';
 import { LANDMARKS } from '../../data/landmarks';
-import { CloseIcon } from './icons';
+import { ArrowIcon, CloseIcon } from './icons';
 import { selectSlotTaken, useCityStore } from '../../store/useCityStore';
 import { scrollBehavior } from '../../utils/scroll';
 
+const HIDDEN_KEY = 'vizag.landmarkDock.hidden';
+const storedHidden = () => {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 /** Bottom dock: one slim quick-jump row of the landmarks (narrowed by the category picked in the About section). */
 export function LandmarkDock() {
+  // The row can be put away to clear the bottom of the map; a small "Places" pill brings it back. Kept per device.
+  const [hidden, setHiddenState] = useState(storedHidden);
+  const setHidden = (h: boolean) => {
+    setHiddenState(h);
+    try {
+      localStorage.setItem(HIDDEN_KEY, h ? '1' : '0');
+    } catch {
+      /* private mode: this visit only */
+    }
+  };
   const isExploring = useCityStore((s) => s.isExploring);
   const slotTaken = useCityStore(selectSlotTaken);
   // On phones a card takes the strip's place, so the two don't stack up over the map.
@@ -51,8 +70,28 @@ export function LandmarkDock() {
         slotTaken ? 'max-md:translate-y-6 max-md:opacity-0 md:pr-[calc(var(--slot-clear)+72px)]' : 'md:pr-[96px]'
       } ${trip ? 'md:pl-[480px]' : ''} ${isExploring ? 'opacity-100' : 'translate-y-5 opacity-0'} ${hasCard ? 'max-md:invisible' : ''} ${street ? 'invisible opacity-0' : ''}`}
     >
-      <div className={`glass-nav ${night ? 'glass-nav-night' : ''} max-w-full rounded-[16px] p-1 ${isExploring ? 'pointer-events-auto' : ''}`}>
-        <div ref={rowRef} className="no-scrollbar flex snap-x gap-0.5 overflow-x-auto">
+      {hidden ? (
+        <button
+          type="button"
+          onClick={() => setHidden(false)}
+          aria-label="Show the landmark names"
+          className={`glass-nav ${night ? 'glass-nav-night' : ''} flex h-11 items-center gap-1.5 rounded-[14px] px-4 text-[13px] font-semibold text-ink/80 hover:text-ink ${isExploring ? 'pointer-events-auto' : ''}`}
+        >
+          Places
+          <ArrowIcon direction="up" className="h-3.5 w-3.5" />
+        </button>
+      ) : (
+      <div className={`glass-nav ${night ? 'glass-nav-night' : ''} flex max-w-full items-center rounded-[16px] p-1 ${isExploring ? 'pointer-events-auto' : ''}`}>
+        <button
+          type="button"
+          onClick={() => setHidden(true)}
+          aria-label="Hide the landmark names"
+          title="Hide"
+          className="flex h-11 w-10 flex-none items-center justify-center rounded-[12px] text-ink/60 hover:bg-(--glass-hover) hover:text-ink"
+        >
+          <ArrowIcon direction="down" className="h-3.5 w-3.5" />
+        </button>
+        <div ref={rowRef} className="no-scrollbar flex min-w-0 snap-x gap-0.5 overflow-x-auto">
           {filter !== 'all' && (
             <button
               type="button"
@@ -87,6 +126,7 @@ export function LandmarkDock() {
           })}
         </div>
       </div>
+      )}
     </nav>
   );
 }
