@@ -49,6 +49,11 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   timetable or the ORS route; ListenWay.tsx translates with Sarvam Translate and streams Bulbul; same language choice as
   landmark Listen). Tested te/hi/en on desktop and phone (listen.mjs). README table and DEMO_SCRIPT step 5 updated
   (the guide runs the app; optional directions Listen).
+- Then: `ab461b9` phone overlaps from the audit (directions and the Control Room hide under Map data, the bus panel
+  under the guide, the guide button moves up over the trip plan); `3dc8818` directions links
+  (`?from=Name~lon,lat&to=…&by=walk`, DirLinks.tsx; My location never written; Copy link in the panel).
+  Audit now has directions states 22-27 (scratchpad 173611170998 `audit2.mjs`): desktop and phone clean, the only
+  flag left is the Cesium ion logo under phone sheets (was so before). Rail check clean on both.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
