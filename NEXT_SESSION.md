@@ -1,34 +1,81 @@
 # Handoff: next session
 
-Updated 2026-12-26 late night (Sarvam hackathon, Dec 25-30; see "Session 2026-12-26 late night" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-27 night (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
 Year-End Hackathon (Dec 25-30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
-https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-27" (everything done
-so far), then "Rules to keep", "GitHub" and "How to test"; then README.md.
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Page first, then the map",
+"Session 2026-12-27", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
 
-Work continuously, one piece after another, without waiting for my approval. For each piece: build
-it, test it in the running app (desktop 1440x900 and a 390x844 phone; the real Sarvam guide when the
-guide is involved, sparingly), fix every bug you find, rerun the UI audit and rail check, commit, and
-push from the 23335a0504raju account (switch, verify, push, switch back to rajuspotmies; never push
-while rajuspotmies is active). Nothing that works today may break. Report briefly after each push.
+MY ANSWERS (skip any still in brackets and ask me again at the end)
+- Bug my sister found: [what she tapped and what went wrong]
+- My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
+- Rail buttons that misbehave for me: [which, and what happens]
 
-Test scripts (puppeteer, Chrome from ~/.cache/puppeteer) are in .data-work/test-scripts (git-ignored):
-audit2.mjs (every panel and card, covered buttons, errors), rail.mjs (every rail option), dir.mjs and
-leaveat.mjs (directions), battery.mjs battery.json desktop|phone [ids] (real model, pass or fail), guide.mjs
-<questions.json> desktop|phone (real model; VOICE=1 keeps voice on), guide-mock.mjs (mock model), phoneperf.mjs
-(phone speed), live-check.mjs and live-guide.mjs (the live site). Test server: VITE_CESIUM_ION_TOKEN=" "
-npx vite --port 5195 --strictPort --bypass-lock (restart it after editing the store). Never touch my
-dev server on 5173; never read or print .env.local.
+WHERE IT STANDS (2026-12-27 night; everything is pushed, last code change c170bd5)
+- Stack: Vite, React 19, TypeScript, CesiumJS 1.148, Zustand, Tailwind v4. Sarvam 105B guide with
+  tool calling, through the proxy api/sarvam.js. Vercel deploys on every push.
+- Pushed that day: 5b59bd0 (phone lag), 58b4dd7 (guide fixes and a 31-question test), 3bcb53d
+  (page first), b864c66 (background shaders, ground before buildings), f677540 (smoother while
+  moving, loading hang fixed), c170bd5 (patient worker download), then notes only.
+- 58b4dd7 vs now, production builds. Emulated phone (4x slower CPU, slow 4G): buttons tappable
+  40.0 -> 3.5 s, city 40.0 -> 28.3 s, load freezes 9.0 -> 4.6 s, pan 14 -> 18 fps, buses on 8 -> 17,
+  landmark tap 7 -> 9. Desktop: buttons 6.8 -> 0.9 s, city 6.8 -> 3.9 s.
+- Live site from my computer: city in 7-13 s, once 26 s when the connection stalled.
+- The guide answered my voice through a real microphone.
+- Not checked on a real phone by you: speed, iPhone Safari. No Telugu/Hindi speaker has judged the
+  voices yet. The guide question battery was last run at 58b4dd7; the guide's code has not changed
+  since.
 
-Open, needing me: which rail buttons misbehave for me (every check finds them working); my by-hand
-test and final UI list; a real phone's speed, iPhone Safari (the guide's mic
-works for the user, 2026-12-27), and a Telugu/Hindi speaker for the voices.
-Ideas not yet done: anything that makes the 2-minute demo (DEMO_SCRIPT.md) stronger; more guide
-questions in Telugu and Hindi as a regression battery; checking the live site after each deploy.
+NEW FILES TO KNOW
+- src/geo/shaderWarmup.ts: patches Cesium's DrawCommand.execute so shaders compile in the
+  background. Trap: every finished shader must be collected, or loading waits 25 s.
+- src/utils/: breathe.ts (long jobs in slices), device.ts (lowPower), fonts.ts (map waits up to 4 s
+  for its fonts), prefetch.ts (early downloads with retry).
+- src/components/sections/BelowTheMap.tsx: lower page, loaded when scrolled near.
+- scripts/data/split_pads.py: makes buildings-pads-large.json; run it after build_pads.py.
+
+WHAT TO DO, IN ORDER
+1. Reproduce and fix my sister's bug on a 390x844 phone, then any rail buttons I named.
+2. If my phone still lags: landmark taps are the choppiest moment, then the city's download size on
+   slow 4G (terrain core.bin 1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is
+   faster and looks the same.
+3. Run the guide battery again, then make the 2-minute demo (DEMO_SCRIPT.md) stronger and check
+   every step of it on the live site.
+4. Before Dec 30: a final check of README, demo script and live site for the submission.
+
+HOW TO WORK
+- Work continuously, one piece after another, without waiting for my approval. For each piece:
+  build, test on desktop 1440x900 and a 390x844 phone, fix every bug found, rerun the UI audit and
+  rail check, commit, push, check the live site, then report briefly with before/after numbers.
+- Nothing that works today may break: guide, directions, Listen, tour, street level, buses, shared
+  links, and hiding/showing the bottom landmark names.
+- Push only from the 23335a0504raju account: switch, verify, `git push hackathon main`, switch back
+  to rajuspotmies. Never push while rajuspotmies is active; if the switch fails, do not push.
+- Never touch my dev server on 5173. Never read, print or commit .env.local.
+- No Google Maps Platform, no scraping; licensed data only, with visible attribution. Run Python
+  with `python -I`. Use the real Sarvam guide sparingly. Do not spawn agents unless I ask.
+
+TESTING (scripts in .data-work/test-scripts, git-ignored)
+- Test server: VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock (restart
+  it after editing the store). All test servers from last time are stopped.
+- UI: audit2.mjs desk|phone, rail.mjs, dir.mjs desktop|phone, leaveat.mjs, stopname.mjs,
+  early.mjs desktop|phone (things opened before the map is ready).
+- Known and fine: the audit's phone flag "world / A" (Cesium logo), and rail.mjs printing
+  "Escape leaves Cinematic tour -> true".
+- Guide: battery.mjs battery.json desktop|phone [ids]; live-guide.mjs for the live site.
+- Speed: vite build to a scratch folder, `serve.mjs <dir> <port>`, then
+  `perf-prod.mjs <url> phone|desktop out.json`. This computer's speed drifts up to 2x, so only
+  compare two builds back to back. Look: same.mjs <oldUrl> <newUrl>.
+- Loading hangs: `ground5.mjs <url> <rounds>` on a local build must say "slow 0". On the live site
+  use livenet.mjs <url> <rounds>, because ground5's 14 s limit is too short for real downloads.
+- After a push: `live-check.mjs <text>`, where the text survives minifying (a file name or
+  attribute, not a function name).
+- Puppeteer request interception can lose a worker file and leave the ground black. That is the
+  test, not the app.
 ```
 
 ## Session 2026-12-27: directions done (pieces 1-5)
