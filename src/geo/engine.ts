@@ -61,6 +61,10 @@ type NoticeLevel = 'info' | 'warning' | 'error';
 const LOADER_TIMEOUT_MS = 25_000;
 /** The place card and the landmark strip under it, from the bottom of the map on desktop (MapCards, LandmarkDock). */
 const PLACE_CARD_PX = 260;
+/** Share of a phone screen the directions sheet covers at half height (52svh and its margin, PhoneSheet.tsx). */
+const DIR_HALF_SHARE = 0.58;
+const dirShare = (st: { dirSheet: string; directions: { open: boolean } }) =>
+  st.directions.open && st.dirSheet === 'half' && !window.matchMedia('(min-width: 768px)').matches ? DIR_HALF_SHARE : undefined;
 
 /**
  * Rejects if `work` takes longer than `ms`. Cesium's own requests (the Natural Earth backdrop's tilemapresource.xml)
@@ -587,7 +591,7 @@ export class GeoEngine {
     if (this.destroyed || !points.length) return;
     const mid = points[Math.floor(points.length / 2)];
     const st = useCityStore.getState();
-    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endLabels: Boolean(path.span), endPins: Boolean(ends && path.span), directions: st.directions.open, rightFree: st.directions.open && !selectSlotTaken(st) });
+    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endLabels: Boolean(path.span), endPins: Boolean(ends && path.span), directions: st.directions.open, rightFree: st.directions.open && !selectSlotTaken(st), bottomShare: dirShare(st) });
   }
 
   /**
@@ -780,7 +784,7 @@ export class GeoEngine {
       // Directions' two ends: framed in the map the panel (left) and the guide or a card (right) leave free.
       if (!req.points.length) return;
       const mid = req.points[Math.floor(req.points.length / 2)];
-      this.camera.frameRoute(req.points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: true, directions: true, rightFree: !selectSlotTaken(st) });
+      this.camera.frameRoute(req.points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: true, directions: true, rightFree: !selectSlotTaken(st), bottomShare: dirShare(st) });
     } else if (req.kind === 'fit') {
       if (!req.points.length) return;
       const mid = req.points[Math.floor(req.points.length / 2)];
@@ -792,7 +796,7 @@ export class GeoEngine {
       if (!route) return;
       const pts = route.coordinates.map(([lon, lat]) => ({ lon, lat }));
       const mid = pts[Math.floor(pts.length / 2)];
-      if (st.directions.open) this.camera.frameRoute(pts, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: Boolean(st.abEnds), directions: true, rightFree: !selectSlotTaken(st) });
+      if (st.directions.open) this.camera.frameRoute(pts, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: Boolean(st.abEnds), directions: true, rightFree: !selectSlotTaken(st), bottomShare: dirShare(st) });
       else this.camera.flyToFit(pts, this.heightAt(mid.lon, mid.lat), { panel: cover(st.isDrawerOpen) });
     } else if (instant) {
       this.camera.setView(OVERVIEW.target, 0, OVERVIEW.view);
@@ -868,6 +872,12 @@ export class GeoEngine {
       this.syncBuses();
     }
     if (s.busFocus !== prev.busFocus && s.busPath) void this.frameBusRoute(s.busPath);
+    // The directions sheet grown to half on a phone: A, B and the way between framed above it again.
+    if (s.dirSheet !== prev.dirSheet && s.dirSheet === 'half' && s.directions.open && s.abEnds && !s.guideOpen) {
+      if (s.busPath?.span) void this.frameBusRoute(s.busPath);
+      else if (s.routing.route) this.applyCamera({ kind: 'route', key: 0 }, s, false);
+      else this.applyCamera({ kind: 'fit', points: [s.abEnds.a.location, s.abEnds.b.location], key: 0 }, s, false);
+    }
     if (this.initialised && (s.mappedRoute !== prev.mappedRoute || s.mappedStop !== prev.mappedStop || (s.retry !== prev.retry && (s.mappedRoute !== null || s.mappedStop !== null)))) this.syncMapped();
     if (s.routing.route !== prev.routing.route) this.routeLayer.show(s.routing.route);
     if (this.initialised) {

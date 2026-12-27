@@ -30,7 +30,9 @@ export function suggestEnds(text: string, schedule?: BusSchedule, mapped?: Mappe
   const raw = hasIndicScript(text) ? toLatin(text) : text;
   const q = raw.trim().toLowerCase();
   if (!q) return [];
-  const landmarks = LANDMARKS.filter((l) => [l.name, l.shortName].some((s) => s.toLowerCase().includes(q)))
+  // "Beach Road" is RK Beach's seafront road (no roads in the place index).
+  const named0 = /^(rk |the )?beach road$/.test(q) ? 'rk beach' : q;
+  const landmarks = LANDMARKS.filter((l) => [l.name, l.shortName].some((s) => s.toLowerCase().includes(named0)))
     .slice(0, 3)
     .map((l) => ({ key: l.id, name: l.name, note: 'Landmark', end: { name: l.name, location: l.location, kind: 'landmark', landmark: l.id } }));
   const stops = (schedule?.searchStops(q) ?? []).slice(0, 5).map((p) => ({
@@ -84,8 +86,26 @@ export async function resolveEnd(text: string): Promise<DirEnd | undefined> {
     loadLocalPlaces().catch(() => undefined),
   ]);
   const p = await resolvePlace(text, schedule).catch(() => undefined);
+  if (p && !p.stop && !p.landmark) {
+    // A stop of the same bare name close by is what people mean ("Urvasi", not the cinema "Urvasi Theater").
+    const stop = sameNamedStop([text, p.label], p.location, schedule, mapped);
+    if (stop) return stop;
+  }
   if (p) return { name: p.label, location: p.location, kind: p.kind, ...(p.stop && { stop: p.stop.id }), ...(p.landmark && { landmark: p.landmark.id }) };
   return suggestEnds(text, schedule, mapped, places)[0]?.end;
+}
+
+const bare = (t: string) =>
+  t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/ (junction|jn|area|road|circle|centre|center|side|theater|theatre|cinema|bus stop|bus stand)$/, '');
+
+/** The nearest stop (timetabled, then OSM-mapped) within 1.5 km whose name is one of these names, bare. */
+function sameNamedStop(names: string[], at: { lon: number; lat: number }, schedule?: BusSchedule, mapped?: MappedBuses): DirEnd | undefined {
+  const keys = new Set(names.map(bare).filter(Boolean));
+  const m = (s: { lon: number; lat: number }) => Math.hypot((s.lon - at.lon) * 106_000, (s.lat - at.lat) * 110_600);
+  const timed = (schedule?.places() ?? []).filter((s) => keys.has(bare(s.name)) && m(s) < 1500).sort((x, y) => m(x) - m(y))[0];
+  if (timed) return { name: timed.name, location: { lon: timed.lon, lat: timed.lat }, kind: 'bus stop', stop: timed.id };
+  const osm = (mapped?.stops ?? []).filter((s) => keys.has(bare(s.name)) && m(s) < 1500).sort((x, y) => m(x) - m(y))[0];
+  return osm && { name: osm.name, location: { lon: osm.lon, lat: osm.lat }, kind: 'bus stop' };
 }
 
 /** Straight-line metres between two ends. */

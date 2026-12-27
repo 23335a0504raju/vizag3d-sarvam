@@ -93,6 +93,12 @@ export class LocalPlaces {
       if (s !== undefined && (best === undefined || s < best)) best = s;
     }
     if (q.length >= 3 && !q.includes(' ') && e.initials === q) best = Math.min(best ?? 2, 2);
+    // The whole name, spelled another way ("Seethammadhara" for the suburb Seethammadara): before a longer name that
+    // only contains the typed spelling ("Padmaja Hospital - Seethammadhara" was found instead).
+    if (q.length >= 5 && (best === undefined || best > 1)) {
+      const sq = sound(q);
+      if (e.sounds.some((k) => k === sq)) best = 1.5;
+    }
     // Spelled differently: matched by sound, after every exact-spelling match.
     if (best === undefined && q.length >= 4) {
       const sq = sound(q);

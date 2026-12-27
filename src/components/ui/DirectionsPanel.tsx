@@ -56,6 +56,8 @@ export function DirectionsPanel() {
   useEffect(() => setExpanded(false), [guideOpen, d.key]);
   const compact = guideOpen && !phone && !expanded && Boolean(d.from && d.to);
   const [size, setSize] = useState<Sheet3>('half');
+  // The map frames A and B above the sheet: told its height (geo/engine.ts reframes when it grows to half).
+  useEffect(() => useCityStore.getState().setDirSheet(phone ? size : 'peek'), [size, phone]);
   useEffect(() => {
     if (!d.open) return;
     // Both ends known: a peek (the way, the four tabs) over a map that shows it; one to type: the keyboard's height.

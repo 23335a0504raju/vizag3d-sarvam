@@ -65,6 +65,9 @@ export interface DirectionsState {
   busesBefore: boolean;
 }
 
+/** How tall the directions sheet is on a phone: the map frames A and B above it. */
+export type DirSheet = 'peek' | 'half' | 'full';
+
 export interface RouteState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   from: RouteEnd | null;
@@ -268,6 +271,8 @@ interface CityState {
   /** Opens the panel; an end left out stays as it was, null empties it. Both ends set: A and B pins, framed. */
   openDirections: (change?: { from?: DirEnd | null; to?: DirEnd | null; mode?: DirMode }) => void;
   closeDirections: () => void;
+  dirSheet: DirSheet;
+  setDirSheet: (size: DirSheet) => void;
   /** Keep the camera with the selected bus. */
   setBusFollow: (follow: boolean) => void;
   /** Open a stop's panel (null: close it); `location` also moves the camera there. */
@@ -385,6 +390,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   busPath: null,
   abEnds: null,
   directions: { open: false, from: null, to: null, mode: 'bus', key: 0, busesBefore: false },
+  dirSheet: 'peek',
+  setDirSheet: (dirSheet) => set((s) => (s.dirSheet === dirSheet ? {} : { dirSheet })),
   busStop: null,
   busFollow: false,
   busFrame: false,

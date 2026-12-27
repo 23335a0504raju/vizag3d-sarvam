@@ -100,6 +100,10 @@ const ALIASES: Record<string, string> = {
   'artic complex': 'RTC Complex',
   'arts complex': 'RTC Complex',
   'artc complex': 'RTC Complex',
+  // "Beach Road" in Vizag is the seafront road from RK Beach; the index has no roads, and "beach" found one 15 km north.
+  'beach road': 'RK Beach',
+  'rk beach road': 'RK Beach',
+  'the beach road': 'RK Beach',
 };
 
 /** Words that say what kind of place it is, not which: on their own they must not pick a landmark. */

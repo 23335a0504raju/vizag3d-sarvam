@@ -239,7 +239,7 @@ export class CameraController {
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
    * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean; directions?: boolean; rightFree?: boolean } = {}) {
+  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean; directions?: boolean; rightFree?: boolean; bottomShare?: number } = {}) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -261,7 +261,7 @@ export class CameraController {
     // Nothing open on the right (directions alone): only the rail of buttons there.
     const right = (desktop ? (opts.rightFree ? RAIL_PX + 24 : PANEL_PX) : RAIL_PX) + label;
     const top = 90;
-    const bottom = desktop ? 130 : tall * (guide ? GUIDE_SHARE : SHEET_SHARE);
+    const bottom = desktop ? 130 : tall * (opts.bottomShare ?? (guide ? GUIDE_SHARE : SHEET_SHARE));
     const aspect = width / Math.max(1, tall);
     const tanH = aspect >= 1 ? Math.tan(frustum.fov / 2) : Math.tan(frustum.fov / 2) * aspect;
     const tanV = tanH / aspect;
@@ -270,7 +270,7 @@ export class CameraController {
     const fitY = (spanY * Math.sin(CMath.toRadians(-pitch))) / (2 * tanV * Math.max(0.2, (tall - top - bottom) / tall));
     const range = Math.max(700, Math.max(fitX, fitY) * 1.3);
 
-    const pose = this.pose(centre, height, { heading: 0, pitch, range }, desktop ? false : guide ? 'guide' : true);
+    const pose = this.pose(centre, height, { heading: 0, pitch, range }, desktop ? false : guide ? 'guide' : true, 0, opts.bottomShare);
     if (desktop) {
       const metresPerPx = (2 * range * tanH) / width;
       pose.moveRight(((right - left) / 2) * metresPerPx);
@@ -280,7 +280,7 @@ export class CameraController {
   }
 
   /** The camera pose looking at `target`, shifted clear of the landmark panel when it is open. */
-  private pose(target: LonLat, height: number, view: CameraView, panel: PanelCover, bottomPx = 0): Camera {
+  private pose(target: LonLat, height: number, view: CameraView, panel: PanelCover, bottomPx = 0, share?: number): Camera {
     const { scene } = this.widget;
     const center = Cartesian3.fromDegrees(target.lon, target.lat, height);
     const hpr = new HeadingPitchRange(CMath.toRadians(view.heading), CMath.toRadians(view.pitch), view.range);
@@ -323,7 +323,7 @@ export class CameraController {
         // Tilt down (rather than move down) so the camera keeps its height above the target. The trip plan opens at
         // a peek on phones (TripPanel.tsx), so it counts as a card here, not as the guide's taller sheet.
         const focalPx = height / 2 / Math.tan(vfov / 2);
-        const visibleCentre = (NAVBAR_PX + height * (1 - (panel === 'guide' ? GUIDE_SHARE : SHEET_SHARE))) / 2;
+        const visibleCentre = (NAVBAR_PX + height * (1 - (share ?? (panel === 'guide' ? GUIDE_SHARE : SHEET_SHARE)))) / 2;
         pose.lookDown(Math.atan((height / 2 - visibleCentre) / focalPx));
       }
     }
