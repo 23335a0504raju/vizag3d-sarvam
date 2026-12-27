@@ -164,7 +164,20 @@ export function DirectionsPanel() {
           </button>
       </div>
 
-        <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-ink/[0.05] p-0.5" role="tablist" aria-label="How to go">
+        <div
+          className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-ink/[0.05] p-0.5"
+          role="tablist"
+          aria-label="How to go"
+          onKeyDown={(e) => {
+            // Tabs as a keyboard expects: arrows, Home and End move between them, the focus going along.
+            const i = MODES.findIndex((m) => m.id === d.mode);
+            const next = e.key === 'ArrowRight' ? (i + 1) % MODES.length : e.key === 'ArrowLeft' ? (i + MODES.length - 1) % MODES.length : e.key === 'Home' ? 0 : e.key === 'End' ? MODES.length - 1 : -1;
+            if (next < 0) return;
+            e.preventDefault();
+            openDirections({ mode: MODES[next].id });
+            (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+          }}
+        >
           {MODES.map((m) => {
             const t = ready ? tabTime(m.id) : undefined;
             return (
@@ -173,6 +186,7 @@ export function DirectionsPanel() {
                 type="button"
                 role="tab"
                 aria-selected={d.mode === m.id}
+                tabIndex={d.mode === m.id ? 0 : -1}
                 onClick={() => openDirections({ mode: m.id })}
                 className={`flex min-h-[38px] flex-col items-center justify-center rounded-[10px] px-1 text-[12px] leading-tight font-semibold transition-colors max-md:min-h-11 ${
                   d.mode === m.id ? 'bg-card text-ink shadow-sm' : 'text-ink/65 hover:text-ink'
@@ -342,8 +356,14 @@ function EndField({ which, label, value, onChange, schedule, mapped, places, aut
 function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: { schedule: BusSchedule; mapped?: MappedBuses; from: DirEnd; to: DirEnd; onSentence: (t: string | undefined) => void; onBest: (b: { minutes: number; label: string } | null) => void; onPicked: () => void }) {
   const offset = useCityStore((s) => s.busOffset);
   const [minute, setMinute] = useState(() => Math.floor(busClock(offset)));
+  // The clock offset `minute` was worked out with: set with it, so the list and its "new leave time" agree.
+  const [minuteOffset, setMinuteOffset] = useState(offset);
   useEffect(() => {
-    const tick = () => setMinute(Math.floor(busClock(useCityStore.getState().busOffset)));
+    const tick = () => {
+      const o = useCityStore.getState().busOffset;
+      setMinute(Math.floor(busClock(o)));
+      setMinuteOffset(o);
+    };
     tick();
     const t = window.setInterval(tick, 15_000);
     return () => window.clearInterval(t);
@@ -359,7 +379,6 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: {
   const [journeys, setJourneys] = useState(false);
   const [abCount, setAbCount] = useState<number>();
   const draw = (p: BusPath | null) => useCityStore.getState().showBusStretch(p);
-  const offsetNote = offset === 0 ? `Leaving now, ${formatClock(minute)} IST` : `Leaving at ${formatClock(minute)} IST (the bus panel's clock)`;
   const tooNear = crowMetres(from, to) < 500;
   const [shown, setShown] = useState<AbOption | null>(null);
   const onShown = useCallback((o: AbOption | null) => setShown(o), []);
@@ -369,7 +388,7 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: {
 
   return (
     <div className="mt-2.5">
-      <p className="text-[11.5px] text-ink/65 tabular-nums">{offsetNote}</p>
+      <LeaveAt minute={minute} offset={offset} />
       {sentence && <ListenWay text={sentence} />}
       <Report text={sentence} to={onSentence} />
       {tooNear ? (
@@ -387,6 +406,7 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: {
           autoPick
           byArrival
           onShown={onShown}
+          pickKey={`${Math.round(minuteOffset)}`}
           onBest={(b) => {
             onBest(b);
             setAbCount(b ? 1 : 0);
@@ -409,6 +429,39 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: {
         </section>
       )}
       {result && !count && abCount === 0 && <p className="mt-3 text-[12.5px] text-ink/65">No bus runs between these in the next four hours, even with one change. Try Walk or Drive, or a nearby stop.</p>}
+    </div>
+  );
+}
+
+/**
+ * "Leave at": the time the bus list plans from. It is the bus clock (the bus panel's slider), so the buses on the map
+ * are those of that time too; Now goes back to the present. Today only: the timetable has no dates.
+ */
+function LeaveAt({ minute, offset }: { minute: number; offset: number }) {
+  const { setBusOffset, busNow } = useCityStore.getState();
+  const speed = useCityStore((s) => s.busSpeed);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink/70">
+      <label className="flex items-center gap-1.5">
+        <span>{offset === 0 && speed === 1 ? 'Leaving now,' : 'Leaving at'}</span>
+        <input
+          type="time"
+          step={60}
+          value={formatClock(minute)}
+          onChange={(e) => {
+            const [h, m] = e.target.value.split(':').map(Number);
+            if (Number.isFinite(h) && Number.isFinite(m)) setBusOffset(h * 60 + m - busClock(0));
+          }}
+          aria-label="Leave at, time today (IST)"
+          className="h-8 rounded-lg border border-ink/15 bg-card px-1.5 font-mono text-[12.5px] font-semibold text-ink tabular-nums max-md:h-10"
+        />
+        <span>IST</span>
+      </label>
+      {(offset !== 0 || speed !== 1) && (
+        <button type="button" onClick={busNow} className="max-md:tap relative rounded-full px-2 py-0.5 text-[12px] font-semibold text-primary hover:bg-primary/10">
+          Leave now
+        </button>
+      )}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export function doorToDoor(o: AbOption, minute: number) {
  * In the directions panel: `onPath` draws a pick (the A and B pins stay where they are), `onBest` hears the first
  * option's door-to-door time, and `autoPick` draws the first bus as soon as the list is there.
  */
-export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onBest, autoPick, byArrival, onShown }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void; bare?: boolean; onPath?: (p: BusPath | null) => void; onBest?: (best: { minutes: number; label: string } | null) => void; autoPick?: boolean; byArrival?: boolean; onShown?: (o: AbOption | null) => void }) {
+export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onBest, autoPick, byArrival, onShown, pickKey = '' }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void; bare?: boolean; onPath?: (p: BusPath | null) => void; onBest?: (best: { minutes: number; label: string } | null) => void; autoPick?: boolean; byArrival?: boolean; onShown?: (o: AbOption | null) => void; pickKey?: string }) {
   const [extra, setExtra] = useState<{ routes?: LiveRoutes; mapped?: MappedBuses; done: boolean }>({ done: false });
   useEffect(() => {
     let alive = true;
@@ -87,15 +87,18 @@ export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onB
   const shownKey = (o: AbOption) => `ab:${o.route}:${o.shape}:${Math.round(o.fromM)}:${Math.round(o.toM)}`;
   const onMap = options && picked ? (options.find((o) => shownKey(o) === picked) ?? null) : null;
   useEffect(() => onShown?.(onMap), [onMap, onShown]);
-  // The best bus drawn at once, as a map app draws its first suggestion; once per A and B, so unpicking it holds.
+  // The best bus drawn at once, as a map app draws its first suggestion; once per A and B, so unpicking it holds. A new
+  // `pickKey` (another leave time) draws the new first bus, even over a pick: the old one is of another hour.
   const autoDone = useRef('');
   useEffect(() => {
     if (!autoPick || !best || !onPath) return;
-    const k = `${from.label}|${to.label}`;
+    const ends = `${from.label}|${to.label}`;
+    const k = `${ends}|${pickKey}`;
     if (autoDone.current === k) return;
+    const sameEnds = autoDone.current.startsWith(`${ends}|`);
     autoDone.current = k;
-    if (!picked) onPath(abPath(schedule, best));
-  }, [autoPick, best, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!picked || sameEnds) onPath(abPath(schedule, best));
+  }, [autoPick, best, from, to, pickKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!options) return <p className="mt-3 text-[12.5px] text-ink/65">Finding every bus from {from.label} to {to.label}…</p>;
   const direct = options.filter((o) => !o.near);

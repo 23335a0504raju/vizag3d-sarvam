@@ -472,6 +472,11 @@ const TOOLS: Record<string, Tool> = {
         useCityStore.setState({ busFrame: false });
         useCityStore.getState().showDirections(ends.a, ends.b);
       } else useCityStore.getState().showDirections(ends.a, ends.b);
+      // "At 6 pm": the directions panel and the buses on the map are of that time too (its Leave now goes back).
+      // No time asked: the answer is for now, so the clock goes back to now (it may still stand at an earlier "6 pm").
+      const clock = useCityStore.getState();
+      if (parseTime(args.leave_at) !== undefined) clock.setBusOffset(minute - realClock());
+      else if (clock.busOffset !== 0 || clock.busSpeed !== 1) clock.busNow();
       const withLive = (j: Journey, i: number) => {
         const l = live[i];
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };

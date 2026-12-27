@@ -79,6 +79,9 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   `street_level` with `place` (store `streetAt` / `enterStreetAt`; camera.setStreet(..., move) walks over while
   already at street level, Esc still returns to where street level began). Real model: 6 pm, Telugu 8 pm, RK Beach ->
   Tenneti Park street, Hindi card, all right.
+- Then: directions Bus tab "Leave at" (a time box on the bus clock, Leave now; the drawn bus follows a new time:
+  AbList `pickKey`), tabs take arrow keys / Home / End; the guide's plan_bus_trip with leave_at sets the same clock, and
+  a question with no time puts it back to now (it stayed at 6 pm before).
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
