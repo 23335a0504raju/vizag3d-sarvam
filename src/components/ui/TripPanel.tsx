@@ -18,10 +18,13 @@ const hours = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60
  * timetable's. On a wide screen it sits on the left, beside the guide; on a phone it is a bottom sheet with three
  * heights (a peek with the day's first bus, half with the day's places, nearly full).
  */
-/** On a phone a card that opens (a landmark's story) would open under the plan's sheet: the sheet steps aside first
- * (the plan is kept; the card under the guide's answer opens it again). */
+/** On a phone a card that opens (a landmark's story) would open under the plan's sheet: the sheet steps aside first,
+ * and comes back when that card closes (`asideFor`); the card under the guide's answer opens it again too. */
+let asideFor: number | null = null;
 function stepAside(plan: TripPlan | null) {
-  if (!window.matchMedia('(min-width: 768px)').matches) useCityStore.getState().setTrip(plan, false);
+  if (window.matchMedia('(min-width: 768px)').matches) return;
+  asideFor = plan?.id ?? null;
+  useCityStore.getState().setTrip(plan, false);
 }
 
 export function TripPanel() {
@@ -39,8 +42,18 @@ export function TripPanel() {
   const sheetOpen = useCityStore(selectSheetOpen);
   useEffect(() => {
     if (open && sheetOpen) stepAside(plan);
+    // The card it stepped aside for has closed: the plan comes back, unless something else has the screen now.
+    else if (!sheetOpen && !open && plan && asideFor === plan.id) {
+      asideFor = null;
+      const s = useCityStore.getState();
+      if (!s.guideOpen && !s.directions.open && !s.dataPanelOpen && !s.tour && !s.street) s.setTrip(plan, true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen]);
+  // Closed or replaced by the person: nothing to come back to.
+  useEffect(() => {
+    if (open) asideFor = null;
+  }, [open]);
   // A new plan starts on day 1.
   useEffect(() => setDay(0), [plan?.id]);
   // On a phone it opens at a peek, so the map and the right-hand buttons stay in view.
