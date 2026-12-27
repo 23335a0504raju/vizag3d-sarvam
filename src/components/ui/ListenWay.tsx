@@ -14,8 +14,11 @@ const savedLang = (): NarrationLang => {
  * (the same language choice as a landmark's story). The words being read are shown under the button. Stops when the
  * way changes or the panel closes.
  */
-export function ListenWay({ text }: { text: string }) {
-  const [lang, setLang] = useState<NarrationLang>(savedLang);
+/** `compact`: the button alone (the phone's folded sheet), in the language last picked. */
+export function ListenWay({ text, compact }: { text: string; compact?: boolean }) {
+  const [picked, setLang] = useState<NarrationLang>(savedLang);
+  // The folded button has no picker: it follows the language last picked anywhere (the open panel's, a landmark's).
+  const lang = compact ? savedLang() : picked;
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
   const [shown, setShown] = useState<string>();
   const [error, setError] = useState<string>();
@@ -71,6 +74,22 @@ export function ListenWay({ text }: { text: string }) {
 
   const langName = NARRATION_LANGS.find((l) => l.id === lang)!.name;
   const label = status === 'loading' ? 'Preparing…' : status === 'playing' ? 'Stop' : 'Listen';
+  if (compact)
+    return (
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void play()}
+          aria-label={`${label}: the way, in ${langName}`}
+          aria-busy={status === 'loading'}
+          className="max-md:tap relative inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-white shadow-[0_2px_8px_rgba(242,107,58,0.3)]"
+        >
+          <span aria-hidden className="text-[10px]">{status === 'idle' ? '▶' : status === 'loading' ? '…' : '■'}</span>
+          {error && status === 'idle' ? 'Try again' : label} · {NARRATION_LANGS.find((l) => l.id === lang)!.label}
+        </button>
+        {error && <span role="alert" className="sr-only">{error}</span>}
+      </div>
+    );
   return (
     <div className="mt-2.5">
       <div className="flex items-center gap-2">

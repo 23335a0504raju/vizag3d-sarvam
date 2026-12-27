@@ -88,6 +88,9 @@ export function DirectionsPanel() {
   const routingState = useCityStore((s) => s.routing);
   const stretch = useCityStore((s) => (s.busPath?.span ? s.busPath : null));
   const [roadTimes, setRoadTimes] = useState<Partial<Record<DirMode, number>>>({});
+  // What Listen reads, reported by the tab's body: also offered on the phone's peek, where the body is folded away.
+  const [sentence, setSentence] = useState<string>();
+  const onSentence = useCallback((t: string | undefined) => setSentence(t), []);
   const endsKey = `${d.from?.name}|${d.from?.location.lon}|${d.to?.name}|${d.to?.location.lon}`;
   const busBest = busBestFor?.key === endsKey ? busBestFor : null;
   useEffect(() => setRoadTimes({}), [endsKey]);
@@ -120,6 +123,11 @@ export function DirectionsPanel() {
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-display text-[18px] font-medium max-md:text-[17px]">Directions</h3>
         <span className="flex-1" />
+        {phone && ready && sentence && (
+          <span className="hidden max-md:group-data-[sheet=peek]/sheet:block">
+            <ListenWay text={sentence} compact />
+          </span>
+        )}
         {ready && (d.from?.kind !== 'your location' || d.to?.kind !== 'your location') && (
           <span className="max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[compact=true]/sheet:hidden">
             <CopyLink />
@@ -137,6 +145,7 @@ export function DirectionsPanel() {
         </span>
         <span className="flex-none text-[12px] font-semibold text-primary">{d.mode === 'bus' && drawn ? drawn : d.mode === 'bus' && busBest ? busBest.label : 'More'} {phone ? '↑' : '▾'}</span>
       </button>
+
 
       <div className="mt-2 flex items-stretch gap-2 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[compact=true]/sheet:hidden">
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -184,16 +193,25 @@ export function DirectionsPanel() {
           </p>
         ) : d.mode === 'bus' ? (
           schedule ? (
-            <BusBody schedule={schedule} mapped={mapped} from={d.from!} to={d.to!} onBest={(b) => setBusBest(b && { ...b, key: endsKey })} onPicked={() => phone && setSize('peek')} />
+            <BusBody schedule={schedule} mapped={mapped} from={d.from!} to={d.to!} onSentence={onSentence} onBest={(b) => setBusBest(b && { ...b, key: endsKey })} onPicked={() => phone && setSize('peek')} />
           ) : (
             !failed && <p className="mt-3 text-[12.5px] text-ink/65">Loading the bus timetable…</p>
           )
         ) : (
-          <RoadBody mode={d.mode} from={d.from!} to={d.to!} />
+          <RoadBody mode={d.mode} from={d.from!} to={d.to!} onSentence={onSentence} />
         )}
       </div>
     </div>
   );
+}
+
+/** Tells the panel what the shown tab's Listen reads (cleared when the tab's body changes or goes). */
+function Report({ text, to }: { text: string | undefined; to: (t: string | undefined) => void }) {
+  useEffect(() => {
+    to(text);
+    return () => to(undefined);
+  }, [text, to]);
+  return null;
 }
 
 function Letter({ which }: { which: 'A' | 'B' }) {
@@ -321,7 +339,7 @@ function EndField({ which, label, value, onChange, schedule, mapped, places, aut
 }
 
 /** By bus: every bus from A to B door to door, then the timetable's stop-to-stop journeys (with a change). */
-function BusBody({ schedule, mapped, from, to, onBest, onPicked }: { schedule: BusSchedule; mapped?: MappedBuses; from: DirEnd; to: DirEnd; onBest: (b: { minutes: number; label: string } | null) => void; onPicked: () => void }) {
+function BusBody({ schedule, mapped, from, to, onBest, onPicked, onSentence }: { schedule: BusSchedule; mapped?: MappedBuses; from: DirEnd; to: DirEnd; onSentence: (t: string | undefined) => void; onBest: (b: { minutes: number; label: string } | null) => void; onPicked: () => void }) {
   const offset = useCityStore((s) => s.busOffset);
   const [minute, setMinute] = useState(() => Math.floor(busClock(offset)));
   useEffect(() => {
@@ -353,6 +371,7 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked }: { schedule: B
     <div className="mt-2.5">
       <p className="text-[11.5px] text-ink/65 tabular-nums">{offsetNote}</p>
       {sentence && <ListenWay text={sentence} />}
+      <Report text={sentence} to={onSentence} />
       {tooNear ? (
         <p className="mt-2 text-[12.5px] leading-snug text-ink/75">
           {from.name} and {to.name} are {Math.round(crowMetres(from, to))} m apart: walking is quicker than any bus.
@@ -395,7 +414,7 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked }: { schedule: B
 }
 
 /** On foot, by cycle or by road: openrouteservice's route, drawn and framed; a straight-line guess without it. */
-function RoadBody({ mode, from, to }: { mode: Exclude<DirMode, 'bus'>; from: DirEnd; to: DirEnd }) {
+function RoadBody({ mode, from, to, onSentence }: { mode: Exclude<DirMode, 'bus'>; from: DirEnd; to: DirEnd; onSentence: (t: string | undefined) => void }) {
   const r = useCityStore((s) => s.routing);
   const a = roadEnd(from, 'a');
   const b = roadEnd(to, 'b');
@@ -419,6 +438,7 @@ function RoadBody({ mode, from, to }: { mode: Exclude<DirMode, 'bus'>; from: Dir
           <b className="font-semibold tabular-nums">{formatDistance(m)}</b> in a straight line, so about <b className="font-semibold tabular-nums">{formatMinutes((m * DETOUR) / CROW_SPEED[mode])}</b> {mode === 'walk' ? 'on foot' : mode === 'cycle' ? 'by cycle' : 'by road'}.
         </p>
         <ListenWay text={roadWay(from.name, to.name, mode, m, (m * DETOUR) / CROW_SPEED[mode], true)} />
+        <Report text={roadWay(from.name, to.name, mode, m, (m * DETOUR) / CROW_SPEED[mode], true)} to={onSentence} />
         <p className="mt-1.5 text-[11.5px] text-ink/65">Road routes are not set up on this copy of the site (openrouteservice), so this is a guess from the distance, not a route.</p>
       </div>
     );
@@ -444,6 +464,7 @@ function RoadBody({ mode, from, to }: { mode: Exclude<DirMode, 'bus'>; from: Dir
         Show the whole route
       </button>
       <ListenWay text={roadWay(from.name, to.name, mode, r.route.distanceM, r.route.durationS / 60)} />
+      <Report text={roadWay(from.name, to.name, mode, r.route.distanceM, r.route.durationS / 60)} to={onSentence} />
       <p className="mt-2 text-[10.5px] leading-snug text-ink/65">
         Route {r.route.fromCache ? '(cached) ' : ''}by {r.route.provider.attribution}. Times are estimates.
       </p>

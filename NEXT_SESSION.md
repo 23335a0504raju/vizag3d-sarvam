@@ -58,6 +58,12 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   `read_story` tool (GuideStory.tsx): "కైలాసగిరి కథ వినిపించు" plays the pre-made narration in the answer, the reply is
   shown but not spoken, and the tool result tells the model to reply in one sentence (Hindi retold facts otherwise).
   Tested te/hi/en with the real model, plus a bus/walk/Hindi regression (right tools).
+- Then: live site checked 2026-12-27 (vizag3d-sarvam.vercel.app): latest bundle served, **ORS works in production**
+  (the user set `VITE_ORS_BASE_URL`; walk link drew 7.4 km), no errors. Cold first visit 62-76 s from this machine:
+  12 MB at ~0.2-0.35 MB/s from Vercel (0.76 MB/s from Cloudflare's speed test), so mostly this connection; biggest files
+  buildings-pads.json 1.5 MB, terrain core.bin 1.4 MB, CesiumCityViewer js 1.1 MB (all compressed, CDN HIT).
+  `259faa8` the guide button's box (as wide as the reply bubble) covered the strip's last names on desktop: only the
+  bubble and button take clicks now. Phone directions peek: Listen in the header (language last picked).
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
