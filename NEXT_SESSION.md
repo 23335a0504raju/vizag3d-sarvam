@@ -71,6 +71,10 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   (3) weather and news made it call control_app (round 0 must call a tool; at night that would switch the light):
   new `cannot_answer` tool. **api/sarvam.js tool cap raised 12 -> 16** (13 tools now; the proxy said "Bad
   conversation"). Follow-ups ("there", "from there") resolve to the last place correctly.
+- Then `2b90d61`: far cities matched loosely (Telugu/Hindi come back as "haidaraabaad", "dillii"), also in the
+  search box ("Gajuwaka to Hyderabad" -> notice, To left empty) and the directions boxes; `firstNamed` (bus names as
+  whole words, not times/minutes/km, Telugu endings like "28లో" allowed) tested on 10 cases (scratchpad named.mjs).
+  First-visit size left as is: pads must load before the terrain, and prefetch.ts loads it behind the landing page.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
