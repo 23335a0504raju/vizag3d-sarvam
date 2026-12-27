@@ -4,7 +4,7 @@ import type { Place } from './types';
 import { endAt, type AbEnd } from './abBuses';
 import type { BusSchedule } from './buses';
 import { loadBuses } from './buses';
-import { resolvePlace } from './guide';
+import { isOutside, resolvePlace } from './guide';
 import type { LocalPlaces } from './localPlaces';
 import { loadLocalPlaces } from './localPlaces';
 import type { MappedBuses } from './osmBuses';
@@ -92,6 +92,8 @@ export async function resolveEnd(text: string): Promise<DirEnd | undefined> {
     if (stop) return stop;
   }
   if (p) return { name: p.label, location: p.location, kind: p.kind, ...(p.stop && { stop: p.stop.id }), ...(p.landmark && { landmark: p.landmark.id }) };
+  // A far city (Hyderabad) is not the first suggestion that starts with its name (the tea shop "Hyderabad Irani Chai").
+  if (isOutside(text)) return undefined;
   return suggestEnds(text, schedule, mapped, places)[0]?.end;
 }
 

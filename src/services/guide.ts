@@ -126,7 +126,10 @@ function partlyNames(q: string, l: Landmark): boolean {
  * Chai"), so "bus from Gajuwaka to Hyderabad" planned a trip to a tea shop. They are not looked up.
  */
 const OUTSIDE = new Set(['hyderabad', 'secunderabad', 'vijayawada', 'amaravati', 'guntur', 'chennai', 'madras', 'bangalore', 'bengaluru', 'delhi', 'new delhi', 'mumbai', 'bombay', 'kolkata', 'calcutta', 'pune', 'rajahmundry', 'rajamahendravaram', 'kakinada', 'tirupati', 'nellore', 'kurnool', 'warangal', 'bhubaneswar', 'puri', 'srikakulam', 'araku', 'araku valley', 'eluru', 'ongole', 'kadapa', 'anantapur']);
-const isOutside = (name: string) => OUTSIDE.has(norm(hasIndicScript(name) ? toLatin(name) : name));
+// Compared loosely: Telugu and Hindi names come back as "haidaraabaad", "vijayavaada", "dillii".
+const loose = (n: string) => norm(n).replace(/[\u200c\u200d]/g, '').replace(/(.)\1+/g, '$1');
+const OUTSIDE_LOOSE = new Set([...OUTSIDE, 'haidarabad', 'haidarabadu', 'vijayavada', 'dili', 'rajamandri', 'shrikakulam', 'srikakulam', 'bengaluru', 'tirupathi'].map(loose));
+export const isOutside = (name: string) => OUTSIDE_LOOSE.has(loose(hasIndicScript(name) ? toLatin(name) : name));
 /** What a tool says when a place isn't found: plainly "outside the city" for the cities above. */
 const notFound = (name: unknown) =>
   isOutside(String(name ?? ''))
@@ -137,7 +140,7 @@ export async function resolvePlace(name: string, schedule?: BusSchedule): Promis
   // A name passed in Telugu or Hindi letters ("కంచరపాలెం"): looked up in English letters.
   if (hasIndicScript(name)) name = toLatin(name);
   const asked = norm(name);
-  if (!asked || OUTSIDE.has(asked)) return undefined;
+  if (!asked || OUTSIDE_LOOSE.has(loose(asked))) return undefined;
   // "Near me", "from here": the blue dot, once the person has shown their location on the map.
   if (/^(my (current )?location|me|here|current location|where i am|my place)$/.test(asked)) {
     const me = useCityStore.getState().me;
@@ -335,18 +338,28 @@ let offered: { schedule: BusSchedule; options: AbOption[]; drawn: AbOption } | u
  * with a walk, "the quickest", over 411V). After the answer, the first listed bus the answer names is drawn instead, so
  * the map shows the bus the user hears first. A number counts only as a whole word, not a time, a distance or minutes.
  */
+/** Which of these bus names the answer says first (index), as a whole word: not a time (12:30), minutes or a distance. */
+export function firstNamed(answer: string, names: string[]): number | undefined {
+  let best: { at: number; i: number } | undefined;
+  names.forEach((name, i) => {
+    if (!name) return;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Latin letters and digits join a name ("28" is not in "28A"); Telugu endings may ("28లో"); a full stop ends a
+    // sentence unless a digit follows (9.13 is a time); minutes and distances are not buses.
+    const re = new RegExp(`(?<![A-Za-z0-9/])(?<!\\d[:.])${esc}(?![A-Za-z0-9/])(?![:.]\\d)(?!\\s*(?:min|minute|km|m\\b|मिनट|किलो|कि\\.?मी|मीटर|నిమి|కి\\.?మీ|కిలో|మీటర))`, 'i');
+    const m = re.exec(answer);
+    if (m && (!best || m.index < best.at)) best = { at: m.index, i };
+  });
+  return best?.i;
+}
+
 function drawNamedBus(answer: string) {
   const o = offered;
   offered = undefined;
   if (!o) return;
-  let best: { at: number; opt: AbOption } | undefined;
-  for (const opt of forTheModel(o.options)) {
-    const name = opt.number || opt.code;
-    if (!name) continue;
-    const re = new RegExp(`(?<![\\w/:.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/:.])(?!\\s*(?:min|minute|km|m\\b|मि|कि|నిమి|కి))`, 'i');
-    const m = re.exec(answer);
-    if (m && (!best || m.index < best.at)) best = { at: m.index, opt };
-  }
+  const names = forTheModel(o.options).map((opt) => opt.number || opt.code);
+  const i = firstNamed(answer, names);
+  const best = i === undefined ? undefined : { opt: forTheModel(o.options)[i] };
   if (!best || best.opt === o.drawn) return;
   const st = useCityStore.getState();
   // Only while the drawn bus is still the guide's (nothing else was picked meanwhile).

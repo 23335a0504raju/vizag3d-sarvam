@@ -10,6 +10,7 @@ import { geocoding } from '../../services/registry';
 import { ServiceError, type Place } from '../../services/types';
 import { useCityStore, type DirMode } from '../../store/useCityStore';
 import { resolveEnd } from '../../services/dirEnds';
+import { isOutside } from '../../services/guide';
 import { scrollToSection } from '../../utils/scroll';
 import { BusIcon, SearchIcon } from './icons';
 import { MicButton, toQuery } from './VoiceSearch';
@@ -248,7 +249,13 @@ export function SearchBox() {
       close();
       void Promise.all([resolveEnd(row.from), resolveEnd(row.to)]).then(([from, to]) => {
         useCityStore.getState().openDirections({ from: from ?? null, to: to ?? null, mode: row.mode });
-        if (!from || !to) useCityStore.getState().addNotice({ id: 'directions', level: 'info', text: `Could not find ${!from ? row.from : row.to} in Visakhapatnam: type it in the directions panel.` });
+        const missing = !from ? row.from : row.to;
+        if (!from || !to)
+          useCityStore.getState().addNotice({
+            id: 'directions',
+            level: 'info',
+            text: isOutside(missing) ? `${missing} is outside Visakhapatnam: this map has the city's own buses and places only. For a long-distance bus or train, start from RTC Complex or the Railway Station.` : `Could not find ${missing} in Visakhapatnam: type it in the directions panel.`,
+          });
       });
     } else {
       void searchPlaces(fromKeyboard);
