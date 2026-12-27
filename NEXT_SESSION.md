@@ -43,6 +43,13 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
 - Test scripts: scratchpad of session 173611170998 (dir.mjs flows, guide.mjs real model, guide-mock.mjs with a trace).
 - **The user's link for 3D objects** (if models are needed): https://midi-garment-d51.notion.site/Build-Your-Own-3D-Room-From-100-000-Free-3D-Objects-5cf13d90aa8f8398a8168135db73711b
   Check each object's licence and attribution before using any (Rules to keep).
+- Later the same day: `cef2ce4` trip plans checked on the map (tripPlan.ts `tidyDays`: moves and swaps between days
+  until no change shortens the plan's spread by 1.5 km; a real 3-day plan had Rushikonda with Dolphin's Nose and Yarada,
+  now north and south are separate days). `145dde4` directions **Listen** (spokenWay.ts builds the words from the
+  timetable or the ORS route; ListenWay.tsx translates with Sarvam Translate and streams Bulbul; same language choice as
+  landmark Listen). Tested te/hi/en on desktop and phone (listen.mjs). README table and DEMO_SCRIPT step 5 updated
+  (the guide runs the app; optional directions Listen).
+- Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
 

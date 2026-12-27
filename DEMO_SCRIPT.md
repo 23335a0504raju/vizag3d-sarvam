@@ -72,15 +72,17 @@ you record).
 - **Say:**
 > Every landmark's story can be heard in Telugu, Hindi or English.
 
-**5. Voice search (1:13-1:20)**
+**5. The guide runs the app (1:13-1:20)**
 
-- **Do:** tap the mic in the top search box and say **సింహాచలం** (*Simhāchalam*), then click the top result,
-  **Simhachalam Temple**; the camera flies there.
-- **Show:** "Heard: “Simhachalam.”" over the results list. (Tested 2026-12-25 with a Bulbul recording of the word:
-  for a single word Saaras writes it in English letters; a longer Telugu sentence shows in Telugu script, with
-  "In English: …" under it.)
+- **Do:** in Ask Vizag, say **రాత్రి మోడ్ చూపించు** (*Rātri mōḍ chūpinchu*, "Show night mode").
+- **Show:** the city switches to night. (Tested 2026-12-27: it also starts the tour, hides map names, turns buses
+  on and opens directions, in all three languages.)
 - **Say:**
-> And the search box understands speech, or Telugu typed in Telugu script.
+> It doesn't just answer: it runs the app. Night mode, the tour, the layers, directions.
+
+**Optional, if you have time: directions you can hear.** Type **Kancharapalem to RTC Complex** in the top search
+box. The Directions panel opens with A and B on the map and the best bus drawn. Pick **తెలుగు** and tap **Listen**:
+it reads the way (at 09:10 it was "take bus 300C at about 9:13 am…") in Telugu, from the timetable, not from a model.
 
 ## 1:20-1:40 · How Sarvam powers it
 
@@ -89,11 +91,11 @@ you record).
 
 **Say:**
 > Five Sarvam APIs. Saaras v4 hears the question, with Vizag's place names as keyterms. Sarvam 105B decides which
-> of six tools to call: the bus planner, directions, places, landmarks and the map. Bulbul v4 Flash speaks the
+> of eleven tools to call: the bus planner, live buses, directions, places, landmarks, trip plans and the app itself. Bulbul v4 Flash speaks the
 > answer as a stream, so the voice starts in under a second. And the landmark stories were translated with Sarvam
 > Translate and voiced with Bulbul once, so listening costs nothing per visitor.
 
-(Facts behind it: 6 tools in `src/services/guide.ts`; the voice starts 0.8-1.0 s after the answer shows, measured;
+(Facts behind it: 11 tools in `src/services/guide.ts`; the voice starts 0.8-1.0 s after the answer shows, measured;
 42 pre-made clips, 8.4 MB, about ₹108 once; the key stays on the server, in `api/sarvam.js`.)
 
 ## 1:40-2:00 · What's next
@@ -101,14 +103,14 @@ you record).
 **Screen:** the Ask Vizag panel, or a slow orbit of RK Beach at sunset (Sunset button).
 
 **Say:**
-> Next, I want the assistant to run the whole app, not just the map, and to speak more of India's languages:
-> Sarvam already covers eleven. Vizag 3D: ask your city anything, in your own language. Thank you.
+> Next, I want it to speak more of India's languages, Sarvam already covers eleven, and to give live bus
+> arrivals, not only the timetable. Vizag 3D: ask your city anything, in your own language. Thank you.
 
 ---
 
 ## If you run short of time
 
-Cut, in this order: Hindi (3), then voice search (5). Keep the Telugu bus question: it shows Saaras, 105B's tool
+Cut, in this order: the optional directions step, Hindi (3), then the app control (5). Keep the Telugu bus question: it shows Saaras, 105B's tool
 calling and Bulbul in one take.
 
 ## Honest wording, if the judges ask
