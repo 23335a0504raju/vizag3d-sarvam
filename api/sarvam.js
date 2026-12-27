@@ -255,7 +255,7 @@ async function chat(request, key) {
   }
   const messages = Array.isArray(body?.messages) ? body.messages : [];
   const tools = Array.isArray(body?.tools) ? body.tools : [];
-  if (!messages.length || messages.length > 60 || tools.length > 12) return json(400, { error: 'Bad conversation.' });
+  if (!messages.length || messages.length > 60 || tools.length > 16) return json(400, { error: 'Bad conversation.' });
   if (!messages.every((m) => m && ROLES.has(m.role))) return json(400, { error: 'Bad message role.' });
   if (!tools.every((t) => t?.type === 'function' && typeof t.function?.name === 'string')) return json(400, { error: 'Bad tool.' });
   if (!spend('chat')) return json(429, { error: 'Daily guide cap of this server reached.' });

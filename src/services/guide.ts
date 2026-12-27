@@ -121,11 +121,23 @@ function partlyNames(q: string, l: Landmark): boolean {
  * Finds a named place: a landmark of that exact name, then a bus stop of that exact name, then a landmark named in
  * part, then the OSM place index, then any stop.
  */
+/**
+ * Cities and towns outside the map that people ask buses to: their names also start Vizag shop names ("Hyderabad Irani
+ * Chai"), so "bus from Gajuwaka to Hyderabad" planned a trip to a tea shop. They are not looked up.
+ */
+const OUTSIDE = new Set(['hyderabad', 'secunderabad', 'vijayawada', 'amaravati', 'guntur', 'chennai', 'madras', 'bangalore', 'bengaluru', 'delhi', 'new delhi', 'mumbai', 'bombay', 'kolkata', 'calcutta', 'pune', 'rajahmundry', 'rajamahendravaram', 'kakinada', 'tirupati', 'nellore', 'kurnool', 'warangal', 'bhubaneswar', 'puri', 'srikakulam', 'araku', 'araku valley', 'eluru', 'ongole', 'kadapa', 'anantapur']);
+const isOutside = (name: string) => OUTSIDE.has(norm(hasIndicScript(name) ? toLatin(name) : name));
+/** What a tool says when a place isn't found: plainly "outside the city" for the cities above. */
+const notFound = (name: unknown) =>
+  isOutside(String(name ?? ''))
+    ? `${name} is outside Visakhapatnam. This app has only the city's own buses (the APSRTC city timetable) and places in and around Vizag, so it cannot plan that trip. Say so, and suggest a long-distance bus or train from RTC Complex or the Railway Station.`
+    : `Could not find ${name} in Visakhapatnam.`;
+
 export async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
   // A name passed in Telugu or Hindi letters ("కంచరపాలెం"): looked up in English letters.
   if (hasIndicScript(name)) name = toLatin(name);
   const asked = norm(name);
-  if (!asked) return undefined;
+  if (!asked || OUTSIDE.has(asked)) return undefined;
   // "Near me", "from here": the blue dot, once the person has shown their location on the map.
   if (/^(my (current )?location|me|here|current location|where i am|my place)$/.test(asked)) {
     const me = useCityStore.getState().me;
@@ -315,6 +327,32 @@ function forTheModel(ab: AbOption[]): AbOption[] {
 /** The bus drawn on the map: the first the model is told about, so the answer and the map name the same bus. */
 const firstNumbered = (ab: AbOption[]): AbOption | undefined => forTheModel(ab)[0];
 
+/** The A to B buses the model was told about in this turn, and the one drawn: see drawNamedBus. */
+let offered: { schedule: BusSchedule; options: AbOption[]; drawn: AbOption } | undefined;
+
+/**
+ * The map draws the first bus of the A to B list; the model sometimes leads with another one it was told about (bus 99
+ * with a walk, "the quickest", over 411V). After the answer, the first listed bus the answer names is drawn instead, so
+ * the map shows the bus the user hears first. A number counts only as a whole word, not a time, a distance or minutes.
+ */
+function drawNamedBus(answer: string) {
+  const o = offered;
+  offered = undefined;
+  if (!o) return;
+  let best: { at: number; opt: AbOption } | undefined;
+  for (const opt of forTheModel(o.options)) {
+    const name = opt.number || opt.code;
+    if (!name) continue;
+    const re = new RegExp(`(?<![\\w/:.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/:.])(?!\\s*(?:min|minute|km|m\\b|मि|कि|నిమి|కి))`, 'i');
+    const m = re.exec(answer);
+    if (m && (!best || m.index < best.at)) best = { at: m.index, opt };
+  }
+  if (!best || best.opt === o.drawn) return;
+  const st = useCityStore.getState();
+  // Only while the drawn bus is still the guide's (nothing else was picked meanwhile).
+  if (st.busPath?.key === abPath(o.schedule, o.drawn).key) st.showBusStretch(abPath(o.schedule, best.opt));
+}
+
 const endPlace = (label: string, p: Resolved): Place => ({ id: `end:${label}`, name: label, label: p.kind, location: p.location, kind: p.kind });
 
 function markPlace(ctx: ToolCtx, p: Resolved) {
@@ -370,7 +408,7 @@ const TOOLS: Record<string, Tool> = {
     run: async (args, cards) => {
       const [schedule, timetable] = await Promise.all([loadBuses(), loadTimetable()]);
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
-      if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
+      if (!a || !b) return { error: notFound(!a ? args.from : args.to) };
       const from = endpointFor(a, ALIASES[norm(str(args.from))] ?? str(args.from), schedule);
       const to = endpointFor(b, ALIASES[norm(str(args.to))] ?? str(args.to), schedule);
       if (!from.stops.length || !to.stops.length) return { error: `No bus stop within 1.2 km of ${!from.stops.length ? a.label : b.label}.` };
@@ -412,6 +450,7 @@ const TOOLS: Record<string, Tool> = {
       if (ab.length) {
         // Only the first bus's stretch from A to B, not its whole route across the city; the list offers the rest.
         useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, abFirst!), { a: abFrom, b: abTo });
+        offered = { schedule, options: ab, drawn: abFirst! };
       } else if (best) {
         const st = useCityStore.getState();
         st.busesOn || st.toggleBuses();
@@ -441,8 +480,8 @@ const TOOLS: Record<string, Tool> = {
                   const list = forTheModel(ab);
                   return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
                 })(),
-                drawn_on_map: abFirst!.number || abFirst!.code,
-                note: 'Every timetabled route whose road path passes the start and then the end. Name the bus drawn_on_map first (the map shows its stretch), then one or two others, the soonest first, not the whole list. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
+                on_the_map: 'The map draws the first of these buses your answer names, so never say which bus is drawn.',
+                note: 'Every timetabled route whose road path passes the start and then the end. Name one bus first, then one or two others, the soonest first, not the whole list. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
               },
             }
           : {}),
@@ -478,7 +517,7 @@ const TOOLS: Record<string, Tool> = {
     run: async (args, cards) => {
       const schedule = await loadBuses().catch(() => undefined);
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
-      if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
+      if (!a || !b) return { error: notFound(!a ? args.from : args.to) };
       const mode: TravelMode = args.mode === 'cycle' || args.mode === 'drive' ? args.mode : 'walk';
       // The directions panel, on this mode, with A and B pinned; the route is asked for here so its answer can be read.
       const end = (p: Resolved): DirEnd => ({ name: p.label, location: p.location, kind: p.kind, ...(p.landmark && { landmark: p.landmark.id }), ...(p.stop && { stop: p.stop.id }) });
@@ -546,7 +585,7 @@ const TOOLS: Record<string, Tool> = {
       if (!kinds) return { error: `Unknown kind ${args.what}.` };
       const [schedule, places] = await Promise.all([loadBuses().catch(() => undefined), loadLocalPlaces()]);
       const from = await resolvePlace(str(args.near), schedule);
-      if (!from) return { error: `Could not find ${args.near} in Visakhapatnam.` };
+      if (!from) return { error: notFound(args.near) };
       // Within about 5 km: a straight-line nearest further away is not "near".
       const found = places.nearby(kinds, from.location, NEARBY_BOX, 5).filter((p) => (p.distance ?? 0) <= 5000);
       if (!found.length) return { error: `No ${str(args.what).replace(/_/g, ' ')} within 5 km of ${from.label} in OpenStreetMap.` };
@@ -624,7 +663,7 @@ const TOOLS: Record<string, Tool> = {
 
   control_app: {
     description:
-      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level, the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels.',
+      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level, the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels. Only when the user asks for one of these changes: never for a question the app cannot answer (weather, news, prices).',
     parameters: {
       type: 'object',
       properties: {
@@ -702,6 +741,13 @@ const TOOLS: Record<string, Tool> = {
       }
       return { error: `Unknown action ${action}.` };
     },
+  },
+
+  cannot_answer: {
+    description:
+      'For a question this app has no data for (weather, news, prices, opening hours, events, anything outside Visakhapatnam): changes nothing. Then say plainly you cannot answer that, and offer what the app does: city buses, directions, places nearby and the landmarks.',
+    parameters: { type: 'object', properties: { topic: { type: 'string', description: 'What was asked, in a few words' } }, required: ['topic'] },
+    run: async (args) => ({ answerable: false, topic: str(args.topic), app_has: ['city buses (published timetable, live GPS when available)', 'walking, cycling and driving directions', 'places and services nearby', '14 landmarks with their stories', 'trip plans'] }),
   },
 
   list_landmarks: {
@@ -788,7 +834,7 @@ const TOOLS: Record<string, Tool> = {
       const schedule = await loadBuses();
       const startName = str(args.start_from) || 'RTC Complex';
       const start = (await resolvePlace(ALIASES[norm(startName)] ?? startName, schedule)) ?? (await resolvePlace('RTC Complex', schedule));
-      if (!start) return { error: `Could not find ${startName} in Visakhapatnam.` };
+      if (!start) return { error: notFound(startName) };
       const trip = await makeTripPlan({ days, start: { label: start.label, location: start.location }, interests: str(args.interests), lang: ctx.lang, signal: ctx.signal });
       // Beside the guide on a wide screen; on a phone the card under the answer opens it.
       useCityStore.getState().setTrip(trip, window.matchMedia('(min-width: 768px)').matches);
@@ -815,12 +861,12 @@ const TOOLS: Record<string, Tool> = {
       let via: Resolved | undefined;
       if (str(args.near)) {
         where = await resolvePlace(str(args.near), schedule);
-        if (!where) return { error: `Could not find ${args.near} in Visakhapatnam.` };
+        if (!where) return { error: notFound(args.near) };
         markPlace(ctx, where);
       }
       if (str(args.via)) {
         via = await resolvePlace(str(args.via), schedule);
-        if (!via) return { error: `Could not find ${args.via} in Visakhapatnam.` };
+        if (!via) return { error: notFound(args.via) };
         markPlace(ctx, via);
       }
       const now: LiveNow | undefined = await liveNow().catch(() => undefined);
@@ -840,11 +886,12 @@ const TOOLS: Record<string, Tool> = {
           abCard = { kind: 'ab', from: abFrom, to: abTo, minute };
           const first = firstNumbered(ab)!;
           useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, first), { a: abFrom, b: abTo });
+          offered = { schedule, options: ab, drawn: first };
           const direct = ab.filter((o) => !o.near);
           abInfo = {
             count_direct: direct.length,
             first_direct: direct.slice(0, 4).map((o) => o.number || o.code),
-            drawn_on_map: `${first.number || first.code}, from ${first.board} to ${first.alight}`,
+            on_the_map: 'The map draws the first of these buses your answer names, so never say which bus is drawn.',
           };
         } else useCityStore.getState().showDirections(ends.a, ends.b);
       }
@@ -1002,6 +1049,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
   let shortened = false;
   const system = systemPrompt(lang);
   const ctx: ToolCtx = { lang, signal, shown: [] };
+  offered = undefined;
   for (let round = 0; round < 6; round++) {
     // Round 0 must call a tool: answering from memory, the model invented landmark facts (a "1920s British park").
     const { message } = await chat([{ role: 'system', content: system }, ...history], round === 0, signal);
@@ -1035,6 +1083,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
         history.push({ role: 'system', content: `Too long to speak: the trip panel already shows every place and bus. Answer again in ${LANG_NAMES[lang]} in at most three short sentences: the plan's title and number of days, then the highlight of two or three days in a few words each. No bus numbers or times.` });
         continue;
       }
+      drawNamedBus(answer);
       return { history: history.filter((m) => m.role !== 'system'), answer, cards };
     }
     for (const call of message.tool_calls) {

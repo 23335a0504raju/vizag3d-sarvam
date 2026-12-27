@@ -64,6 +64,13 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   buildings-pads.json 1.5 MB, terrain core.bin 1.4 MB, CesiumCityViewer js 1.1 MB (all compressed, CDN HIT).
   `259faa8` the guide button's box (as wide as the reply bubble) covered the strip's last names on desktop: only the
   bubble and button take clicks now. Phone directions peek: Listen in the header (language last picked).
+- Then: real-model battery of 12 (q10.json) + retests (q11, q12), te/hi/en. Fixed: (1) "bus from Gajuwaka to
+  Hyderabad" planned to "Hyderabad Irani Chai": far cities (OUTSIDE in guide.ts) are not looked up and the tool says
+  "outside Visakhapatnam, try a long-distance bus or train"; (2) the answer led with bus 99, the map drew 411V:
+  drawNamedBus draws the first offered bus the answer names, and the tool no longer tells the model which bus is drawn;
+  (3) weather and news made it call control_app (round 0 must call a tool; at night that would switch the light):
+  new `cannot_answer` tool. **api/sarvam.js tool cap raised 12 -> 16** (13 tools now; the proxy said "Bad
+  conversation"). Follow-ups ("there", "from there") resolve to the last place correctly.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
