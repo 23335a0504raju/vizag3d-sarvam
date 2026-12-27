@@ -26,6 +26,7 @@ import { clear, coverBoxes, labelBox, setLiveLabelBoxes } from './labelRoom';
 import { useCityStore } from '../store/useCityStore';
 import { BUS_TYPE_COLORS } from './busColors';
 import { BusRouteLine } from './busRouteLine';
+import { pace } from './frameCost';
 import { drawAfterPostProcess } from './overlayPass';
 
 /** The ring and label colour that mean "live GPS", on buses only. */
@@ -345,7 +346,7 @@ export class LiveBusLayer {
     const moving = [...this.drawn.values()].some((m) => now - m.started < m.duration || ((m.bus.speed ?? 0) >= MOVING_MPS && ageSeconds(m.bus) < CARRY_S));
     const near = this.widget.camera.positionCartographic.height < 3000;
     if (!document.hidden && this.widget.useDefaultRenderLoop) this.draw();
-    this.timer = window.setTimeout(this.tick, moving && near ? 50 : moving ? 300 : 1000);
+    this.timer = window.setTimeout(this.tick, pace(moving && near ? 50 : moving ? 300 : 1000));
   };
 
   private draw() {

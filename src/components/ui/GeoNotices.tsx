@@ -57,7 +57,7 @@ export function GeoNotices() {
         className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] overflow-hidden transition-opacity duration-500 ${streaming ? 'opacity-100' : 'opacity-0'}`}
       >
         <span className="sr-only">Streaming map tiles</span>
-        <span className="tile-bar block h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-primary to-transparent" />
+        <span className={`${streaming ? 'tile-bar' : ''} block h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-primary to-transparent`} />
       </div>
     )}
     <div className={`pointer-events-none absolute top-[72px] left-1/2 z-[8] flex w-[min(640px,calc(100%-20px))] -translate-x-1/2 flex-col items-center gap-2 sm:top-[84px] ${

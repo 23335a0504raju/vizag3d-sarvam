@@ -253,6 +253,11 @@ export async function createBuildings(id: Exclude<BuildingSourceId, 'none'>, low
     tileset.customShader = FACADE_SHADER;
   }
   tileset.maximumScreenSpaceError = lowPower ? 24 : 16;
+  if (lowPower) {
+    // Phones close or reload a page that holds too much memory; the default keeps 512 MB of tiles gone out of view.
+    tileset.cacheBytes = 128 * 1024 * 1024;
+    tileset.maximumCacheOverflowBytes = 256 * 1024 * 1024;
+  }
   return tileset;
 }
 

@@ -33,11 +33,15 @@ interface Entry {
   /** Shown only with the camera nearer than this (m). */
   far: number;
   position: Cartesian3;
-  label: Label;
+  text: string;
+  font: string;
+  group?: keyof typeof GROUP;
+  /** Made the first time the name is shown: most of the 5,000 never are, and their letters cost a phone seconds. */
+  label?: Label;
   dot?: PointPrimitive;
   /** The map square whose collections hold this name. */
   cell: Cell;
-  /** Text box at scale 1 (px). */
+  /** Text box at scale 1 (px); the width is 0 until measured, when the name first comes on screen. */
   w: number;
   h: number;
 }
@@ -178,6 +182,8 @@ const ROAD_PAD = 22;
 const GAP = 4;
 /** At most this often while the camera moves (ms). */
 const EVERY_MS = 120;
+/** New names made in one go: drawing their letters held up a phone's frames when a drag brought in dozens at once. */
+const NEW_PER_PASS = 6;
 
 const M_LAT = 110_574;
 const M_LON = 111_320 * Math.cos((17.72 * Math.PI) / 180);
@@ -236,7 +242,7 @@ export class MapLabels {
       const lon = (c.longitude * 180) / Math.PI;
       const lat = (c.latitude * 180) / Math.PI;
       e.position = Cartesian3.fromDegrees(lon, lat, this.heightAt(lon, lat) + 12);
-      e.label.position = e.position;
+      if (e.label) e.label.position = e.position;
       if (e.dot) e.dot.position = e.position;
     }
     this.lastHeading = NaN;
@@ -285,7 +291,7 @@ export class MapLabels {
         this.add({ tier: 'road', priority: 100 + road.cls * 10, far: ROAD_FAR[road.cls], position: at(lon, lat), text: name, font: ROAD_FONT });
       }
     }
-    this.entries.sort((a, b) => a.priority - b.priority || a.w - b.w);
+    this.entries.sort((a, b) => a.priority - b.priority || a.text.length - b.text.length);
     this.lastHeading = NaN;
     this.widget.scene.requestRender();
   }
@@ -308,14 +314,24 @@ export class MapLabels {
   }
 
   private add(o: { tier: Tier; priority: number; far: number; position: Cartesian3; text: string; font: string; group?: keyof typeof GROUP }) {
-    if (this.measure) this.measure.font = o.font;
-    const textW = this.measure ? this.measure.measureText(o.text).width : o.text.length * 6.5;
-    const dotted = o.tier === 'poi';
-    const cell = this.cellAt(o.position);
-    const label = cell.labels.add({
-      position: o.position,
-      text: o.text,
-      font: o.font,
+    this.entries.push({ ...o, cell: this.cellAt(o.position), w: 0, h: 16 });
+  }
+
+  /** The width of a name with its dot or side room, measured once. */
+  private widthOf(e: Entry): number {
+    if (e.w) return e.w;
+    if (this.measure) this.measure.font = e.font;
+    const textW = this.measure ? this.measure.measureText(e.text).width : e.text.length * 6.5;
+    return (e.w = textW + (e.tier === 'poi' ? 12 : 0) + 6 + (e.tier === 'road' ? ROAD_PAD * 2 : 0));
+  }
+
+  /** Makes a name's label (and dot), hidden: place() shows it. */
+  private build(e: Entry) {
+    const dotted = e.tier === 'poi';
+    e.label = e.cell.labels.add({
+      position: e.position,
+      text: e.text,
+      font: e.font,
       style: LabelStyle.FILL_AND_OUTLINE,
       outlineWidth: 3,
       horizontalOrigin: dotted ? HorizontalOrigin.LEFT : HorizontalOrigin.CENTER,
@@ -324,15 +340,13 @@ export class MapLabels {
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       show: false,
     });
-    const dot = dotted ? cell.dots.add({ position: o.position, pixelSize: 7, outlineWidth: 1.5, disableDepthTestDistance: Number.POSITIVE_INFINITY, show: false }) : undefined;
-    const e: Entry = { tier: o.tier, priority: o.priority, far: o.far, position: o.position, label, dot, cell, w: textW + (dotted ? 12 : 0) + 6 + (o.tier === 'road' ? ROAD_PAD * 2 : 0), h: 16 };
-    (e as Entry & { group?: string }).group = o.group;
+    if (dotted) e.dot = e.cell.dots.add({ position: e.position, pixelSize: 7, outlineWidth: 1.5, disableDepthTestDistance: Number.POSITIVE_INFINITY, show: false });
     this.paint(e);
-    this.entries.push(e);
   }
 
   private paint(e: Entry) {
-    const group = (e as Entry & { group?: keyof typeof GROUP }).group;
+    if (!e.label) return;
+    const { group } = e;
     const ink = group ? GROUP[group] : e.tier === 'road' ? '#4f5d6e' : '#34445a';
     if (this.night) {
       e.label.fillColor = group ? Color.fromCssColorString(ink).brighten(0.55, new Color()) : Color.fromCssColorString('#dde6f0');
@@ -394,6 +408,7 @@ export class MapLabels {
     }
     let changed = false;
     for (const cell of this.cells.values()) cell.shown = 0;
+    let fresh = 0;
     for (const e of this.entries) {
       let show = false;
       const d = Cartesian3.distance(cam.positionWC, e.position);
@@ -402,8 +417,9 @@ export class MapLabels {
         if (Cartesian3.dot(toCam, cam.directionWC) > 0) {
           const s = scene.cartesianToCanvasCoordinates(e.position, scratch);
           if (s && s.x > -40 && s.x < width + 40 && s.y > 0 && s.y < height) {
-            const left = e.dot ? s.x - 6 : s.x - e.w / 2;
-            const box = [left - GAP, s.y - e.h / 2 - GAP, left + e.w + GAP, s.y + e.h / 2 + GAP] as const;
+            const w = this.widthOf(e);
+            const left = e.tier === 'poi' ? s.x - 6 : s.x - w / 2;
+            const box = [left - GAP, s.y - e.h / 2 - GAP, left + w + GAP, s.y + e.h / 2 + GAP] as const;
             if (free(...box)) {
               boxes.push(...box);
               show = true;
@@ -411,8 +427,13 @@ export class MapLabels {
           }
         }
       }
+      if (show && !e.label) {
+        // Its room is kept; the name itself comes with the next pass, a moment later.
+        if (++fresh > NEW_PER_PASS) show = false;
+        else this.build(e);
+      }
       if (show) e.cell.shown++;
-      if (e.label.show !== show) {
+      if (e.label && e.label.show !== show) {
         e.label.show = show;
         if (e.dot) e.dot.show = show;
         changed = true;
@@ -427,6 +448,10 @@ export class MapLabels {
       }
     }
     if (changed) scene.requestRender();
+    if (fresh > NEW_PER_PASS) {
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => !this.widget.isDestroyed() && this.visible && this.place(), 60);
+    }
   }
 
   destroy() {

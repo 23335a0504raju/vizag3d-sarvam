@@ -30,6 +30,7 @@ import { CameraController } from './camera';
 import { loadBuses, type BusPath } from '../services/buses';
 import { TiltShift } from './tiltShift';
 import { FX_ENABLED, GEO_MODE, ION_AVAILABLE, ION_TOKEN, type BuildingSourceId, type ImagerySourceId, type TerrainSourceId } from './config';
+import { watchFrameCost } from './frameCost';
 import { LandmarkLayer } from './landmarkLayer';
 import { LandmarkModels, MODELS_CREDIT } from './landmarkModels';
 import { describeIonError } from './layers';
@@ -161,6 +162,8 @@ export class GeoEngine {
     if (!this.lowPower && window.devicePixelRatio > 2) this.widget.resolutionScale = 2 / window.devicePixelRatio;
     // Phones: CSS pixels looked soft on 3x screens, so render at up to 1.5x, and fall back if that is slow.
     if (this.lowPower && window.devicePixelRatio > 1) this.sharpenIfFast();
+    if (this.lowPower) this.restWhenIdle();
+    this.disposers.push(watchFrameCost(this.widget.scene));
 
     const { scene } = this.widget;
     scene.globe.depthTestAgainstTerrain = true;
@@ -511,32 +514,76 @@ export class GeoEngine {
   }
 
   /**
-   * Low-power devices render at CSS pixels (useBrowserRecommendedResolution). On a dense screen, start at 1.5x
-   * that instead (2.25x the pixels), and keep watching frames drawn back to back (the camera moving), 40 at a time:
-   * once their median is over 40 ms (under 25 fps), go back to CSS pixels for the rest of the visit.
+   * Even with nothing to draw, CesiumJS goes over every building tile 60 times a second (about a third of a slow phone's
+   * time). After a second without a new frame, look ten times a second instead; a touch or any call for a frame
+   * brings the full rate back at once.
+   */
+  private restWhenIdle() {
+    const { scene, canvas } = this.widget;
+    let timer = 0;
+    const wake = () => {
+      this.widget.targetFrameRate = undefined as unknown as number;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => !this.widget.isDestroyed() && (this.widget.targetFrameRate = 10), 1000);
+    };
+    const request = scene.requestRender.bind(scene);
+    scene.requestRender = () => {
+      wake();
+      request();
+    };
+    const off = scene.postRender.addEventListener(wake);
+    const inputs = ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'] as const;
+    for (const type of inputs) canvas.addEventListener(type, wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    wake();
+    this.disposers.push(() => {
+      off();
+      window.clearTimeout(timer);
+      for (const type of inputs) canvas.removeEventListener(type, wake);
+      window.removeEventListener('keydown', wake);
+    });
+  }
+
+  /**
+   * Low-power devices render at CSS pixels (useBrowserRecommendedResolution). On a dense screen, start at 1.5x that
+   * instead (2.25x the pixels) and watch the frames drawn while the camera moves, 16 at a time: each time their median
+   * is over 30 ms (under about 33 fps) take the next step down, to 0.85x and coarser ground at the last. Only moving
+   * frames count: the surf redraws a still view 15-20 times a second, which read as a slow phone at every beach.
    */
   private sharpenIfFast() {
     const { scene } = this.widget;
-    this.widget.resolutionScale = Math.min(window.devicePixelRatio, 1.5);
+    const steps = [Math.min(window.devicePixelRatio, 1.5), 1.2, 1, 0.85].filter((v, i, all) => i === 0 || v < all[0]);
+    let step = 0;
+    this.widget.resolutionScale = steps[0];
     const gaps: number[] = [];
+    const lastAt = new Cartesian3();
+    const lastDir = new Cartesian3();
     let previous = 0;
+    let wasMoving = false;
     const off = scene.postRender.addEventListener(() => {
       const now = performance.now();
       const gap = now - previous;
       previous = now;
-      // Only frames drawn back to back count; an idle scene renders on demand.
-      if (gap > 250) return;
+      const { positionWC, directionWC } = scene.camera;
+      const moving = !Cartesian3.equalsEpsilon(positionWC, lastAt, 0, 0.01) || !Cartesian3.equalsEpsilon(directionWC, lastDir, 0, 1e-6);
+      Cartesian3.clone(positionWC, lastAt);
+      Cartesian3.clone(directionWC, lastDir);
+      const counts = moving && wasMoving && gap <= 600;
+      wasMoving = moving;
+      if (!counts) return;
       gaps.push(gap);
-      // 40 moving frames are enough to tell: at 90 a slow phone lagged for several seconds before it eased off.
-      if (gaps.length < 40) return;
+      if (gaps.length < 16) return;
       const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
       // Fast enough: keep watching. The opening flight ran fast, then with buses on a phone panned at 10 fps.
       gaps.length = 0;
-      if (median > 40) {
+      // The last step softens the names on the map: only for a phone still under about 16 fps.
+      if (median <= (step === steps.length - 2 ? 60 : 30)) return;
+      this.widget.resolutionScale = steps[++step];
+      if (step === steps.length - 1) {
+        scene.globe.maximumScreenSpaceError = 4;
         off();
-        this.widget.resolutionScale = 1;
-        scene.requestRender();
       }
+      scene.requestRender();
     });
     this.disposers.push(off);
   }

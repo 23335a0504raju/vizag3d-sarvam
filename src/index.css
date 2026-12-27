@@ -130,6 +130,29 @@
     0 24px 60px -16px rgb(16 42 72 / 0.4);
 }
 
+/* Phones: no live blur over the map. The browser had to blur the map again behind every bar and button on each frame
+   it moved; a more solid surface looks almost the same and costs nothing. */
+@media (max-width: 767px) {
+  .glass,
+  .glass-nav,
+  .glass-nav-night,
+  #world .backdrop-blur-sm {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .glass { background: rgb(255 255 255 / 0.96); }
+  .glass-nav:not(.glass-nav-night) { background: linear-gradient(180deg, rgb(255 255 255 / 0.93), rgb(255 255 255 / 0.88)); }
+  .glass-nav-night { background: linear-gradient(180deg, rgb(16 34 56 / 0.93), rgb(8 20 36 / 0.9)); }
+}
+
+/* A page section out of sight holds its effects still (App.tsx sets data-still): 66 stars, auroras and glowing
+   borders below the map kept a phone's main thread busy while only the map was on screen. */
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation-play-state: paused !important;
+}
+
 @utility glass-edge {
   box-shadow: 0 0 0 1px rgb(11 31 51 / 0.12);
 }

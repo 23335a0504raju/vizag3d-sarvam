@@ -87,6 +87,15 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
 - Then: directions Bus tab "Leave at" (a time box on the bus clock, Leave now; the drawn bus follows a new time:
   AbList `pickKey`), tabs take arrow keys / Home / End; the guide's plan_bus_trip with leave_at sets the same clock, and
   a question with no time puts it back to now (it stayed at 6 pm before).
+- **Phone lag (the user, 2026-12-27: "in mobile it is getting very lag").** Causes found by profiling (phoneperf.mjs,
+  prof.mjs, anims.mjs in test-scripts; 390x844 at 3x, CPU slowed 4x): the guide's idle orb redrew 15 times a second and
+  waited on the GPU; 66 looping effects in the sections below the map ran while only the map showed (main thread 100%
+  busy with nothing moving, now about 25%); live blur behind the bars; all names of a map square made at once; surf and
+  buses asked for more frames than a slow phone can draw. Fixed: the orb holds still when idle on low-power devices;
+  `data-still` (App.tsx, index.css) pauses out-of-sight sections; no backdrop blur under 768 px; map names made when
+  first shown, 6 a pass; `frameCost.ts` paces surf and buses; `restWhenIdle` (engine.ts) idles CesiumJS at 10 Hz;
+  sharpness steps 1.5 / 1.2 / 1 / 0.85 judged on moving frames only. First drag's worst frame 1.8-2.4 s -> about
+  0.3 s. Not checked on a real phone.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)

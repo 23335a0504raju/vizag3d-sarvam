@@ -1,3 +1,4 @@
+import { pace } from './frameCost';
 import { drawAfterPostProcess } from './overlayPass';
 import { BUS_SHADER } from './busShader';
 import {
@@ -279,7 +280,8 @@ export class BusLayer {
     if (!document.hidden && this.widget.useDefaultRenderLoop) this.update();
     // Every frame while the camera rides with a bus.
     if (this.follow) this.raf = requestAnimationFrame(this.tick);
-    else this.timer = window.setTimeout(this.tick, height < 3000 ? 33 : tickFar(playbackSpeed()));
+    // Close in, about as often as a bus takes to cross half a pixel: 30 a second near the street, 6 from 3 km up.
+    else this.timer = window.setTimeout(this.tick, pace(height < 3000 ? Math.max(33, Math.min(170, (height * 0.06) / playbackSpeed())) : tickFar(playbackSpeed())));
   };
 
   private update() {

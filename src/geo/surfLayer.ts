@@ -11,6 +11,7 @@ import {
   type CustomShader,
 } from 'cesium';
 import type { LocalDem } from '../services/elevation/localDem';
+import { pace } from './frameCost';
 import type { TimeOfDay } from '../types';
 import { loadLanduse, type LanduseIndex, type Poly } from './sources/landuse';
 import { createSurfShader, SURF_TINT } from './surfShader';
@@ -97,9 +98,14 @@ export class SurfLayer {
     this.shader?.setUniform('u_time', this.still ? 0 : (performance.now() - this.started) / 1000);
     const animate = near && !this.still && this.models.length > 0;
     if (animate && !this.timer) {
-      this.timer = window.setInterval(() => !document.hidden && this.widget.scene.requestRender(), this.frameMs);
+      // At most about a third of the time goes on waves: on a slow phone the beach otherwise kept it busy, and taps lagged.
+      const next = () => {
+        if (!document.hidden) this.widget.scene.requestRender();
+        this.timer = window.setTimeout(next, pace(this.frameMs));
+      };
+      this.timer = window.setTimeout(next, this.frameMs);
     } else if (!animate && this.timer) {
-      window.clearInterval(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = 0;
     }
   }
@@ -141,7 +147,7 @@ export class SurfLayer {
 
   destroy() {
     this.destroyed = true;
-    window.clearInterval(this.timer);
+    window.clearTimeout(this.timer);
     this.off();
     if (this.widget.isDestroyed()) return;
     for (const m of this.models) this.widget.scene.primitives.remove(m);

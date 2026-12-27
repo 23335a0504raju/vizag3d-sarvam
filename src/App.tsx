@@ -87,6 +87,15 @@ export default function App() {
     return () => io.disconnect();
   }, [setWorldVisible]);
 
+  // The sections below the map hold their looping effects still while out of sight (index.css, data-still).
+  useEffect(() => {
+    const world = worldRef.current;
+    if (!world?.parentElement) return;
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-still', !e.isIntersecting)), { rootMargin: '120px' });
+    for (const el of world.parentElement.children) if (el !== world) io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <>
       <Navbar />

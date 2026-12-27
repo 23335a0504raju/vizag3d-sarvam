@@ -148,9 +148,23 @@ export function VoiceOrb({
     let raf = 0;
     let visible = true;
     // Idle, the orb drifts slowly: 60 redraws a second kept phones busy for nothing. Full rate only while it listens or
-    // speaks; idle at 30 fps, 15 on phones and machines with four cores or fewer (as the map's low-power test).
+    // speaks; idle at 30 fps. On phones and machines with four cores or fewer (the map's low-power test) an idle orb
+    // holds still: even 15 redraws a second waited on the map's GPU work and took more time than the map itself.
     const lowPower = window.matchMedia('(max-width: 760px)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
-    const idleGap = 1000 / (lowPower ? 15 : 30);
+    const idleGap = 1000 / 30;
+    let poll = 0;
+    let drawnWidth = 0;
+    /** An idle low-power orb: nothing moving, its colours settled, its size as drawn. */
+    const settled = () => latest.current.colors.map(rgb).every((c, i) => c.every((v, k) => Math.abs(v - current[i][k]) < 0.01));
+    const rest = () => {
+      poll = window.setTimeout(() => {
+        const busy = (latest.current.getActivity?.() ?? 0) >= 0.02;
+        if (busy || !settled() || canvas.clientWidth !== drawnWidth) {
+          last = performance.now() - idleGap;
+          raf = requestAnimationFrame(frame);
+        } else rest();
+      }, 200);
+    };
     const frame = (now: number) => {
       const wantNow = Math.max(0, Math.min(1, latest.current.getActivity?.() ?? 0));
       if (act < 0.02 && wantNow < 0.02 && now - last < idleGap - 2) {
@@ -166,11 +180,15 @@ export function VoiceOrb({
       for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) current[i][k] += (goal[i][k] - current[i][k]) * (1 - Math.exp(-dt / 220));
       time += (dt / 1000) * (speed + act * 1.4);
       renderer.draw(time, reduced ? 0 : act, current);
-      if (!reduced && visible) raf = requestAnimationFrame(frame);
+      drawnWidth = canvas.clientWidth;
+      if (reduced || !visible) return;
+      if (lowPower && act < 0.02 && want < 0.02 && settled()) rest();
+      else raf = requestAnimationFrame(frame);
     };
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting && document.visibilityState === 'visible';
       cancelAnimationFrame(raf);
+      window.clearTimeout(poll);
       if (visible) {
         last = performance.now();
         raf = requestAnimationFrame(frame);
@@ -180,6 +198,7 @@ export function VoiceOrb({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(poll);
       io.disconnect();
       renderer.dispose();
     };
