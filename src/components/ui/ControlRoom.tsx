@@ -42,6 +42,8 @@ export function ControlRoom() {
     if (control) setOpen(!window.matchMedia('(max-width: 767px)').matches);
   }, [control]);
   const left = busPanel ? 'md:left-[356px]' : 'md:left-6';
+  // Phone: Map data opens over the top left, where the folded bar and the panel sit.
+  const hidden = useCityStore((s) => s.dataPanelOpen) ? 'max-md:hidden' : '';
   useEffect(() => {
     if (control && !pop) loadPopulation().then(setPop, () => undefined);
   }, [control, pop]);
@@ -66,7 +68,7 @@ export function ControlRoom() {
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded={false}
-          className={`pointer-events-auto absolute top-[72px] left-2.5 z-[6] md:top-[96px] ${left} flex min-h-11 max-w-[calc(100%-84px)] items-center gap-2 rounded-full border border-cyan-300/25 bg-[#04162b]/80 px-3.5 py-2 text-left text-[12px] text-cyan-50 shadow-[0_0_24px_rgba(30,160,255,0.25)] backdrop-blur-md`}
+          className={`pointer-events-auto absolute top-[72px] left-2.5 z-[6] md:top-[96px] ${left} ${hidden} flex min-h-11 max-w-[calc(100%-84px)] items-center gap-2 rounded-full border border-cyan-300/25 bg-[#04162b]/80 px-3.5 py-2 text-left text-[12px] text-cyan-50 shadow-[0_0_24px_rgba(30,160,255,0.25)] backdrop-blur-md`}
         >
           <span className="flex-none text-[10px] font-semibold tracking-[0.12em] text-cyan-300 uppercase">Control room</span>
           <span className="truncate font-mono tabular-nums">
@@ -76,7 +78,7 @@ export function ControlRoom() {
         </button>
       )}
       {control && open && (
-        <aside className={`pointer-events-auto absolute top-[96px] ${left} z-[6] w-[270px] max-h-[calc(100svh-220px)] overflow-y-auto thin-scrollbar rounded-2xl border border-cyan-300/25 bg-[#04162b]/80 p-4 text-cyan-50 shadow-[0_0_40px_rgba(30,160,255,0.25)] backdrop-blur-md max-md:top-[72px] max-md:left-2.5 max-md:max-h-[calc(100svh-72px-200px)] max-md:w-[196px] max-md:p-3`}>
+        <aside className={`pointer-events-auto absolute top-[96px] ${left} ${hidden} z-[6] w-[270px] max-h-[calc(100svh-220px)] overflow-y-auto thin-scrollbar rounded-2xl border border-cyan-300/25 bg-[#04162b]/80 p-4 text-cyan-50 shadow-[0_0_40px_rgba(30,160,255,0.25)] backdrop-blur-md max-md:top-[72px] max-md:left-2.5 max-md:max-h-[calc(100svh-72px-200px)] max-md:w-[196px] max-md:p-3`}>
           <div className="flex items-start justify-between gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-cyan-300 uppercase max-md:text-[10px] max-md:tracking-[0.12em]">Vizag City Control Room</p>
             <button type="button" onClick={() => setOpen(false)} aria-expanded aria-label="Fold the Control Room panel" className="tap relative -mt-1 -mr-1 grid h-6 w-6 flex-none place-items-center rounded-full text-cyan-300 hover:bg-cyan-300/15">

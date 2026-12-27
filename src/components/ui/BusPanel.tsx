@@ -20,6 +20,8 @@ export function BusPanel() {
   const on = useCityStore((s) => s.busesOn);
   const isExploring = useCityStore((s) => s.isExploring);
   const isDrawerOpen = useCityStore((s) => s.isDrawerOpen);
+  // Phone: the guide's sheet and Map data cover the bottom of the screen, where this sheet sits (its buttons were under them).
+  const phoneCovered = useCityStore((s) => s.guideOpen || s.dataPanelOpen);
   // Closed with its × (or folded by the Control Room) the panel is hidden and the buses stay on the map; the rail's
   // bus button brings it back, and pressed again turns the buses off.
   const folded = useCityStore((s) => !s.busSheet);
@@ -121,7 +123,7 @@ export function BusPanel() {
       data-sheet={size}
       data-mini={mini}
       className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] md:data-[mini=true]:p-3 ${
-        folded || directions ? 'hidden' : isDrawerOpen ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
+        folded || directions ? 'hidden' : isDrawerOpen || phoneCovered ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
       }`}
     >
       {phone && <SheetGrip3 size={size} onSize={setSize} />}

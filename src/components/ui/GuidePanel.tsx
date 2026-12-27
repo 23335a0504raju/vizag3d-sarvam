@@ -81,6 +81,8 @@ export function GuidePanel() {
   const open = useCityStore((s) => s.guideOpen);
   const setOpen = useCityStore((s) => s.setGuideOpen);
   const sheetOpen = useCityStore(selectSheetOpen);
+  // Phone: the trip plan's sheet runs under the launcher's corner; it moves up as it does for a card.
+  const tripUp = useCityStore((s) => s.isExploring && s.tripOpen);
   // On a phone the bus sheet fills the bottom left; the launcher shrinks to its orb in the column beside it.
   const busSheet = useCityStore((s) => s.isExploring && ((s.busesOn && s.busSheet) || s.discoverOpen));
   // Discover and Map data reach down to the launcher: its reply bubble would cover their last rows.
@@ -203,8 +205,8 @@ export function GuidePanel() {
       <div
         className={`absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-6 ${
           // One right-hand class at a time: with both, md:right-6 won and the launcher sat on the card's corner.
-          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : 'md:right-6'
-        } ${busSheet && !sheetOpen ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
+          sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : tripUp ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-6' : 'md:right-6'
+        } ${busSheet && !sheetOpen && !tripUp ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
       >
         {!open && !empty && !sidePanel && preview !== lastReply && (
           <div

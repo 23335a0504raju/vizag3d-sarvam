@@ -51,7 +51,8 @@ export function DirectionsPanel() {
   const d = useCityStore((s) => s.directions);
   const isExploring = useCityStore((s) => s.isExploring);
   // On a phone the guide and the cards are bottom sheets too: the directions wait under them.
-  const covered = useCityStore((s) => s.guideOpen || selectSheetOpen(s) || s.tripOpen);
+  // Phone: under the guide, a card, the trip plan or Map data (which fill the screen), only one sheet shows.
+  const covered = useCityStore((s) => s.guideOpen || selectSheetOpen(s) || s.tripOpen || s.dataPanelOpen);
   const guideOpen = useCityStore((s) => s.guideOpen);
   const phone = useIsPhone();
   // On a wide screen beside the guide, whose answer lists the buses already: the two ends and the tabs only, until asked.
