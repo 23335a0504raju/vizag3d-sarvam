@@ -12,6 +12,7 @@ import { useCityStore } from '../../store/useCityStore';
 export default function CesiumCityViewer() {
   const containerRef = useRef<HTMLDivElement>(null);
   const creditsRef = useRef<HTMLDivElement>(null);
+  const ready = useCityStore((s) => s.isSceneReady);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -44,7 +45,7 @@ export default function CesiumCityViewer() {
 
   return (
     <>
-      <div ref={containerRef} className="cesium-host absolute inset-0" />
+      <div ref={containerRef} className={`cesium-host absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`} />
       <div
         ref={creditsRef}
         className="cesium-credits pointer-events-auto absolute right-2 bottom-1 z-[5] max-w-[calc(100%-16px)] text-right"

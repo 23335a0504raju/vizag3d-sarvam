@@ -1,7 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
-import { AboutSection } from './components/sections/AboutSection';
-import { AttractionsSection } from './components/sections/AttractionsSection';
-import { BuilderSection } from './components/sections/BuilderSection';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BusHoverCard } from './components/ui/BusHoverCard';
 import { BusPanel } from './components/ui/BusPanel';
 import { DirectionsPanel } from './components/ui/DirectionsPanel';
@@ -15,7 +12,7 @@ import { HeroIntro } from './components/ui/HeroIntro';
 import { LandmarkDock } from './components/ui/LandmarkDock';
 import { LiveBusCard } from './components/ui/LiveBusCard';
 import { LandmarkDrawer } from './components/ui/LandmarkDrawer';
-import { LoadingScreen } from './components/ui/LoadingScreen';
+import { CityPoster, LoadingScreen } from './components/ui/LoadingScreen';
 import { GuidePanel } from './components/ui/GuidePanel';
 import { TripPanel } from './components/ui/TripPanel';
 import { MapCards } from './components/ui/MapCards';
@@ -23,13 +20,14 @@ import { Navbar } from './components/ui/Navbar';
 import { PinLabel } from './components/ui/PinLabel';
 import { RouteSheet } from './components/ui/RouteSheet';
 import { StopSheet } from './components/ui/StopSheet';
-import { SiteFooter } from './components/ui/SiteFooter';
 import { StreetPad } from './components/ui/StreetPad';
 import { MappedSheet } from './components/ui/MappedSheet';
 import { BusLinks } from './components/ui/BusLinks';
 import { DirLinks } from './components/ui/DirLinks';
 import { useCityStore } from './store/useCityStore';
 import { useEscape } from './hooks/useEscape';
+import { lowPower } from './utils/device';
+import { NEED_SECTIONS } from './utils/scroll';
 
 /**
  * The map chunk, tried 3 times. On the live site a cold CDN edge broke its download (ERR_HTTP2_PING_FAILED) and the
@@ -71,12 +69,41 @@ const CesiumCityViewer = lazy(() =>
   }),
 );
 
+const loadBelow = () => import('./components/sections/BelowTheMap');
+const BelowTheMap = lazy(loadBelow);
+
 export default function App() {
   const worldRef = useRef<HTMLElement>(null);
   const isExploring = useCityStore((s) => s.isExploring);
   const setWorldVisible = useCityStore((s) => s.setWorldVisible);
 
   useEscape();
+  const ready = useCityStore((s) => s.isSceneReady);
+
+  // The page first, then the map: its code starts downloading once the first screen has been painted.
+  const [mapOn, setMapOn] = useState(false);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => window.setTimeout(() => setMapOn(true), 0));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // The sections under the map: when the page is scrolled towards them or a link asks for them. Laying them out took a
+  // phone 1.3 s before the first tap. Fast machines get them as soon as the map is up.
+  const [below, setBelow] = useState(false);
+  const belowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (below) return;
+    const on = () => setBelow(true);
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && on());
+    if (belowRef.current) io.observe(belowRef.current);
+    window.addEventListener(NEED_SECTIONS, on);
+    const t = ready ? window.setTimeout(() => (lowPower() ? void loadBelow().catch(() => undefined) : on()), 1500) : 0;
+    return () => {
+      io.disconnect();
+      window.removeEventListener(NEED_SECTIONS, on);
+      window.clearTimeout(t);
+    };
+  }, [below, ready]);
 
   // Pause the 3D frame loop while the world is scrolled out of view.
   useEffect(() => {
@@ -89,11 +116,20 @@ export default function App() {
 
   // The sections below the map hold their looping effects still while out of sight (index.css, data-still).
   useEffect(() => {
-    const world = worldRef.current;
-    if (!world?.parentElement) return;
+    const box = belowRef.current;
+    if (!box) return;
     const io = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-still', !e.isIntersecting)), { rootMargin: '120px' });
-    for (const el of world.parentElement.children) if (el !== world) io.observe(el);
-    return () => io.disconnect();
+    // They arrive with their lazy chunk.
+    const watch = () => {
+      for (const el of box.children) io.observe(el);
+    };
+    const mo = new MutationObserver(watch);
+    mo.observe(box, { childList: true });
+    watch();
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
   }, []);
 
   return (
@@ -103,17 +139,18 @@ export default function App() {
         <section
           ref={worldRef}
           id="world"
+          data-map-state={ready ? 'ready' : 'loading'}
           className="relative h-svh min-h-[560px] overflow-hidden bg-paper-2 select-none"
         >
-          <Suspense fallback={null}>
-            <CesiumCityViewer />
-          </Suspense>
+          <CityPoster />
+          <Suspense fallback={null}>{mapOn && <CesiumCityViewer />}</Suspense>
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_50%,transparent_60%,rgba(12,44,80,0.14)_100%)]" />
           <div
             className={`pointer-events-none absolute inset-0 bg-[linear-gradient(0deg,rgba(244,247,250,0.96)_0%,rgba(244,247,250,0.7)_45%,rgba(244,247,250,0)_74%)] transition-opacity duration-1000 sm:bg-[linear-gradient(90deg,rgba(244,247,250,0.94)_0%,rgba(244,247,250,0.72)_34%,rgba(244,247,250,0)_60%)] ${
               isExploring ? 'opacity-0' : 'opacity-100'
             }`}
           />
+          <LoadingScreen />
           <GeoNotices />
           <PinLabel />
           <BusHoverCard />
@@ -139,12 +176,10 @@ export default function App() {
           <GuidePanel />
           <TripPanel />
         </section>
-        <AboutSection />
-        <AttractionsSection />
-        <BuilderSection />
-        <SiteFooter />
+        <div ref={belowRef} className={below ? '' : 'h-[200svh]'}>
+          <Suspense fallback={<div className="h-[200svh]" />}>{below && <BelowTheMap />}</Suspense>
+        </div>
       </main>
-      <LoadingScreen />
     </>
   );
 }

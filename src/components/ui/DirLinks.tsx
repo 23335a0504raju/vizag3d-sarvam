@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveEnd } from '../../services/dirEnds';
 import { useCityStore, type DirEnd, type DirMode } from '../../store/useCityStore';
 
@@ -20,13 +20,16 @@ async function endFromKey(key: string): Promise<DirEnd | null> {
 
 /**
  * Keeps the address in step with the directions panel (`?from=A~lon,lat&to=B~lon,lat&by=walk`), and opens what a
- * shared link names once the map is ready. "My location" is never written: a link must not carry where you are.
+ * shared link names. "My location" is never written: a link must not carry where you are.
  * Renders nothing.
  */
 export function DirLinks() {
-  const ready = useCityStore((s) => s.isSceneReady);
+  // A shared link opens at once, before the map; otherwise wait for it. Fixed at the start, so a link opens only once:
+  // opened again when the map was ready, it wiped the bus just drawn.
+  const [linked] = useState(() => /[?&](from|to)=/.test(window.location.search));
+  const start = useCityStore((s) => linked || s.isSceneReady);
   useEffect(() => {
-    if (!ready) return;
+    if (!start) return;
     let live = true;
     let opened = false;
     const params = new URLSearchParams(window.location.search);
@@ -60,6 +63,6 @@ export function DirLinks() {
       live = false;
       off();
     };
-  }, [ready]);
+  }, [start]);
   return null;
 }

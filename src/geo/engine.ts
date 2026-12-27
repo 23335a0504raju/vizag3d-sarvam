@@ -23,6 +23,7 @@ import { narrateStop, stopTourVoice } from '../services/tourVoice';
 import type { TimeOfDay } from '../types';
 import type { LocalDem } from '../services/elevation/localDem';
 import { selectSlotTaken, useCityStore, type CameraRequest, type DataSources } from '../store/useCityStore';
+import { lowPower } from '../utils/device';
 import { reducedMotion } from '../utils/motion';
 import { BusLayer, type BusId } from './busLayer';
 import type { StopId } from './busStopsLayer';
@@ -132,13 +133,14 @@ export class GeoEngine {
   private readonly holo: HoloZone;
   private destroyed = false;
   private initialised = false;
+  /** The store as the engine was made: what changed until it was ready is applied then (catchUp). */
+  private atStart: State | undefined;
   private loaderTimer = 0;
   private maxPending = 1;
   private readonly disposers: (() => void)[] = [];
 
   constructor(container: HTMLElement, creditContainer: HTMLElement) {
-    this.lowPower =
-      window.matchMedia('(max-width: 760px)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+    this.lowPower = lowPower();
 
     if (GEO_MODE === 'ion') Ion.defaultAccessToken = ION_TOKEN;
     // Never fall back to CesiumJS's bundled evaluation token without an explicit dev opt-in.
@@ -237,7 +239,8 @@ export class GeoEngine {
     this.models.setNight(st.timeOfDay === 'night');
     this.applyCamera(st.cameraRequest, st, true);
     this.sync(st, undefined);
-    this.disposers.push(useCityStore.subscribe((s, prev) => this.sync(s, prev)));
+    this.disposers.push(useCityStore.subscribe((s, prev) => this.initialised && this.sync(s, prev)));
+    this.atStart = st;
   }
 
   private notice(id: string, level: NoticeLevel, text: string) {
@@ -301,9 +304,20 @@ export class GeoEngine {
     this.applyCamera(st.cameraRequest, st, true);
     this.initialised = true;
     this.watchTiles();
-    if (useCityStore.getState().busesOn) this.syncBuses();
-    this.syncMapLabels();
+    this.catchUp(st);
     void this.loadDetails();
+  }
+
+  /**
+   * The page works while the map loads, so a landmark, bus route, directions, street level or a layer may be open
+   * already: all of it is applied now, as one change from the app's starting state. The camera is already in place
+   * unless a route or a pair of places is to be framed (those need the panels' layout).
+   */
+  private catchUp(st: State) {
+    const start = useCityStore.getInitialState();
+    const framed = st.cameraRequest.kind === 'landmark' || st.cameraRequest.kind === 'overview';
+    this.sync(st, { ...start, timeOfDay: this.atStart!.timeOfDay, lens: this.lowPower ? false : start.lens, sources: this.atStart!.sources, zoomRequest: st.zoomRequest, busesOn: false, busRoute: null, busStop: null, isExploring: false, ...(framed ? { cameraRequest: st.cameraRequest } : { cameraRequest: { ...start.cameraRequest, key: -1 } }) });
+    this.syncMapLabels();
   }
 
   /** Everything that can appear after the city is on screen, in the order it matters to the view. */
