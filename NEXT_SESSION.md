@@ -18,8 +18,9 @@ while rajuspotmies is active). Nothing that works today may break. Report briefl
 
 Test scripts (puppeteer, Chrome from ~/.cache/puppeteer) are in .data-work/test-scripts (git-ignored):
 audit2.mjs (every panel and card, covered buttons, errors), rail.mjs (every rail option), dir.mjs and
-leaveat.mjs (directions), guide.mjs <questions.json> desktop|phone (real model; VOICE=1 keeps voice on),
-guide-mock.mjs (mock model), live-guide.mjs (the live site). Test server: VITE_CESIUM_ION_TOKEN=" "
+leaveat.mjs (directions), battery.mjs battery.json desktop|phone [ids] (real model, pass or fail), guide.mjs
+<questions.json> desktop|phone (real model; VOICE=1 keeps voice on), guide-mock.mjs (mock model), phoneperf.mjs
+(phone speed), live-check.mjs and live-guide.mjs (the live site). Test server: VITE_CESIUM_ION_TOKEN=" "
 npx vite --port 5195 --strictPort --bypass-lock (restart it after editing the store). Never touch my
 dev server on 5173; never read or print .env.local.
 
@@ -96,6 +97,14 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   first shown, 6 a pass; `frameCost.ts` paces surf and buses; `restWhenIdle` (engine.ts) idles CesiumJS at 10 Hz;
   sharpness steps 1.5 / 1.2 / 1 / 0.85 judged on moving frames only. First drag's worst frame 1.8-2.4 s -> about
   0.3 s. Not checked on a real phone.
+- Then: **guide regression battery** `battery.mjs` + `battery.json` (31 questions, te / hi / en and Telugu or Hindi in
+  English letters; pass or fail on the tool, its arguments, the A and B pins, the reply's script and length):
+  `node battery.mjs battery.json desktop|phone [ids]`; run it in 3 parts at once, about a minute. Fixed from it:
+  "what can you do" opened the Control Room (new `about_guide` tool, 14 now); "remove the trees" hid the names and said
+  the trees were gone (control_app now says what changed); tomorrow's times read as today's; the first bus named is the
+  first to arrive (`forTheModel`); other scripts' letters and half-English words in answers (`guideText.ts`);
+  "gajuwaka nundi bus unda" / "kaise jaye" now get a Telugu / Hindi reply (`askedLanguage`).
+- `live-check.mjs <text in the new build>`: after a push, waits for the new build, opens it on a phone, lists errors.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)

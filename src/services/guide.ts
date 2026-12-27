@@ -11,6 +11,7 @@ import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
+import { askedLanguage, halfWritten, ownScript } from './guideText';
 import { SarvamError, type NarrationLang } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
@@ -269,7 +270,8 @@ const describeAb = (o: AbOption) => ({
   ...(o.walkIn > 60 ? { walk_to_board_m: o.walkIn } : {}),
   ride_min: o.rideMin,
   // Tomorrow's times marked: a 3-a-day bus at 15:02 listed 19:40, 08:00, 12:50, and the answer said "next around 12:50".
-  next_at_board_about: o.next.map((m) => (m >= 1440 ? `${formatClock(m - 1440)} tomorrow` : formatClock(m))),
+  // Only today's while there are any: "next at 10:15" was read out at 19:00 for tomorrow's bus.
+  next_at_board_about: (o.next[0] < 1440 ? o.next.filter((m) => m < 1440) : o.next).map((m) => (m >= 1440 ? `${formatClock(m - 1440)} tomorrow` : formatClock(m))),
   ...(o.every ? { every_min_about: o.every } : {}),
   ...(o.live.length ? { live_on_the_way: o.live.length } : {}),
 });
@@ -324,8 +326,14 @@ interface ToolCtx {
  * answer once read out a dozen route codes such as AB01 and KM02, which no bus shows).
  */
 function forTheModel(ab: AbOption[]): AbOption[] {
-  const numbered = ab.filter((o) => o.number);
-  return numbered.length >= 3 ? numbered.slice(0, 10) : [...numbered, ...ab.filter((o) => !o.number)].slice(0, 8);
+  // Buses done for the day are left out while others still run, and the first to arrive comes first: at 7:00 the answer
+  // called an 08:02 bus the soonest, over one at 07:17 with a walk at the end.
+  const today = ab.filter((o) => (o.next[0] ?? Infinity) < 1440);
+  const list = today.length ? today : ab;
+  const arrive = (o: AbOption) => (o.next[0] ?? Infinity) + o.rideMin + walkMinutes(o.walkOut);
+  const byArrival = list.map((o, i) => ({ o, i })).sort((x, y) => arrive(x.o) - arrive(y.o) || x.i - y.i).map((x) => x.o);
+  const numbered = byArrival.filter((o) => o.number);
+  return numbered.length >= 3 ? numbered.slice(0, 10) : [...numbered, ...byArrival.filter((o) => !o.number)].slice(0, 8);
 }
 /** The bus drawn on the map: the first the model is told about, so the answer and the map name the same bus. */
 const firstNumbered = (ab: AbOption[]): AbOption | undefined => forTheModel(ab)[0];
@@ -499,7 +507,7 @@ const TOOLS: Record<string, Tool> = {
                   return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
                 })(),
                 on_the_map: 'The map draws the first of these buses your answer names, so never say which bus is drawn.',
-                note: 'Every timetabled route whose road path passes the start and then the end. Name one bus first, then one or two others, the soonest first, not the whole list. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
+                note: 'Every timetabled route whose road path passes the start and then the end, the first to arrive first. Name the first bus, then at most one other, not the whole list; mention a walk_after_m walk. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
               },
             }
           : {}),
@@ -574,7 +582,7 @@ const TOOLS: Record<string, Tool> = {
     run: async (args, cards, ctx) => {
       const schedule = await loadBuses().catch(() => undefined);
       const p = await resolvePlace(str(args.name), schedule);
-      if (!p) return { error: `Nothing called ${args.name} found in Visakhapatnam.` };
+      if (!p) return { error: notFound(args.name) };
       if (p.landmark) {
         useCityStore.getState().selectLandmark(p.landmark.id, { card: false }); // its card would fold the guide and hide the answer
         cards.push({ kind: 'landmark', id: p.landmark.id });
@@ -612,6 +620,7 @@ const TOOLS: Record<string, Tool> = {
       cards.push({ kind: 'nearby', title: `Near ${from.label}`, places: found });
       return {
         near: from.label,
+        count: found.length,
         found: found.map((p) => ({ name: p.name, kind: p.kind, straight_line: metresText(p.distance ?? 0), area: p.label.split(' near ')[1] ?? '' })),
         shown_on_map: true,
         note: 'Straight-line distances from OpenStreetMap; opening hours are not known.',
@@ -688,7 +697,7 @@ const TOOLS: Record<string, Tool> = {
         action: {
           type: 'string',
           enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'bus_time', 'open_card', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
-          description: 'morning, sunset, night: the light. The others: what to turn on, off, open or do.',
+          description: 'morning, sunset, night: the light. map_names: the names written on the map. trees: the 3D trees (చెట్లు, पेड़). roads: the road lines. The others: what to turn on, off, open or do.',
         },
         on: { type: 'boolean', description: 'true to turn on or open, false to turn off, hide or close. Default true.' },
         from: { type: 'string', description: 'directions only: start, in English' },
@@ -705,7 +714,9 @@ const TOOLS: Record<string, Tool> = {
       const action = str(args.action);
       // Toggles only when the state differs, so "turn it on" twice keeps it on.
       const set = (now: boolean, toggle: () => void) => now !== on && toggle();
-      const state = (now: boolean) => ({ done: true, now: now ? 'on' : 'off' });
+      // Says what changed: asked in Hindi to remove the trees, the model hid the names and answered that the trees were gone.
+      const WHAT: Record<string, string> = { map_names: 'the names written on the map', trees: 'the 3D trees', roads: 'the road lines', height_data: 'the building height colours', lens: 'the miniature lens blur', outlines: 'the area outlines' };
+      const state = (now: boolean) => ({ done: true, changed: WHAT[action] ?? action, now: now ? 'on' : 'off', note: 'If this is not what the user asked to change, call control_app again: put this one back and change the right one.' });
       s.startExploring();
       const layers: Record<string, [boolean, () => void]> = {
         map_names: [s.mapLabels, s.toggleMapLabels],
@@ -794,6 +805,16 @@ const TOOLS: Record<string, Tool> = {
       'For a question this app has no data for (weather, news, prices, opening hours, events, anything outside Visakhapatnam): changes nothing. Then say plainly you cannot answer that, and offer what the app does: city buses, directions, places nearby and the landmarks.',
     parameters: { type: 'object', properties: { topic: { type: 'string', description: 'What was asked, in a few words' } }, required: ['topic'] },
     run: async (args) => ({ answerable: false, topic: str(args.topic), app_has: ['city buses (published timetable, live GPS when available)', 'walking, cycling and driving directions', 'places and services nearby', '14 landmarks with their stories', 'trip plans'] }),
+  },
+
+  about_guide: {
+    description:
+      'For a greeting, thanks, small talk, "who are you", "what can you do" or "help" (నువ్వు ఏమి చేయగలవు, आप क्या कर सकते हैं): changes nothing. Then answer warmly in two or three sentences with two examples to try.',
+    parameters: { type: 'object', properties: {} },
+    run: async () => ({
+      can: ['find city buses between two places with times', 'directions on foot, by cycle or by car', 'nearest hospital, ATM, hotel and more', 'tell or read aloud the stories of 14 landmarks', 'plan a trip of 1 to 7 days', 'run the map: night light, tour, street level, buses at another time'],
+      speaks: ['Telugu', 'Hindi', 'English'],
+    }),
   },
 
   list_landmarks: {
@@ -1029,12 +1050,12 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
   return [
     'You are "Vizag Guide", a friendly local guide inside a 3D map app of Visakhapatnam (Vizag), Andhra Pradesh, India.',
     `Current time in Vizag: ${formatClock(realClock())} IST.`,
-    `The user's latest message is in ${LANG_NAMES[lang]}: reply only in ${LANG_NAMES[lang]}. Pass place names to tools in English.`,
+    `The user's latest message is in ${LANG_NAMES[lang].replace(/ \(.*/, '')}: reply only in ${LANG_NAMES[lang]}, even if they typed it in English letters. Pass place names to tools in English.`,
     lang === 'en-IN' ? '' : `In your reply write every place name in ${LANG_NAMES[lang]} letters, never in English letters or half in each; bus numbers and codes (G035, 28A) stay exactly as the tool gives them.`,
     'In Vizag "Complex" means RTC Complex, the main bus station at Dwaraka Nagar.',
     'Your replies are read aloud, so keep them short: two to four plain sentences, no lists, no markdown, no emojis. Write every number in digits.',
     'Every number you say (distance, time, minutes, fare, count, bus number, year) must come from a tool result in this conversation. If a tool returns an error or finds nothing, say plainly that you could not get it and stop there: never estimate or guess a distance, time, fare or bus yourself.',
-    'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses. For buses through two places ("buses via X and Y", "buses on the X to Y road"), call live_buses once with near and via; it also shows both places.',
+    'For "where is the bus now", "which buses are coming to X" or "live buses", call live_buses. For "and back?", "return bus" (తిరిగి రావడానికి, वापसी), call only plan_bus_trip with the last two places swapped. For buses through two places ("buses via X and Y", "buses on the X to Y road"), call live_buses once with near and via; it also shows both places.',
     'For a visit of several days, an itinerary or "what to see in N days", call plan_trip; then sum the plan up in two or three sentences (the panel shows the rest).',
     'For buses, routes, times, stops or getting somewhere, always call plan_bus_trip or show_bus_route and use only what they return. Never invent bus numbers, times or stops. If a tool finds nothing, say so and suggest a nearby alternative.',
     routing
@@ -1043,6 +1064,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'For the nearest ATM, bank, petrol pump, pharmacy, hospital, restaurant, cafe, supermarket, hotel or similar near a place, call find_nearby; give the names and straight-line distances it returns. Its distances are straight-line, not by road.',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
     'To hear a landmark\'s story read aloud (listen, narrate, read it out, "కథ వినిపించు", "कहानी सुनाओ"), call read_story, not landmark_info.',
+    'For a greeting, thanks or "what can you do", call about_guide and nothing else.',
     'To change the app itself (the light or time of day, the tour, street level, the Control Room, Discover, buses on or off, map layers, reset the view, zoom, my location, opening the directions panel, closing panels), call control_app and then say in one short sentence what changed.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     useCityStore.getState().me
@@ -1089,10 +1111,11 @@ function trim(history: ChatMessage[]): ChatMessage[] {
 export async function askGuide(previous: ChatMessage[], text: string, signal?: AbortSignal): Promise<GuideTurn> {
   const history: ChatMessage[] = [...trim(previous), { role: 'user', content: text }];
   const cards: GuideCard[] = [];
-  const lang = replyLanguage(text);
+  const lang = askedLanguage(text);
   let nudged = false;
   let corrected = false;
   let shortened = false;
+  let respelled = false;
   const system = systemPrompt(lang);
   const ctx: ToolCtx = { lang, signal, shown: [] };
   offered = undefined;
@@ -1101,7 +1124,8 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
     const { message } = await chat([{ role: 'system', content: system }, ...history], round === 0, signal);
     history.push({ role: 'assistant', content: message.content ?? null, ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}) });
     if (!message.tool_calls?.length) {
-      const answer = (message.content ?? '').trim();
+      const answer = ownScript((message.content ?? '').trim(), lang);
+      history[history.length - 1].content = answer;
       // Now and then the model writes a tool call as text ('[{"name": ...'); ask once more for a spoken answer.
       if ((/^[[{]/.test(answer) || !answer) && !nudged) {
         nudged = true;
@@ -1121,6 +1145,20 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
         }
         history[history.length - 1] = { role: 'assistant', content: NOT_FOUND[lang] };
         return { history: history.filter((m) => m.role !== 'system'), answer: NOT_FOUND[lang], cards };
+      }
+      const half = lang === 'en-IN' ? undefined : halfWritten(answer);
+      if (half && !respelled) {
+        respelled = true;
+        history.pop();
+        history.push({ role: 'system', content: `"${half}" is half in English letters. Give the same answer again with every name wholly in ${LANG_NAMES[lang]} letters.` });
+        continue;
+      }
+      // Bus answers with three buses and all their times ran to half a minute of speech; the panel lists them.
+      if (!shortened && answer.length > 430 && cards.some((c) => c.kind === 'ab')) {
+        shortened = true;
+        history.pop();
+        history.push({ role: 'system', content: `Too long to speak: the panel lists every bus. Answer again in ${LANG_NAMES[lang]} in at most three short sentences: the first bus with where to board, its next time and the ride, then one other bus.` });
+        continue;
       }
       // A trip plan is read in its panel; spoken, the whole list ran past a minute (Telugu, 5 days). Asked once to cut it.
       if (!shortened && answer.length > 420 && cards.some((c) => c.kind === 'trip')) {
