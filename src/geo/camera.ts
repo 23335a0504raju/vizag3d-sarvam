@@ -582,15 +582,16 @@ export class CameraController {
    * StreetPad.tsx). Walls stop the walker, who slides along them (`blocked`); trees don't. Leaving flies back to the
    * pose it came from.
    */
-  setStreet(on: boolean, at?: { lon: number; lat: number; heading: number }) {
+  /** `move`: already at street level, walk over to `at` (the way back stays where street level began). */
+  setStreet(on: boolean, at?: { lon: number; lat: number; heading: number }, move = false) {
     const { scene } = this.widget;
     const ctl = scene.screenSpaceCameraController;
-    if (on === this.street) return;
+    if (on === this.street && !(on && move)) return;
     this.stopTour();
     this.stopWheel();
     if (on) {
       const camera = scene.camera;
-      this.streetReturn = { position: Cartesian3.clone(camera.positionWC), heading: camera.heading, pitch: camera.pitch };
+      if (!this.street) this.streetReturn = { position: Cartesian3.clone(camera.positionWC), heading: camera.heading, pitch: camera.pitch };
       const spot = at ? Cartesian3.fromDegrees(at.lon, at.lat, 0) : this.pickCentre() ?? Cartesian3.fromRadians(camera.positionCartographic.longitude, camera.positionCartographic.latitude, 0);
       const c = Cartographic.fromCartesian(spot);
       const ground = scene.globe.getHeight(c) ?? c.height;

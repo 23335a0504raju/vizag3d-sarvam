@@ -75,6 +75,10 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   search box ("Gajuwaka to Hyderabad" -> notice, To left empty) and the directions boxes; `firstNamed` (bus names as
   whole words, not times/minutes/km, Telugu endings like "28లో" allowed) tested on 10 cases (scratchpad named.mjs).
   First-visit size left as is: pads must load before the terrain, and prefetch.ts loads it behind the landing page.
+- Then: control_app `bus_time` (HH:MM or now; buses on first, then setBusOffset), `open_card` (landmarks), and
+  `street_level` with `place` (store `streetAt` / `enterStreetAt`; camera.setStreet(..., move) walks over while
+  already at street level, Esc still returns to where street level began). Real model: 6 pm, Telugu 8 pm, RK Beach ->
+  Tenneti Park street, Hindi card, all right.
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)

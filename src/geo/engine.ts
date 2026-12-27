@@ -630,9 +630,9 @@ export class GeoEngine {
     this.holo.update(c, Math.min(6000, Math.max(180, d * 0.45)), force);
   }
 
-  private async startStreet(on: boolean) {
+  private async startStreet(on: boolean, move = false) {
     if (!on) return this.camera.setStreet(false);
-    const here = this.camera.lookingAt();
+    const here = useCityStore.getState().streetAt ?? this.camera.lookingAt();
     if (!here) return this.camera.setStreet(true);
     const look = this.widget.camera.heading;
     try {
@@ -653,9 +653,9 @@ export class GeoEngine {
           best = { lon: c[k], lat: c[k + 1], heading };
         }
       }
-      if (useCityStore.getState().street) this.camera.setStreet(true, best);
+      if (useCityStore.getState().street) this.camera.setStreet(true, best, move);
     } catch {
-      if (useCityStore.getState().street) this.camera.setStreet(true);
+      if (useCityStore.getState().street) this.camera.setStreet(true, undefined, move);
     }
   }
 
@@ -848,8 +848,8 @@ export class GeoEngine {
     if (s.timeOfDay !== prev.timeOfDay) this.mapLabels.setNight(s.timeOfDay === 'night');
     if (s.guideOpen !== prev.guideOpen || s.busesOn !== prev.busesOn || s.isDrawerOpen !== prev.isDrawerOpen || s.place !== prev.place || s.busRoute !== prev.busRoute || s.busStop !== prev.busStop || s.dataPanelOpen !== prev.dataPanelOpen) this.mapLabels.refresh();
     if (s.tour !== prev.tour) this.syncTour(s.tour);
-    if (s.street !== prev.street) {
-      void this.startStreet(s.street);
+    if (s.street !== prev.street || (s.street && s.streetAt !== prev.streetAt)) {
+      void this.startStreet(s.street, s.street && prev.street);
       if (this.tiltShift) this.tiltShift.enabled = s.lens && !s.street;
     }
     if (s.walkPad !== prev.walkPad) this.camera.setWalkPad(s.street ? s.walkPad : null);

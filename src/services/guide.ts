@@ -676,19 +676,21 @@ const TOOLS: Record<string, Tool> = {
 
   control_app: {
     description:
-      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level, the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels. Only when the user asks for one of these changes: never for a question the app cannot answer (weather, news, prices).',
+      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level (optionally at a named place), the bus clock (bus_time: see the buses as at another time today), the card of a landmark (open_card), the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels. Only when the user asks for one of these changes: never for a question the app cannot answer (weather, news, prices).',
     parameters: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
+          enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'bus_time', 'open_card', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
           description: 'morning, sunset, night: the light. The others: what to turn on, off, open or do.',
         },
         on: { type: 'boolean', description: 'true to turn on or open, false to turn off, hide or close. Default true.' },
         from: { type: 'string', description: 'directions only: start, in English' },
         to: { type: 'string', description: 'directions only: destination, in English' },
         mode: { type: 'string', enum: ['bus', 'walk', 'cycle', 'drive'], description: 'directions only; default bus' },
+        place: { type: 'string', description: 'street_level: where to stand (optional); open_card: the landmark. In English.' },
+        time: { type: 'string', description: 'bus_time only: 24-hour HH:MM today, e.g. "18:00" for 6 pm, or "now"' },
       },
       required: ['action'],
     },
@@ -716,6 +718,32 @@ const TOOLS: Record<string, Tool> = {
       if (action === 'morning' || action === 'sunset' || action === 'night') {
         s.setTimeOfDay(action);
         return { done: true, light_now: action };
+      }
+      if (action === 'street_level' && on && str(args.place)) {
+        const p = await resolvePlace(str(args.place));
+        if (!p) return { error: notFound(args.place) };
+        s.enterStreetAt(p.location);
+        return { done: true, now: 'on', at: p.label, note: 'W A S D or the on-screen stick walk; Esc leaves.' };
+      }
+      if (action === 'bus_time') {
+        const t = str(args.time).trim().toLowerCase();
+        const m = t.match(/^(\d{1,2})(?::(\d{2}))?$/);
+        if (t !== 'now' && (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59)) return { error: 'Give the time as 24-hour HH:MM, e.g. 18:00, or now.' };
+        // Buses on first: turning them on starts their clock at now.
+        if (!s.busesOn) s.toggleBuses();
+        if (t === 'now') {
+          useCityStore.getState().setBusOffset(0);
+          return { done: true, buses_at: 'now', note: 'Buses follow the published timetable, not live GPS.' };
+        }
+        const minute = Number(m![1]) * 60 + Number(m![2] ?? 0);
+        useCityStore.getState().setBusOffset(minute - realClock());
+        return { done: true, buses_at: `${String(m![1]).padStart(2, '0')}:${m![2] ?? '00'} IST today`, note: 'The map shows the timetabled buses at that time (not live GPS). The Now button under the bus panel clock goes back to the present time.' };
+      }
+      if (action === 'open_card') {
+        const p = await resolvePlace(str(args.place));
+        if (!p?.landmark) return { error: p ? `${p.label} has no card: only the 14 landmarks do. Use find_place to show it.` : notFound(args.place) };
+        s.selectLandmark(p.landmark.id);
+        return { done: true, card: p.landmark.name, note: 'The card covers the guide on a phone; the guide button brings it back.' };
       }
       if (layers[action]) {
         const [now, toggle] = layers[action];

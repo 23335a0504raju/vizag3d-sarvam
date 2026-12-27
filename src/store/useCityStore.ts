@@ -181,6 +181,8 @@ interface CityState {
   tourStop: { name: string; tagline: string; index: number; total: number } | null;
   /** Street level: walk the city at eye height (WASD and mouse look). */
   street: boolean;
+  /** Where street level starts when asked for a place (the guide); null: the point in view. */
+  streetAt: LonLat | null;
   /** Street level on a touch screen: the on-screen stick (StreetPad.tsx), x right, y forward, each -1..1. */
   walkPad: { x: number; y: number; run: boolean } | null;
   setWalkPad: (pad: { x: number; y: number; run: boolean } | null) => void;
@@ -208,6 +210,8 @@ interface CityState {
   toggleTour: () => void;
   setTourStop: (stop: CityState['tourStop']) => void;
   toggleStreet: () => void;
+  /** Street level on the nearest road to this point (again, from street level, moves there). */
+  enterStreetAt: (at: LonLat) => void;
   toggleControl: () => void;
 
   startExploring: () => void;
@@ -479,6 +483,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   setTourVoice: (tourVoice) => set({ tourVoice }),
   tourStop: null,
   street: false,
+  streetAt: null,
   walkPad: null,
   setWalkPad: (walkPad) => set({ walkPad }),
   control: false,
@@ -488,7 +493,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleTour: () =>
     set((s) => (s.tour ? { tour: false, tourStop: null } : { tour: true, street: false, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
   setTourStop: (tourStop) => set({ tourStop }),
-  toggleStreet: () => set((s) => (s.street ? { street: false, walkPad: null } : { street: true, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null })),
+  toggleStreet: () => set((s) => (s.street ? { street: false, streetAt: null, walkPad: null } : { street: true, streetAt: null, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null })),
+  enterStreetAt: (at) => set({ street: true, streetAt: { ...at }, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null }),
   toggleControl: () =>
     set((s) =>
       s.control
