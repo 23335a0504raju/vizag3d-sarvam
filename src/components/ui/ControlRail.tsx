@@ -31,6 +31,8 @@ interface Option {
   onClick: () => void;
   /** Toggle state: undefined for one-shot actions. */
   active?: boolean;
+  /** Left out of the group's dot: a look that is on by default (the lens), so the dot would never go out. */
+  quiet?: boolean;
 }
 
 interface Group {
@@ -100,7 +102,7 @@ export function ControlRail() {
       options: [
         { label: 'Reset view', desc: 'Back to the bay and Beach Road', Icon: ResetIcon, onClick: s.resetView },
         { label: 'Auto-rotate', desc: 'Slowly circle the middle of the screen', Icon: OrbitIcon, onClick: s.toggleAutoRotate, active: s.autoRotate },
-        { label: 'Miniature lens', desc: 'Tilt-shift blur: the city as a scale model', Icon: LensIcon, onClick: s.toggleLens, active: s.lens },
+        { label: 'Miniature lens', desc: 'Tilt-shift blur: the city as a scale model', Icon: LensIcon, onClick: s.toggleLens, active: s.lens, quiet: true },
       ],
     },
     {
@@ -177,7 +179,7 @@ export function ControlRail() {
       {hr}
       {groups.map((g) => {
         const open = openId === g.id;
-        const on = g.options.some((o) => o.active);
+        const on = g.options.some((o) => o.active && !o.quiet);
         return (
           <div key={g.id} className="group relative">
             <button

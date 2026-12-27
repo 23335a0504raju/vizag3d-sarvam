@@ -1,8 +1,8 @@
 import { getLandmark, LANDMARKS } from '../data/landmarks';
 import { useCityStore, withGuideKept, type DirEnd } from '../store/useCityStore';
-import { roadEnd } from './dirEnds';
+import { resolveEnd, roadEnd } from './dirEnds';
 import type { Landmark, LonLat } from '../types';
-import { inVizag } from './myLocation';
+import { inVizag, locateMe } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces, sound } from './localPlaces';
 import { hasIndicScript, toLatin } from './translit';
@@ -596,6 +596,88 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
+  control_app: {
+    description:
+      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level, the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
+          description: 'morning, sunset, night: the light. The others: what to turn on, off, open or do.',
+        },
+        on: { type: 'boolean', description: 'true to turn on or open, false to turn off, hide or close. Default true.' },
+        from: { type: 'string', description: 'directions only: start, in English' },
+        to: { type: 'string', description: 'directions only: destination, in English' },
+        mode: { type: 'string', enum: ['bus', 'walk', 'cycle', 'drive'], description: 'directions only; default bus' },
+      },
+      required: ['action'],
+    },
+    run: async (args) => {
+      const s = useCityStore.getState();
+      const on = args.on !== false;
+      const action = str(args.action);
+      // Toggles only when the state differs, so "turn it on" twice keeps it on.
+      const set = (now: boolean, toggle: () => void) => now !== on && toggle();
+      const state = (now: boolean) => ({ done: true, now: now ? 'on' : 'off' });
+      s.startExploring();
+      const layers: Record<string, [boolean, () => void]> = {
+        map_names: [s.mapLabels, s.toggleMapLabels],
+        roads: [s.roads, s.toggleRoads],
+        trees: [s.trees, s.toggleTrees],
+        height_data: [s.buildingData, s.toggleBuildingData],
+        lens: [s.lens, s.toggleLens],
+        outlines: [s.outlines, s.toggleOutlines],
+        tour: [s.tour, s.toggleTour],
+        street_level: [s.street, s.toggleStreet],
+        control_room: [s.control, s.toggleControl],
+        discover: [s.discoverOpen, s.toggleDiscover],
+        buses: [s.busesOn && s.busSheet, s.toggleBuses],
+      };
+      if (action === 'morning' || action === 'sunset' || action === 'night') {
+        s.setTimeOfDay(action);
+        return { done: true, light_now: action };
+      }
+      if (layers[action]) {
+        const [now, toggle] = layers[action];
+        // Buses on with their panel folded: turning them "on" shows the panel, "off" takes them away.
+        if (action === 'buses' && !on && s.busesOn) {
+          if (s.busSheet) toggle();
+          else useCityStore.setState({ busesOn: false });
+        } else set(now, toggle);
+        return { ...state(on), ...(action === 'tour' && on ? { note: 'Tapping the map stops the tour.' } : {}), ...(action === 'street_level' && on ? { note: 'W A S D or the on-screen stick walk; Esc leaves.' } : {}) };
+      }
+      switch (action) {
+        case 'reset_view':
+          s.resetView();
+          return { done: true };
+        case 'zoom_in':
+        case 'zoom_out':
+          s.zoom(action === 'zoom_in' ? 0.6 : 1.6);
+          return { done: true };
+        case 'my_location':
+          locateMe();
+          return { done: true, note: 'The browser asks the user to allow it; the blue dot shows where they are.' };
+        case 'directions': {
+          const [from, to] = await Promise.all([str(args.from) ? resolveEnd(str(args.from)) : undefined, str(args.to) ? resolveEnd(str(args.to)) : undefined]);
+          const mode = args.mode === 'walk' || args.mode === 'cycle' || args.mode === 'drive' ? args.mode : 'bus';
+          s.openDirections({ ...(from && { from }), ...(to && { to }), mode });
+          return { done: true, panel: 'directions', from: from?.name, to: to?.name, mode, ...(str(args.from) && !from ? { not_found: args.from } : {}), ...(str(args.to) && !to ? { not_found: args.to } : {}) };
+        }
+        case 'close_panels':
+          s.closeDirections();
+          s.closeDrawer();
+          s.setDataPanelOpen(false);
+          if (s.discoverOpen) s.toggleDiscover();
+          s.selectBusRoute(null);
+          s.showPlace(null);
+          return { done: true };
+      }
+      return { error: `Unknown action ${action}.` };
+    },
+  },
+
   list_landmarks: {
     description: 'The 14 landmarks in this app, with their kind and area, for "what should I see" questions.',
     parameters: { type: 'object', properties: {} },
@@ -841,6 +923,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
       : '',
     'For the nearest ATM, bank, petrol pump, pharmacy, hospital, restaurant, cafe, supermarket, hotel or similar near a place, call find_nearby; give the names and straight-line distances it returns. Its distances are straight-line, not by road.',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
+    'To change the app itself (the light or time of day, the tour, street level, the Control Room, Discover, buses on or off, map layers, reset the view, zoom, my location, opening the directions panel, closing panels), call control_app and then say in one short sentence what changed.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     useCityStore.getState().me
       ? 'The user has shared their location (the blue dot). For "near me", "from here" or "to here", pass "my location" as the place to the tools; for "where am I", call where_am_i.'
