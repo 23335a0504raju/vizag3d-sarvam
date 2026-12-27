@@ -35,8 +35,11 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
 - Map visible: desktop 69% (bus) / 80% (road); with the guide 69%; phone peek 72%, half 44%.
 - **Vercel:** Walk/Cycle/Drive need `VITE_ORS_BASE_URL=/api/ors` and `ORS_API_KEY` set by the user; without them the tabs
   show a straight-line guess and say so.
-- Not done / ideas: the half sheet does not reframe the map; "Urvasi Theater" (place index) is the From name from search,
-  not the stop "Urvasi"; Seethammadhara (a hospital) and Beach Road (a beach) are still wrong matches.
+- Fixed after (`7964edd`): the half sheet reframes the map; a place with a same-named stop nearby becomes the stop
+  ("Urvasi"); Seethammadhara finds the suburb; "Beach Road" means RK Beach.
+- `control_app` (guide drives the app): light, tour, street level, Control Room, Discover, buses, layers, reset, zoom,
+  my location, directions, close panels. Rail audit: every option works on desktop and phone (rail.mjs).
+- UI list item 3 ("options that don't work"): the audit found none broken; ask the user which ones they meant.
 - Test scripts: scratchpad of session 173611170998 (dir.mjs flows, guide.mjs real model, guide-mock.mjs with a trace).
 - **The user's link for 3D objects** (if models are needed): https://midi-garment-d51.notion.site/Build-Your-Own-3D-Room-From-100-000-Free-3D-Objects-5cf13d90aa8f8398a8168135db73711b
   Check each object's licence and attribution before using any (Rules to keep).
