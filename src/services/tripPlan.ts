@@ -144,6 +144,87 @@ function fillEmptyDays<D extends { theme: string; stops: { l: Landmark; time: nu
   return days.filter((d) => d.stops.length);
 }
 
+type PlanStop = { l: Landmark; time: number; stay: number; why: string };
+/** Most places a day may get by a move (the model plans up to 5). */
+const MAX_A_DAY = 5;
+/** A move or swap is made only if it shortens the plan's spread by at least this much (m). */
+const GAIN_M = 1500;
+
+/** Length of a day: from the start through its stops in order. */
+const dayLength = (start: LonLat, stops: PlanStop[]) => stops.reduce((sum, s, i) => sum + metresBetween(i ? stops[i - 1].l.location : start, s.l.location), 0);
+
+/** How spread out a day is: the mean distance between its places, times their count (0 for one place). */
+function spread(stops: PlanStop[]): number {
+  let sum = 0;
+  for (let i = 0; i < stops.length; i++) for (let j = i + 1; j < stops.length; j++) sum += metresBetween(stops[i].l.location, stops[j].l.location);
+  return stops.length > 1 ? (2 * sum) / (stops.length - 1) : 0;
+}
+
+/**
+ * The model's days, checked on the map: it put Rushikonda and IT SEZ (north) on one day with Dolphin's Nose, the port
+ * and Yarada (south, 15 km away). Single moves (to a day with room) and swaps between days are tried, the one that most
+ * shortens the plan's spread made, until none gains GAIN_M; then a day that goes back and forth is put in nearest-next
+ * order, keeping the model's times in sequence and its first place first. Which places, the reasons and the stays stay
+ * the model's.
+ */
+export function tidyDays<D extends { theme: string; stops: PlanStop[] }>(days: D[], start: LonLat): D[] {
+  for (let round = 0; round < 12; round++) {
+    const base = days.map((d) => spread(d.stops));
+    let best: { gain: number; apply: () => void } | undefined;
+    const consider = (gain: number, apply: () => void) => {
+      if (gain >= GAIN_M && (!best || gain > best.gain)) best = { gain, apply };
+    };
+    days.forEach((a, ai) =>
+      a.stops.forEach((s, si) =>
+        days.forEach((b, bi) => {
+          if (ai === bi) return;
+          const aLess = a.stops.filter((_, k) => k !== si);
+          // Move s from a to b.
+          if (aLess.length && b.stops.length < MAX_A_DAY) {
+            const gain = base[ai] + base[bi] - spread(aLess) - spread([...b.stops, s]);
+            consider(gain, () => {
+              const last = b.stops[b.stops.length - 1];
+              a.stops = aLess;
+              b.stops = [...b.stops, { ...s, time: last ? Math.min(19 * 60, last.time + last.stay + 30) : s.time }];
+            });
+          }
+          // Swap s with each place t of b (each keeps the other's time slot).
+          if (bi > ai)
+            b.stops.forEach((t, ti) => {
+              const a2 = a.stops.map((x, k) => (k === si ? { ...t, time: s.time } : x));
+              const b2 = b.stops.map((x, k) => (k === ti ? { ...s, time: t.time } : x));
+              consider(base[ai] + base[bi] - spread(a2) - spread(b2), () => {
+                a.stops = a2;
+                b.stops = b2;
+              });
+            });
+        }),
+      ),
+    );
+    if (!best) break;
+    best.apply();
+  }
+  for (const d of days) d.stops.sort((x, y) => x.time - y.time);
+  for (const d of days) {
+    if (d.stops.length < 3) continue;
+    // The model's first place stays first (a temple at dawn); the rest nearest-next, used only if it saves a good part
+    // of the way.
+    const [first, ...left] = d.stops;
+    const order: PlanStop[] = [first];
+    let at = first.l.location;
+    while (left.length) {
+      left.sort((a, b) => metresBetween(a.l.location, at) - metresBetween(b.l.location, at));
+      order.push(left.shift()!);
+      at = order[order.length - 1].l.location;
+    }
+    if (dayLength(start, order) < dayLength(start, d.stops) * 0.75) {
+      const times = d.stops.map((x) => x.time).sort((a, b) => a - b);
+      d.stops = order.map((x, i) => ({ ...x, time: times[i] }));
+    }
+  }
+  return days.filter((d) => d.stops.length);
+}
+
 /** If the model's plan can't be used: nearest-next order from the start, split evenly over the days. */
 function fallback(days: number, start: LonLat) {
   const left = [...LANDMARKS];
@@ -191,7 +272,7 @@ export async function makeTripPlan(opts: { days: number; start: { label: string;
   let checked = check(model, days);
   // One more try if the first answer was not usable JSON.
   if (!checked && !opts.signal?.aborted) checked = check(await ask(prompt(days, opts.lang, opts.start.label, opts.interests ?? ''), opts.signal).catch(() => undefined), days);
-  const chosen = fillEmptyDays(checked?.days ?? fallback(days, opts.start.location), opts.start.location);
+  const chosen = tidyDays(fillEmptyDays(checked?.days ?? fallback(days, opts.start.location), opts.start.location), opts.start.location);
 
   const out: TripDay[] = chosen.map((d) => {
     let at = opts.start.location;
