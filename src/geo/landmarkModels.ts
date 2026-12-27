@@ -23,6 +23,7 @@ import {
   Transforms,
   type CesiumWidget,
 } from 'cesium';
+import { breather, nextFrame } from '../utils/breathe';
 import { stadiumParts, type StadiumDoc } from './stadiumModel';
 import { stationParts, type StationDoc } from './stationModel';
 import { apartmentParts, type ApartmentsDoc } from './apartmentModel';
@@ -823,12 +824,17 @@ interface Anchor {
   ground?: number;
 }
 
+/** Parts drawn as one piece: Cesium joins a piece's parts in one go, so a large piece is a long stop. */
+const BATCH = 60;
+
 export class LandmarkModels {
   /** Solid parts, and the few glass ones (drawn in the translucent pass, which writes no depth). */
   private primitives: Primitive[] = [];
   private anchors: Anchor[] = [];
   /** Lit windows: drawn unshaded, and only at Night. */
-  private windows: Primitive | undefined;
+  private windows: Primitive[] = [];
+  /** The latest `place`: an earlier one still building stops. */
+  private run = 0;
   private night = false;
 
   constructor(private readonly widget: CesiumWidget) {}
@@ -956,19 +962,46 @@ export class LandmarkModels {
     return this.anchors.flatMap(({ lon, lat, probes }) => [{ lon, lat }, ...(probes ?? [])]);
   }
 
-  /** (Re)builds the models on the given ground heights (ellipsoidal metres, same order as points()). */
-  place(heights: number[], padded: boolean) {
+  /**
+   * (Re)builds the models on the given ground heights (ellipsoidal metres, same order as points()). In batches, one a
+   * frame, each made in short slices: all at once held a phone for over two seconds.
+   */
+  async place(heights: number[], padded: boolean): Promise<void> {
+    const run = ++this.run;
+    const stale = () => run !== this.run || this.widget.isDestroyed();
     const { scene } = this.widget;
-    for (const p of this.primitives) scene.primitives.remove(p);
+    const breathe = breather();
+    const old = this.primitives;
     this.primitives = [];
+    this.windows = [];
     const instances: GeometryInstance[] = [];
     const glass: GeometryInstance[] = [];
     const surfaces: GeometryInstance[] = [];
     const glow: GeometryInstance[] = [];
     const lit: GeometryInstance[] = [];
-    this.windows = undefined;
+    const add = (list: GeometryInstance[], look: { closed: boolean; translucent: boolean; flat?: boolean }) => {
+      if (!list.length) return undefined;
+      const p = scene.primitives.add(new Primitive({ geometryInstances: list.splice(0), appearance: new PerInstanceColorAppearance(look), asynchronous: false })) as Primitive;
+      this.primitives.push(p);
+      return p;
+    };
+    const flush = async () => {
+      add(instances, { closed: true, translucent: false });
+      // Open surfaces (the stadium) are seen from both sides; lamps are not shaded at all.
+      add(surfaces, { closed: false, translucent: false, flat: false });
+      add(glow, { closed: false, translucent: false, flat: true });
+      // Not closed: lit window panes are single faces.
+      const panes = add(lit, { closed: false, translucent: false, flat: true });
+      if (panes) {
+        panes.show = this.night;
+        this.windows.push(panes);
+      }
+      add(glass, { closed: true, translucent: true });
+      scene.requestRender();
+      await nextFrame();
+    };
     let j = 0;
-    this.anchors.forEach((a) => {
+    for (const a of this.anchors) {
       const ground = (padded ? a.ground : undefined) ?? heights[j] ?? 0;
       const rel = (a.probes ?? []).map((_, k) => (heights[j + 1 + k] ?? ground) - ground);
       j += 1 + rel.length;
@@ -976,6 +1009,11 @@ export class LandmarkModels {
       const frame = Transforms.eastNorthUpToFixedFrame(Cartesian3.fromDegrees(a.lon, a.lat, ground));
       const turn = Matrix4.multiplyByMatrix3(frame, Matrix3.fromRotationZ(CMath.toRadians(-a.heading)), new Matrix4());
       for (const p of parts) {
+        const pause = breathe();
+        if (pause) {
+          await pause;
+          if (stale()) return this.discard(old);
+        }
         const geom = geometry(p.shape);
         if (!geom) continue;
         let m = Matrix4.multiplyByTranslation(turn, new Cartesian3(...p.at), new Matrix4());
@@ -1002,32 +1040,25 @@ export class LandmarkModels {
         );
         if (poly) (s.night ? lit : instances).push(new GeometryInstance({ geometry: poly, id: a.landmark, attributes: { color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(s.color)) } }));
       }
-    });
-    this.primitives.push(
-      scene.primitives.add(new Primitive({ geometryInstances: instances, appearance: new PerInstanceColorAppearance({ closed: true, translucent: false }), asynchronous: false })),
-    );
-    // Open surfaces (the stadium) are seen from both sides; lamps are not shaded at all.
-    for (const [list, flat] of [[surfaces, false], [glow, true]] as const) {
-      if (!list.length) continue;
-      this.primitives.push(scene.primitives.add(new Primitive({ geometryInstances: list, appearance: new PerInstanceColorAppearance({ closed: false, translucent: false, flat }), asynchronous: false })));
+      if (instances.length + surfaces.length + glow.length + lit.length + glass.length >= BATCH) {
+        await flush();
+        if (stale()) return this.discard(old);
+      }
     }
-    if (lit.length) {
-      // Not closed: lit window panes are single faces.
-      this.windows = scene.primitives.add(new Primitive({ geometryInstances: lit, appearance: new PerInstanceColorAppearance({ closed: false, translucent: false, flat: true }), asynchronous: false, show: this.night }));
-      this.primitives.push(this.windows);
-    }
-    if (glass.length) {
-      this.primitives.push(
-        scene.primitives.add(new Primitive({ geometryInstances: glass, appearance: new PerInstanceColorAppearance({ closed: true, translucent: true }), asynchronous: false })),
-      );
-    }
-    scene.requestRender();
+    await flush();
+    this.discard(old);
+  }
+
+  private discard(primitives: Primitive[]) {
+    if (this.widget.isDestroyed()) return;
+    for (const p of primitives) this.widget.scene.primitives.remove(p);
+    this.widget.scene.requestRender();
   }
 
   /** Lit windows show at Night only. */
   setNight(night: boolean) {
     this.night = night;
-    if (this.windows) this.windows.show = night;
+    for (const w of this.windows) w.show = night;
     this.widget.scene.requestRender();
   }
 

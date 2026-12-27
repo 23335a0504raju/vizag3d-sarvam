@@ -94,7 +94,8 @@ export default function App() {
   useEffect(() => {
     if (below) return;
     const on = () => setBelow(true);
-    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && on());
+    // One pixel in: they touch the screen's lower edge from the start, which counts as seen.
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && on(), { rootMargin: '0px 0px -1px 0px' });
     if (belowRef.current) io.observe(belowRef.current);
     window.addEventListener(NEED_SECTIONS, on);
     const t = ready ? window.setTimeout(() => (lowPower() ? void loadBelow().catch(() => undefined) : on()), 1500) : 0;

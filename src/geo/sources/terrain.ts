@@ -10,7 +10,7 @@ import {
 import type { TerrainSourceId } from '../config';
 import { loadLocalDem, type LocalDem } from '../../services/elevation/localDem';
 import { loadLanduse } from './landuse';
-import { loadPads } from './pads';
+import { loadLargePads, loadPads, needsAllPads } from './pads';
 
 /**
  * Terrain sources. The rendering engine only sees a Cesium TerrainProvider, so
@@ -39,7 +39,7 @@ export const SHORE_RAMP_HEIGHT = 8;
 const WATER_CLASSES = ['sea', 'water'] as const;
 
 export async function createCopernicusTerrain(): Promise<{ provider: TerrainProvider; dem: LocalDem }> {
-  const [dem, landuse, pads] = await Promise.all([loadLocalDem(), loadLanduse(), loadPads()]);
+  const [dem, landuse, largePads] = await Promise.all([loadLocalDem(), loadLanduse(), loadLargePads()]);
   /** Water below this height above sea level (m) counts as connected to the sea and is flattened. */
   const LOW_WATER = 4;
   const tilingScheme = new GeographicTilingScheme();
@@ -89,8 +89,13 @@ export async function createCopernicusTerrain(): Promise<{ provider: TerrainProv
         }
       }
       // Level the ground under buildings on uneven sites (fine tiles only; see pads.ts).
-      pads?.apply(out, west, south, east, north, SAMPLES);
-      return out;
+      const levelled = (pads: typeof largePads) => {
+        pads?.apply(out, west, south, east, north, SAMPLES);
+        return out;
+      };
+      if (!needsAllPads(((north - south) * 110_650) / (SAMPLES - 1))) return levelled(largePads);
+      // Up close: the file with every pad, fetched after the opening view; until then the coarser ground stays.
+      return loadPads().then((pads) => levelled(pads ?? largePads));
     },
   });
   return { provider, dem };

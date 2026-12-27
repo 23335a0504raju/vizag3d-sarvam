@@ -1,3 +1,4 @@
+import { breather } from '../../utils/breathe';
 import { fetchWithTimeout } from '../../utils/prefetch';
 /**
  * Building pads: the terrain is levelled under buildings on uneven ground, the way a real site is cut into a
@@ -11,6 +12,7 @@ import { fetchWithTimeout } from '../../utils/prefetch';
  */
 
 const URL = `${import.meta.env.BASE_URL}data/buildings-pads.json`;
+const LARGE_URL = `${import.meta.env.BASE_URL}data/buildings-pads-large.json`;
 const Q = 1e5;
 const MY = 110_650;
 const MX = 111_320 * Math.cos((17.73 * Math.PI) / 180);
@@ -42,35 +44,45 @@ export class PadIndex {
   private readonly grid = new Map<number, number[]>();
   private largest = 0;
 
-  constructor(data: { pads: number[][] }) {
+  /** Built in slices: thousands of footprints at once held a phone for half a second. */
+  static async from(data: { pads: number[][] }): Promise<PadIndex> {
+    const index = new PadIndex();
+    const breathe = breather();
     for (const e of data.pads) {
-      const n = (e.length - 1) / 2;
-      const ring = new Float64Array(n * 2);
-      let x = 0;
-      let y = 0;
-      let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
-      for (let k = 0; k < n; k++) {
-        x += e[1 + k * 2];
-        y += e[2 + k * 2];
-        const lon = x / Q;
-        const lat = y / Q;
-        ring[k * 2] = lon;
-        ring[k * 2 + 1] = lat;
-        west = Math.min(west, lon);
-        east = Math.max(east, lon);
-        south = Math.min(south, lat);
-        north = Math.max(north, lat);
-      }
-      const size = Math.min((east - west) * MX, (north - south) * MY);
-      const idx = this.pads.push({ height: e[0] / 10, size, ring, west, south, east, north }) - 1;
-      this.largest = Math.max(this.largest, size);
-      for (let i = Math.floor(west / CELL); i <= Math.floor(east / CELL); i++) {
-        for (let j = Math.floor(south / CELL); j <= Math.floor(north / CELL); j++) {
-          const key = i * 100000 + j;
-          const list = this.grid.get(key);
-          if (list) list.push(idx);
-          else this.grid.set(key, [idx]);
-        }
+      index.add(e);
+      const pause = breathe();
+      if (pause) await pause;
+    }
+    return index;
+  }
+
+  private add(e: number[]) {
+    const n = (e.length - 1) / 2;
+    const ring = new Float64Array(n * 2);
+    let x = 0;
+    let y = 0;
+    let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+    for (let k = 0; k < n; k++) {
+      x += e[1 + k * 2];
+      y += e[2 + k * 2];
+      const lon = x / Q;
+      const lat = y / Q;
+      ring[k * 2] = lon;
+      ring[k * 2 + 1] = lat;
+      west = Math.min(west, lon);
+      east = Math.max(east, lon);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+    }
+    const size = Math.min((east - west) * MX, (north - south) * MY);
+    const idx = this.pads.push({ height: e[0] / 10, size, ring, west, south, east, north }) - 1;
+    this.largest = Math.max(this.largest, size);
+    for (let i = Math.floor(west / CELL); i <= Math.floor(east / CELL); i++) {
+      for (let j = Math.floor(south / CELL); j <= Math.floor(north / CELL); j++) {
+        const key = i * 100000 + j;
+        const list = this.grid.get(key);
+        if (list) list.push(idx);
+        else this.grid.set(key, [idx]);
       }
     }
   }
@@ -143,19 +155,24 @@ function distanceOutside(ring: Float64Array, x: number, y: number): number {
   return inside ? 0 : best;
 }
 
-let loading: Promise<PadIndex | undefined> | undefined;
+const load = (url: string) => {
+  let loading: Promise<PadIndex | undefined> | undefined;
+  return () =>
+    (loading ??= (async () => {
+      try {
+        const res = await fetchWithTimeout(url);
+        if (!res.ok) return undefined;
+        return await PadIndex.from((await res.json()) as { pads: number[][] });
+      } catch (e) {
+        console.warn('[vizag] building pads unavailable', e);
+        return undefined;
+      }
+    })());
+};
 
-/** The pad index, or undefined if the file can't be loaded (the terrain is then left as it is). */
-export function loadPads(): Promise<PadIndex | undefined> {
-  loading ??= (async () => {
-    try {
-      const res = await fetchWithTimeout(URL);
-      if (!res.ok) return undefined;
-      return new PadIndex((await res.json()) as { pads: number[][] });
-    } catch (e) {
-      console.warn('[vizag] building pads unavailable', e);
-      return undefined;
-    }
-  })();
-  return loading;
-}
+/** Every pad (1.4 MB), for ground seen up close; undefined if the file can't be loaded (the terrain is left as it is). */
+export const loadPads = load(URL);
+/** The pads wide enough to show from afar (scripts/data/split_pads.py): all the opening view needs. */
+export const loadLargePads = load(LARGE_URL);
+/** Whether a terrain tile with samples this far apart (m) shows small pads too, and so needs the whole file. */
+export const needsAllPads = (spacing: number) => spacing <= MAX_SPACING;

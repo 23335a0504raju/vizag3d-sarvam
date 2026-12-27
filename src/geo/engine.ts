@@ -32,6 +32,8 @@ import { loadBuses, type BusPath } from '../services/buses';
 import { TiltShift } from './tiltShift';
 import { FX_ENABLED, GEO_MODE, ION_AVAILABLE, ION_TOKEN, type BuildingSourceId, type ImagerySourceId, type TerrainSourceId } from './config';
 import { watchFrameCost } from './frameCost';
+import { compileInBackground, groundShadersPending } from './shaderWarmup';
+import { loadPads } from './sources/pads';
 import { LandmarkLayer } from './landmarkLayer';
 import { LandmarkModels, MODELS_CREDIT } from './landmarkModels';
 import { describeIonError } from './layers';
@@ -133,6 +135,8 @@ export class GeoEngine {
   private readonly holo: HoloZone;
   private destroyed = false;
   private initialised = false;
+  /** The ground is on screen: the buildings may load. */
+  private groundShown = false;
   /** The store as the engine was made: what changed until it was ready is applied then (catchUp). */
   private atStart: State | undefined;
   private loaderTimer = 0;
@@ -152,6 +156,8 @@ export class GeoEngine {
       skyBox: false,
       terrainProvider: new EllipsoidTerrainProvider(),
       creditContainer,
+      // No flat map here: shapes are not prepared for one (over 2 s of a phone's load).
+      scene3DOnly: true,
       shouldAnimate: false,
       requestRenderMode: true,
       maximumRenderTimeChange: Number.POSITIVE_INFINITY,
@@ -166,6 +172,7 @@ export class GeoEngine {
     if (this.lowPower && window.devicePixelRatio > 1) this.sharpenIfFast();
     if (this.lowPower) this.restWhenIdle();
     this.disposers.push(watchFrameCost(this.widget.scene));
+    this.disposers.push(compileInBackground(this.widget.scene, () => useCityStore.getState().isSceneReady));
 
     const { scene } = this.widget;
     scene.globe.depthTestAgainstTerrain = true;
@@ -483,6 +490,9 @@ export class GeoEngine {
         this.removeBuildingsProgress = tileset.loadProgress.addEventListener((requests: number, processing: number) => {
           this.buildingsPending = requests + processing;
         });
+        // The ground first: the building tiles (4 MB for the opening view) took every download slot, and on a slow phone the
+        // last pieces of ground waited 20 s behind them.
+        tileset.show = this.groundShown;
         this.widget.scene.primitives.add(tileset);
         this.buildings = tileset;
         this.lighting.setBuildings(tileset);
@@ -524,7 +534,7 @@ export class GeoEngine {
   private async placeModels() {
     if (!this.modelsLoaded) return;
     const hs = await this.groundHeights(this.models.points());
-    if (!this.destroyed) this.models.place(hs, this.active.terrain === 'copernicus');
+    if (!this.destroyed) await this.models.place(hs, this.active.terrain === 'copernicus');
   }
 
   /**
@@ -786,6 +796,14 @@ export class GeoEngine {
     this.widget.scene.requestRender();
   }
 
+  private showBuildings() {
+    this.groundShown = true;
+    if (this.buildings) this.buildings.show = true;
+    this.widget.scene.requestRender();
+    // Every building pad, for the ground up close: not wanted before now, wanted soon.
+    if (this.active.terrain === 'copernicus') void loadPads();
+  }
+
   /** Progress after the setup stages comes from the real tile queues; the loader closes when they empty. */
   private watchTiles() {
     const { scene } = this.widget;
@@ -794,6 +812,7 @@ export class GeoEngine {
     this.disposers.push(scene.globe.tileLoadProgressEvent.addEventListener((q: number) => (globeQueue = q)));
     this.loaderTimer = window.setTimeout(() => {
       useCityStore.getState().setSceneReady(false);
+      this.showBuildings();
       this.addSkyBox();
     }, LOADER_TIMEOUT_MS);
 
@@ -808,10 +827,11 @@ export class GeoEngine {
         // The loading screen waits for the ground (terrain and imagery) only; buildings fill in on screen.
         this.maxGlobe = Math.max(this.maxGlobe, globeQueue);
         store.setLoadProgress(0.6 + 0.39 * (1 - globeQueue / Math.max(1, this.maxGlobe)), 'Drawing the ground');
-        settledFrames = scene.globe.tilesLoaded ? settledFrames + 1 : 0;
+        settledFrames = scene.globe.tilesLoaded && !groundShadersPending() ? settledFrames + 1 : 0;
         if (settledFrames > 2) {
           window.clearTimeout(this.loaderTimer);
           store.setSceneReady(true);
+          this.showBuildings();
           this.addSkyBox();
         } else {
           scene.requestRender();
