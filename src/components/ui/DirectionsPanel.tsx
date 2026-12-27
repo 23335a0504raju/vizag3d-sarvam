@@ -15,6 +15,7 @@ import type { AbOption } from '../../services/abBuses';
 import { busWay, roadWay } from '../../services/spokenWay';
 import { AbList, doorToDoor } from './AbList';
 import { ListenWay } from './ListenWay';
+import { CopyLink } from './CopyLink';
 import { CloseIcon } from './icons';
 import { LoadError } from './LoadError';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
@@ -118,6 +119,12 @@ export function DirectionsPanel() {
       {phone && <SheetGrip3 size={size} onSize={setSize} />}
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-display text-[18px] font-medium max-md:text-[17px]">Directions</h3>
+        <span className="flex-1" />
+        {ready && (d.from?.kind !== 'your location' || d.to?.kind !== 'your location') && (
+          <span className="max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[compact=true]/sheet:hidden">
+            <CopyLink />
+          </span>
+        )}
         <button type="button" onClick={closeDirections} aria-label="Close directions" title="Close directions" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
           <CloseIcon className="h-3.5 w-3.5" />
         </button>

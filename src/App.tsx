@@ -27,6 +27,7 @@ import { SiteFooter } from './components/ui/SiteFooter';
 import { StreetPad } from './components/ui/StreetPad';
 import { MappedSheet } from './components/ui/MappedSheet';
 import { BusLinks } from './components/ui/BusLinks';
+import { DirLinks } from './components/ui/DirLinks';
 import { useCityStore } from './store/useCityStore';
 import { useEscape } from './hooks/useEscape';
 
@@ -125,6 +126,7 @@ export default function App() {
           <StopSheet />
           <MappedSheet />
           <BusLinks />
+          <DirLinks />
           <GuidePanel />
           <TripPanel />
         </section>

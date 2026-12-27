@@ -349,7 +349,7 @@ function initialFromUrl() {
     timeOfDay: TIMES.includes(time as TimeOfDay) ? (time as TimeOfDay) : typeof window === 'undefined' ? 'morning' : (savedTime() ?? timeForClock()),
     selectedLandmarkId: landmark?.id ?? null,
     isDrawerOpen: Boolean(landmark),
-    isExploring: Boolean(landmark) || params.has('explore') || params.has('buses') || params.has('route') || params.has('stop'),
+    isExploring: Boolean(landmark) || params.has('explore') || params.has('buses') || params.has('route') || params.has('stop') || params.has('from') || params.has('to'),
     busesOn: params.has('buses') || params.has('route') || params.has('stop'),
     busSheet: true,
     cameraRequest: (landmark ? { kind: 'landmark', id: landmark.id, key: 0 } : { kind: 'overview', key: 0 }) as CameraRequest,
