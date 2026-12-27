@@ -5,23 +5,28 @@ Updated 2026-12-26 late night (Sarvam hackathon, Dec 25-30; see "Session 2026-12
 ## Prompt for the next chat (paste this)
 
 ```
-Continue the Vizag 3D project (c:\New projects\personal projects\VizagCity), my entry in the
-Sarvam AI Year-End Hackathon (Dec 25-30, 2026). Be careful: nothing that works today may break.
-Read NEXT_SESSION.md first ("Session 2026-12-26 night: phone sheets", then "Rules to keep" and
-"GitHub"), then README.md.
+Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
+Year-End Hackathon (Dec 25-30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-27" (everything done
+so far), then "Rules to keep", "GitHub" and "How to test"; then README.md.
 
-This session: finish the phone bottom sheets, then go back to "A to B by bus".
-1. The OSM-mapped route sheet (MappedSheet.tsx) and the trip plan (TripPanel.tsx) on phones:
-   the same peek / half / full sheet as the route sheet, stop sheet and landmark card. The trip
-   plan today covers the whole button rail on a phone. Peek = the one line that matters (e.g.
-   "28A · board Urvasi 10:12 · 25 min"), half = the list, full = everything, x closes only the card.
-2. Route sheet and guide open to 86% at full and run under the globe button: make them 80%.
-3. Then A to B pieces 2-4 (map shows only the A -> B part, list card, guide/search), as in
-   "Next feature: A to B by bus".
+Work continuously, one piece after another, without waiting for my approval. For each piece: build
+it, test it in the running app (desktop 1440x900 and a 390x844 phone; the real Sarvam guide when the
+guide is involved, sparingly), fix every bug you find, rerun the UI audit and rail check, commit, and
+push from the 23335a0504raju account (switch, verify, push, switch back to rajuspotmies; never push
+while rajuspotmies is active). Nothing that works today may break. Report briefly after each push.
 
-Build one piece at a time: check it in the running app (desktop 1440x900 and a 390x844 phone),
-show me screenshots with map-visible %, commit each finished piece. Push only when I say, from
-the 23335a0504raju account (see "GitHub").
+Test scripts (puppeteer, Chrome from ~/.cache/puppeteer) are in .data-work/test-scripts (git-ignored):
+audit2.mjs (every panel and card, covered buttons, errors), rail.mjs (every rail option), dir.mjs and
+leaveat.mjs (directions), guide.mjs <questions.json> desktop|phone (real model; VOICE=1 keeps voice on),
+guide-mock.mjs (mock model), live-guide.mjs (the live site). Test server: VITE_CESIUM_ION_TOKEN=" "
+npx vite --port 5195 --strictPort --bypass-lock (restart it after editing the store). Never touch my
+dev server on 5173; never read or print .env.local.
+
+Open, needing me: which rail buttons misbehave for me (every check finds them working); my by-hand
+test and final UI list; a real phone (mic, iPhone Safari) and a Telugu/Hindi speaker for the voices.
+Ideas not yet done: anything that makes the 2-minute demo (DEMO_SCRIPT.md) stronger; more guide
+questions in Telugu and Hindi as a regression battery; checking the live site after each deploy.
 ```
 
 ## Session 2026-12-27: directions done (pieces 1-5)
@@ -385,6 +390,8 @@ Origin (https://github.com/23335a0504raju/VizagCity.git) was last pushed on 2026
 - **Famous places:** which ones besides Simhachalam and Kailasagiri, and what is wrong with each.
 
 ## How to test (what worked this session)
+
+- **Scripts are kept in `.data-work/test-scripts/`** (git-ignored, with its own `puppeteer-core`; screenshots go to `./shots`). The question sets are the `q*.json` files there.
 
 - Test server: `VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock` (started in the background; stop it by its port's process id, not the user's 5173).
 - Puppeteer: `puppeteer-core` with the cached Chrome (`~/.cache/puppeteer/chrome/win64-*/chrome-win64/chrome.exe`), launched with `--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist --disable-frame-rate-limit --disable-gpu-vsync`, 1600x900. Open `http://localhost:5195/?explore`, wait for `window.__vizagEngine.initialised`, then `window.__vizag` is the CesiumWidget. Place the camera with `camera.lookAt(Cartesian3.fromDegrees(lon, lat, __vizagEngine.heightAt(lon, lat)), new HeadingPitchRange(h, p, range))` then `lookAtTransform(IDENTITY)` (import Cesium from the page's `/deps/cesium.js` URL). Wait until `globe.tilesLoaded` and the buildings and trees tilesets have loaded before the screenshot.
