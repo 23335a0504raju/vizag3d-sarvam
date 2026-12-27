@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BUS_TYPE_COLORS } from '../../geo/busColors';
 import { formatDistance } from '../../geo/distance';
 import { whereAmI } from '../../services/busLinks';
@@ -11,7 +11,10 @@ import { routing } from '../../services/registry';
 import { runRoute } from '../../services/routeRunner';
 import { loadTimetable, type Timetable } from '../../services/timetable';
 import { selectSheetOpen, useCityStore, type DirEnd, type DirMode } from '../../store/useCityStore';
-import { AbList } from './AbList';
+import type { AbOption } from '../../services/abBuses';
+import { busWay, roadWay } from '../../services/spokenWay';
+import { AbList, doorToDoor } from './AbList';
+import { ListenWay } from './ListenWay';
 import { CloseIcon } from './icons';
 import { LoadError } from './LoadError';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
@@ -332,11 +335,16 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked }: { schedule: B
   const draw = (p: BusPath | null) => useCityStore.getState().showBusStretch(p);
   const offsetNote = offset === 0 ? `Leaving now, ${formatClock(minute)} IST` : `Leaving at ${formatClock(minute)} IST (the bus panel's clock)`;
   const tooNear = crowMetres(from, to) < 500;
+  const [shown, setShown] = useState<AbOption | null>(null);
+  const onShown = useCallback((o: AbOption | null) => setShown(o), []);
+  const shownTime = shown ? doorToDoor(shown, minute) : undefined;
+  const sentence = shown && shownTime ? busWay(from.name, to.name, shown, shownTime) : tooNear ? roadWay(from.name, to.name, 'walk', crowMetres(from, to), (crowMetres(from, to) * DETOUR) / CROW_SPEED.walk, true) : undefined;
   const count = (result?.direct.length ?? 0) + (result?.change.length ?? 0);
 
   return (
     <div className="mt-2.5">
       <p className="text-[11.5px] text-ink/65 tabular-nums">{offsetNote}</p>
+      {sentence && <ListenWay text={sentence} />}
       {tooNear ? (
         <p className="mt-2 text-[12.5px] leading-snug text-ink/75">
           {from.name} and {to.name} are {Math.round(crowMetres(from, to))} m apart: walking is quicker than any bus.
@@ -351,6 +359,7 @@ function BusBody({ schedule, mapped, from, to, onBest, onPicked }: { schedule: B
           onPicked={onPicked}
           autoPick
           byArrival
+          onShown={onShown}
           onBest={(b) => {
             onBest(b);
             setAbCount(b ? 1 : 0);
@@ -401,6 +410,7 @@ function RoadBody({ mode, from, to }: { mode: Exclude<DirMode, 'bus'>; from: Dir
         <p>
           <b className="font-semibold tabular-nums">{formatDistance(m)}</b> in a straight line, so about <b className="font-semibold tabular-nums">{formatMinutes((m * DETOUR) / CROW_SPEED[mode])}</b> {mode === 'walk' ? 'on foot' : mode === 'cycle' ? 'by cycle' : 'by road'}.
         </p>
+        <ListenWay text={roadWay(from.name, to.name, mode, m, (m * DETOUR) / CROW_SPEED[mode], true)} />
         <p className="mt-1.5 text-[11.5px] text-ink/65">Road routes are not set up on this copy of the site (openrouteservice), so this is a guess from the distance, not a route.</p>
       </div>
     );
@@ -425,6 +435,7 @@ function RoadBody({ mode, from, to }: { mode: Exclude<DirMode, 'bus'>; from: Dir
       <button type="button" onClick={() => useCityStore.getState().focusRoute()} className="mt-2 h-8 rounded-full bg-ink/[0.06] px-3.5 text-[12px] font-semibold hover:bg-ink/[0.1] max-md:h-10">
         Show the whole route
       </button>
+      <ListenWay text={roadWay(from.name, to.name, mode, r.route.distanceM, r.route.durationS / 60)} />
       <p className="mt-2 text-[10.5px] leading-snug text-ink/65">
         Route {r.route.fromCache ? '(cached) ' : ''}by {r.route.provider.attribution}. Times are estimates.
       </p>

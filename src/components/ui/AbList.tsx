@@ -35,7 +35,7 @@ export function doorToDoor(o: AbOption, minute: number) {
  * In the directions panel: `onPath` draws a pick (the A and B pins stay where they are), `onBest` hears the first
  * option's door-to-door time, and `autoPick` draws the first bus as soon as the list is there.
  */
-export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onBest, autoPick, byArrival }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void; bare?: boolean; onPath?: (p: BusPath | null) => void; onBest?: (best: { minutes: number; label: string } | null) => void; autoPick?: boolean; byArrival?: boolean }) {
+export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onBest, autoPick, byArrival, onShown }: { schedule: BusSchedule; from: AbEnd; to: AbEnd; minute: number; onPicked?: () => void; bare?: boolean; onPath?: (p: BusPath | null) => void; onBest?: (best: { minutes: number; label: string } | null) => void; autoPick?: boolean; byArrival?: boolean; onShown?: (o: AbOption | null) => void }) {
   const [extra, setExtra] = useState<{ routes?: LiveRoutes; mapped?: MappedBuses; done: boolean }>({ done: false });
   useEffect(() => {
     let alive = true;
@@ -83,6 +83,10 @@ export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onB
     if (!onBest || !options) return;
     onBest(best && bestTime ? { minutes: bestTime.total, label: best.number || best.code } : null);
   }, [options, bestTime?.total]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The bus on the map (picked, or drawn by the guide), for "Listen"; none while the map shows another bus.
+  const shownKey = (o: AbOption) => `ab:${o.route}:${o.shape}:${Math.round(o.fromM)}:${Math.round(o.toM)}`;
+  const onMap = options && picked ? (options.find((o) => shownKey(o) === picked) ?? null) : null;
+  useEffect(() => onShown?.(onMap), [onMap, onShown]);
   // The best bus drawn at once, as a map app draws its first suggestion; once per A and B, so unpicking it holds.
   const autoDone = useRef('');
   useEffect(() => {
