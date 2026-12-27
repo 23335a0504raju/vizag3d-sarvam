@@ -124,6 +124,10 @@ From the user's Stranger Test (a phone: laggy, 3D before the UI). What the bug i
 - The map waits for its fonts, 4 s at most (`utils/fonts.ts`): names are drawn once and kept a fallback font for good.
 - Measure: `build.sh`-style production build, `serve.mjs <dir> <port>`, `perf-prod.mjs <url> phone|desktop out.json`. The
   computer's own speed drifts by 2x: compare two builds back to back only. Look: `same.mjs <oldUrl> <newUrl>`.
+- Original `58b4dd7` vs now, back to back (files `final-*.json`). Phone (4x slower, slow 4G): buttons 40.0 -> 3.5 s, city
+  40.0 -> 28.3 s, load stalls 9.0 -> 4.6 s; frames/s: pan 14 -> 18, buses on 8 -> 17, landmark 7 -> 9, orbit 23 -> 24.
+  Desktop: buttons 6.8 -> 0.9 s, city 6.8 -> 3.9 s, stalls 4.3 -> 1.3 s. Live, unthrottled phone size: city 7-13 s, once 26 s
+  (downloads stalling on this link: `livenet.mjs <url> <rounds>`).
 - puppeteer's request interception can lose a worker's file: black ground in a test with it is the test, not the app.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
