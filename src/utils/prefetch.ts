@@ -31,7 +31,7 @@ const warmed = new Set<string>();
 async function warmWorker(file: string): Promise<void> {
   if (warmed.has(file)) return;
   warmed.add(file);
-  const text = await (await fetchWithTimeout(`${import.meta.env.BASE_URL}cesium/Workers/${file}`, 5000)).text();
+  const text = await (await fetchWithTimeout(`${import.meta.env.BASE_URL}cesium/Workers/${file}`)).text();
   await Promise.all([...text.matchAll(/["']\.\/(chunk-[A-Z0-9]+\.js)["']/g)].map((m) => warmWorker(m[1])));
 }
 
