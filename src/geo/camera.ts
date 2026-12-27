@@ -58,6 +58,8 @@ const ATMOSPHERE_MIN_HEIGHT = 20;
 const PANEL_PX = 444;
 /** And what the bus list covers on the left (BusPanel.tsx), shown from 1024 px wide while a route is open. */
 const LIST_PX = 340;
+/** The directions panel on the left on desktop (DirectionsPanel.tsx: 360 px and its margin). */
+const DIRECTIONS_PX = 396;
 /** The button rail down the right of a phone (ControlRail.tsx, plus its margin). */
 const RAIL_PX = 72;
 /** Room at the sides for a stretch's end dots and the start of their names, which run inwards (busRouteLine.ts). */
@@ -237,7 +239,7 @@ export class CameraController {
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
    * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean } = {}) {
+  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean; directions?: boolean; rightFree?: boolean } = {}) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -254,9 +256,10 @@ export class CameraController {
     // Room for an A -> B stretch's end dots and names.
     // On a phone 72 px a side left the route 174 px of a 390 px screen: zoomed far out.
     const label = opts.endPins ? (desktop ? END_PIN_PX : 30) : opts.endLabels ? END_LABEL_PX : 0;
-    const left = (desktop && width >= 1024 ? LIST_PX : 0) + label;
+    const left = (desktop ? (opts.directions ? DIRECTIONS_PX : width >= 1024 ? LIST_PX : 0) : 0) + label;
     // On a phone the rail of buttons covers the right edge: the route is framed in what is left.
-    const right = (desktop ? PANEL_PX : RAIL_PX) + label;
+    // Nothing open on the right (directions alone): only the rail of buttons there.
+    const right = (desktop ? (opts.rightFree ? RAIL_PX + 24 : PANEL_PX) : RAIL_PX) + label;
     const top = 90;
     const bottom = desktop ? 130 : tall * (guide ? GUIDE_SHARE : SHEET_SHARE);
     const aspect = width / Math.max(1, tall);

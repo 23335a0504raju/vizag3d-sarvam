@@ -7,7 +7,6 @@ import { LoadError } from './LoadError';
 import { CloseIcon } from './icons';
 import { scrollWithin, SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 import { LiveList } from './LiveList';
-import { PlanTab } from './PlanTab';
 import { whereAmI } from '../../services/busLinks';
 import { liveStatusText } from '../../services/liveBuses';
 
@@ -44,7 +43,7 @@ export function BusPanel() {
   // The first rows only, until asked: all 243 at once held a slow phone for over a second when the panel opened.
   const [allRows, setAllRows] = useState(false);
   const [near, setNear] = useState<{ busy?: boolean; error?: string; stops?: { id: number; name: string; metres: number }[] }>();
-  const [tab, setTab] = useState<'live' | 'routes' | 'plan'>('routes');
+  const [tab, setTab] = useState<'live' | 'routes'>('routes');
   // On a wider screen the panel opens small (the clock and a way in); its lists drop down on demand.
   const [mini, setMini] = useState(true);
   // On a phone the panel opens compact (time and search); the grip, the search box or a tab opens it fully.
@@ -55,14 +54,8 @@ export function BusPanel() {
     if (!on) setSize('peek');
   }, [on]);
 
-  // "A to B" from the top search: the Plan tab, open (PlanTab fills in the two ends).
-  const planKey = useCityStore((s) => s.busPlan?.key);
-  useEffect(() => {
-    if (!planKey) return;
-    setTab('plan');
-    setMini(false);
-    setSize((v) => (v === 'peek' ? 'half' : v));
-  }, [planKey]);
+  // Directions (DirectionsPanel.tsx) take this place on the left while they are open; the buses stay on the map.
+  const directions = useCityStore((s) => s.directions.open);
 
   // Whole minutes only: the panel shows no seconds, so it re-renders once a minute of bus time, not on a timer.
   const [minute, setMinute] = useState(() => Math.floor(busClock(useCityStore.getState().busOffset)));
@@ -128,7 +121,7 @@ export function BusPanel() {
       data-sheet={size}
       data-mini={mini}
       className={`group/sheet glass absolute right-[64px] bottom-9 left-2.5 z-[8] flex ${phone ? (size === 'full' ? 'h-[80svh]' : size === 'half' ? 'h-[52svh]' : '') : ''} flex-col max-md:overflow-y-auto thin-scrollbar rounded-[22px] p-3.5 max-md:pt-5 md:top-[96px] md:right-auto md:bottom-auto md:left-6 md:max-h-[calc(100%-184px)] md:w-[316px] md:data-[mini=true]:p-3 ${
-        folded ? 'hidden' : isDrawerOpen ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
+        folded || directions ? 'hidden' : isDrawerOpen ? 'max-md:hidden' : route !== null || stop !== null ? 'max-lg:hidden' : ''
       }`}
     >
       {phone && <SheetGrip3 size={size} onSize={setSize} />}
@@ -228,6 +221,8 @@ export function BusPanel() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => {
+              // Plan a trip is the directions panel, by bus.
+              if (t === 'plan') return useCityStore.getState().openDirections({ mode: 'bus' });
               setTab(t);
               setSize((v) => (v === 'peek' ? 'half' : v));
             }}
@@ -237,11 +232,6 @@ export function BusPanel() {
           </button>
         ))}
       </div>
-      {tab === 'plan' && schedule && (
-        <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
-          <PlanTab schedule={schedule} minute={minute} onPicked={() => setSize('peek')} />
-        </div>
-      )}
       {tab === 'live' && (
         <div className="flex min-h-0 flex-1 flex-col max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden">
           <LiveList />

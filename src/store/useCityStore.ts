@@ -8,6 +8,7 @@ import {
 } from '../geo/config';
 import { busClock, realClock, setPlayback, type BusPath } from '../services/buses';
 import type { LiveBus, LiveStatus } from '../services/liveBuses';
+import type { AbEnd } from '../services/abBuses';
 import type { TripPlan } from '../services/tripPlan';
 import type { Place, Route, TravelMode } from '../services/types';
 import type { CategoryId, LonLat, TimeOfDay } from '../types';
@@ -35,6 +36,34 @@ export interface DataSources {
 
 /** Where a route starts or ends: one of the landmarks, or a place found by search. */
 export type RouteEnd = { kind: 'landmark'; id: string } | { kind: 'place'; place: Place };
+
+/** How the directions panel goes: by city bus, or on the road network (openrouteservice). */
+export type DirMode = 'bus' | TravelMode;
+
+/**
+ * One end of directions: a name and a point, as the pickers, the search and the guide give it. `stop`: a timetable stop
+ * (BusSchedule.places id) picked as such; `ab`: the points "buses from A to B" should match (the guide's own, with the
+ * stops of that name nearby), else the panel works them out from the name and point.
+ */
+export interface DirEnd {
+  name: string;
+  location: LonLat;
+  kind?: string;
+  stop?: number;
+  landmark?: string;
+  ab?: AbEnd;
+}
+
+export interface DirectionsState {
+  open: boolean;
+  from: DirEnd | null;
+  to: DirEnd | null;
+  mode: DirMode;
+  /** Goes up when the panel is asked to show itself again (a phone raises its sheet; the From box takes the focus). */
+  key: number;
+  /** The buses were on before the panel opened: closing it turns them off again only if it turned them on. */
+  busesBefore: boolean;
+}
 
 export interface RouteState {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -229,10 +258,16 @@ interface CityState {
    * stayed on RK Beach. `path`: the bus stretch from A to B, drawn at once.
    */
   abEnds: { a: Place; b: Place } | null;
-  showDirections: (a: Place, b: Place, path?: BusPath | null) => void;
-  /** "Urvasi to RTC Complex" typed in the top search: the bus panel opens on Plan a trip with both ends filled in. */
-  busPlan: { from: string; to: string; key: number } | null;
-  planBusTrip: (from: string, to: string) => void;
+  /** Fills in the directions panel too (bus mode); `hints`: the guide's own A and B points for the bus list. */
+  showDirections: (a: Place, b: Place, path?: BusPath | null, hints?: { a?: AbEnd; b?: AbEnd }) => void;
+  /**
+   * The directions panel (DirectionsPanel.tsx): From and To, swap, and Bus · Walk · Cycle · Drive. The guide, the top
+   * search ("X to Y"), a place or landmark card, the rail and the bus panel's Plan a trip all open it filled in.
+   */
+  directions: DirectionsState;
+  /** Opens the panel; an end left out stays as it was, null empties it. Both ends set: A and B pins, framed. */
+  openDirections: (change?: { from?: DirEnd | null; to?: DirEnd | null; mode?: DirMode }) => void;
+  closeDirections: () => void;
   /** Keep the camera with the selected bus. */
   setBusFollow: (follow: boolean) => void;
   /** Open a stop's panel (null: close it); `location` also moves the camera there. */
@@ -267,6 +302,15 @@ interface CityState {
 export interface MyLocation extends LonLat {
   /** Metres, as the browser reports it. */
   accuracy: number;
+}
+
+/** A directions end as a pin (placeMarker.ts) and back. */
+function endPlace(e: DirEnd, which: 'a' | 'b'): Place {
+  return { id: `end:${which}:${e.name}`, name: e.name, label: e.kind ?? 'place', location: e.location, kind: e.landmark ? 'landmark' : e.kind };
+}
+function dirEnd(p: Place, ab?: AbEnd): DirEnd {
+  const landmark = p.kind === 'landmark' ? LANDMARKS.find((l) => l.id === p.id || l.name === p.name || l.shortName === p.name)?.id : undefined;
+  return { name: p.name, location: p.location, kind: p.kind ?? p.label, ...(landmark && { landmark }), ...(ab && { ab }) };
 }
 
 /** No bus route selected. */
@@ -340,6 +384,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   busDeparture: null,
   busPath: null,
   abEnds: null,
+  directions: { open: false, from: null, to: null, mode: 'bus', key: 0, busesBefore: false },
   busStop: null,
   busFollow: false,
   busFrame: false,
@@ -480,7 +525,7 @@ export const useCityStore = create<CityState>((set, get) => ({
       // With the buses on and their panel closed (or folded by the Control Room), the button shows the panel again.
       s.busesOn && !s.busSheet
         ? { busSheet: true }
-        : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, abEnds: null, busOffset: 0, busSpeed: 1 },
+        : { busesOn: !s.busesOn, busSheet: true, ...NO_ROUTE, abEnds: s.directions.open ? s.abEnds : null, busOffset: 0, busSpeed: 1 },
     );
   },
   closeBusSheet: () => set({ busSheet: false }),
@@ -498,10 +543,10 @@ export const useCityStore = create<CityState>((set, get) => ({
     set({ busOffset: 0, busSpeed: 1 });
   },
   selectBusRoute: (busRoute) =>
-    set(
+    set((s) =>
       busRoute === null
         ? NO_ROUTE
-        : { ...NO_ROUTE, abEnds: null, busRoute, busesOn: true, busFrame: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false },
+        : { ...NO_ROUTE, abEnds: s.directions.open ? s.abEnds : null, busRoute, busesOn: true, busFrame: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false },
     ),
   selectBusTrip: (busTrip, route) =>
     set((s) =>
@@ -516,14 +561,17 @@ export const useCityStore = create<CityState>((set, get) => ({
   showBusStretch: (busPath) =>
     set((s) =>
       busPath === null
-        ? s.busPath?.span || s.abEnds
-          ? { busPath: s.busPath?.span ? null : s.busPath, abEnds: null }
+        ? s.busPath?.span || (s.abEnds && !s.directions.open)
+          ? { busPath: s.busPath?.span ? null : s.busPath, abEnds: s.directions.open ? s.abEnds : null }
           : {}
         : { ...NO_ROUTE, busPath, busesOn: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 },
     ),
-  showDirections: (a, b, busPath) =>
+  showDirections: (a, b, busPath, hints) =>
     set((s) => ({
       abEnds: { a, b },
+      // The same end again (a bus picked in the guide's list) keeps its object, so the panel's list stays as it is.
+      directions: { open: true, from: s.directions.from?.name === a.name ? s.directions.from : dirEnd(a, hints?.a), to: s.directions.to?.name === b.name ? s.directions.to : dirEnd(b, hints?.b), mode: 'bus', key: s.directions.key + 1, busesBefore: s.directions.open ? s.directions.busesBefore : s.busesOn },
+      tripOpen: false,
       // No place card: the two pins and the way between are the answer.
       place: null,
       alsoPlaces: [],
@@ -534,9 +582,43 @@ export const useCityStore = create<CityState>((set, get) => ({
         ? { ...NO_ROUTE, busPath, busesOn: true, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false, busFocus: s.busFocus + 1 }
         : { cameraRequest: { kind: 'fit' as const, points: [a.location, b.location], key: s.cameraRequest.key + 1 } }),
     })),
-  busPlan: null,
-  planBusTrip: (from, to) =>
-    set((s) => ({ busPlan: { from, to, key: (s.busPlan?.key ?? 0) + 1 }, busesOn: true, busSheet: true, isExploring: true, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
+  openDirections: (change = {}) =>
+    set((s) => {
+      const from = change.from === undefined ? s.directions.from : change.from;
+      const to = change.to === undefined ? s.directions.to : change.to;
+      const mode = change.mode ?? s.directions.mode;
+      const moved = from !== s.directions.from || to !== s.directions.to;
+      const both = from && to;
+      return {
+        // Only a new end or a fresh opening counts as asking again (a tab changes the mode, not the sheet).
+        directions: { open: true, from, to, mode, key: s.directions.key + (moved || !s.directions.open ? 1 : 0), busesBefore: s.directions.open ? s.directions.busesBefore : s.busesOn },
+        isExploring: true,
+        autoRotate: false,
+        busFollow: false,
+        tripOpen: false,
+        dataPanelOpen: false,
+        discoverOpen: false,
+        // The place card's place becomes an end: its pin gives way to the A or B pin.
+        place: null,
+        alsoPlaces: [],
+        abEnds: both ? { a: endPlace(from, 'a'), b: endPlace(to, 'b') } : null,
+        // New ends: the old bus stretch and road route no longer belong to them.
+        ...(moved && { ...(s.busPath?.span ? { busPath: null } : {}), routing: { status: 'idle' as const, from: null, to: null, mode: s.routing.mode } }),
+        ...(moved && both && { cameraRequest: { kind: 'fit' as const, points: [from.location, to.location], key: s.cameraRequest.key + 1 } }),
+        // On foot or by road the bus stretch goes, and the buses the directions turned on go off: their stops buried the route.
+        ...(mode !== 'bus' && s.busPath?.span && { busPath: null }),
+        ...(mode !== 'bus' && s.directions.open && !s.directions.busesBefore && s.busesOn && { busesOn: false, ...NO_ROUTE }),
+      };
+    }),
+  closeDirections: () =>
+    set((s) => ({
+      directions: { ...s.directions, open: false },
+      abEnds: null,
+      ...(s.busPath?.span ? { busPath: null } : {}),
+      routing: { status: 'idle', from: null, to: null, mode: s.routing.mode },
+      // Buses the directions turned on go off with them, unless a route or stop of theirs is open now.
+      ...(!s.directions.busesBefore && s.busRoute === null && s.busStop === null && { busesOn: false, ...NO_ROUTE }),
+    })),
   setBusFollow: (busFollow) => set((s) => (s.busFollow === busFollow ? {} : { busFollow, autoRotate: false })),
   selectBusStop: (busStop, location) =>
     set((s) =>
@@ -590,7 +672,7 @@ export const useCityStore = create<CityState>((set, get) => ({
     set((s) =>
       place
         ? // The camera stops riding with a bus, or it would cancel the flight to the place every frame.
-          { place, alsoPlaces: [], abEnds: null, isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
+          { place, alsoPlaces: [], abEnds: null, directions: { ...s.directions, open: false }, isExploring: true, autoRotate: false, busFollow: false, cameraRequest: { kind: 'place', location: place.location, key: s.cameraRequest.key + 1 } }
         : { place: null, alsoPlaces: [] },
     ),
 
@@ -601,6 +683,7 @@ export const useCityStore = create<CityState>((set, get) => ({
           place: places[places.length - 1],
           alsoPlaces: places.slice(0, -1),
           abEnds: null,
+          directions: { ...s.directions, open: false },
           isExploring: true,
           autoRotate: false,
           busFollow: false,
@@ -608,7 +691,7 @@ export const useCityStore = create<CityState>((set, get) => ({
         })),
 
   setRouteEnds: (ends) =>
-    set((s) => ({ abEnds: null, routing: { ...s.routing, ...ends, status: 'idle', route: undefined, error: undefined } })),
+    set((s) => ({ abEnds: s.directions.open ? s.abEnds : null, routing: { ...s.routing, ...ends, status: 'idle', route: undefined, error: undefined } })),
 
   setRouteResult: (r) => set((s) => ({ routing: { ...s.routing, ...r } })),
 

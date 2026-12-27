@@ -1,5 +1,6 @@
 import { getLandmark, LANDMARKS } from '../data/landmarks';
-import { useCityStore, withGuideKept, type RouteEnd } from '../store/useCityStore';
+import { useCityStore, withGuideKept, type DirEnd } from '../store/useCityStore';
+import { roadEnd } from './dirEnds';
 import type { Landmark, LonLat } from '../types';
 import { inVizag } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
@@ -297,6 +298,17 @@ interface ToolCtx {
 
 /** Puts a place on the map with those this answer showed before it, the camera framing them all. */
 /** A directions end as a map place: the label people asked by ("Urvasi"), at the place found. */
+/**
+ * The buses from A to B the model is told about: with three or more that have a number on the bus, only those (a Hindi
+ * answer once read out a dozen route codes such as AB01 and KM02, which no bus shows).
+ */
+function forTheModel(ab: AbOption[]): AbOption[] {
+  const numbered = ab.filter((o) => o.number);
+  return numbered.length >= 3 ? numbered.slice(0, 10) : [...numbered, ...ab.filter((o) => !o.number)].slice(0, 8);
+}
+/** The bus drawn on the map: the first the model is told about, so the answer and the map name the same bus. */
+const firstNumbered = (ab: AbOption[]): AbOption | undefined => forTheModel(ab)[0];
+
 const endPlace = (label: string, p: Resolved): Place => ({ id: `end:${label}`, name: label, label: p.kind, location: p.location, kind: p.kind });
 
 function markPlace(ctx: ToolCtx, p: Resolved) {
@@ -368,6 +380,7 @@ const TOOLS: Record<string, Tool> = {
       ]);
       const mappedStops = (await loadMappedBuses().catch(() => undefined))?.stops;
       const ab = busesAtoB(schedule, abFrom, abTo, minute, { routes: liveRoutes, live: liveBuses, stops: mappedStops });
+      const abFirst = firstNumbered(ab);
       const direct = result.direct.slice(0, 3);
       const change = result.change.slice(0, direct.length ? 1 : 3);
       // For each trip: a bus of its first route live by GPS now and still coming to the boarding stop, if any.
@@ -392,7 +405,7 @@ const TOOLS: Record<string, Tool> = {
       const best = (direct[0] ?? change[0])?.legs[0];
       if (ab.length) {
         // Only the first bus's stretch from A to B, not its whole route across the city; the list offers the rest.
-        useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, ab[0]));
+        useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, abFirst!), { a: abFrom, b: abTo });
       } else if (best) {
         const st = useCityStore.getState();
         st.busesOn || st.toggleBuses();
@@ -419,11 +432,10 @@ const TOOLS: Record<string, Tool> = {
                 // The numbers on the bus are what people look for at the stop: with three or more of them, only those
                 // (a Hindi answer once read out a dozen route codes such as AB01 and KM02, which no bus shows).
                 ...(() => {
-                  const numbered = ab.filter((o) => o.number);
-                  const list = numbered.length >= 3 ? numbered.slice(0, 10) : [...numbered, ...ab.filter((o) => !o.number)].slice(0, 8);
+                  const list = forTheModel(ab);
                   return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
                 })(),
-                drawn_on_map: ab[0].number || ab[0].code,
+                drawn_on_map: abFirst!.number || abFirst!.code,
                 note: 'Every timetabled route whose road path passes the start and then the end. Name the bus drawn_on_map first (the map shows its stretch), then one or two others, the soonest first, not the whole list. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
               },
             }
@@ -462,13 +474,20 @@ const TOOLS: Record<string, Tool> = {
       const [a, b] = await Promise.all([resolvePlace(str(args.from), schedule), resolvePlace(str(args.to), schedule)]);
       if (!a || !b) return { error: `Could not find ${!a ? args.from : args.to} in Visakhapatnam.` };
       const mode: TravelMode = args.mode === 'cycle' || args.mode === 'drive' ? args.mode : 'walk';
-      const end = (p: Resolved): RouteEnd =>
-        p.landmark ? { kind: 'landmark', id: p.landmark.id } : { kind: 'place', place: { id: `guide:${p.label}`, name: p.label, label: p.kind, location: p.location, kind: p.kind } };
+      // The directions panel, on this mode, with A and B pinned; the route is asked for here so its answer can be read.
+      const end = (p: Resolved): DirEnd => ({ name: p.label, location: p.location, kind: p.kind, ...(p.landmark && { landmark: p.landmark.id }), ...(p.stop && { stop: p.stop.id }) });
       const store = useCityStore.getState();
       store.startExploring(); // leave the landing hero; the route's framing below replaces its overview flight
-      store.setRouteEnds({ from: end(a), to: end(b), mode });
+      store.openDirections({ from: end(a), to: end(b), mode });
+      store.setRouteEnds({ from: roadEnd(end(a), 'a'), to: roadEnd(end(b), 'b'), mode });
       await runRoute(); // draws the route on the map and frames it
-      const r = useCityStore.getState().routing;
+      // The panel may have asked for the same route meanwhile (and so cancelled this one): wait for that answer.
+      let r = useCityStore.getState().routing;
+      if (r.status === 'loading')
+        r = await new Promise((done) => {
+          const stop = useCityStore.subscribe((s) => s.routing.status !== 'loading' && (stop(), clearTimeout(t), done(s.routing)));
+          const t = setTimeout(() => (stop(), done(useCityStore.getState().routing)), 16_000);
+        });
       if (r.status !== 'ready' || !r.route) return { error: r.error ?? 'The route could not be calculated.' };
       const { distanceM, durationS, ascentM, descentM, provider } = r.route;
       cards.push({ kind: 'route', from: a.label, to: b.label, mode, distanceM, durationS, ascentM, attribution: provider.attribution });
@@ -707,12 +726,13 @@ const TOOLS: Record<string, Tool> = {
         const ends = { a: endPlace(ab.length ? abFrom.label : where.label, where), b: endPlace(ab.length ? abTo.label : via.label, via) };
         if (ab.length) {
           abCard = { kind: 'ab', from: abFrom, to: abTo, minute };
-          useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, ab[0]));
+          const first = firstNumbered(ab)!;
+          useCityStore.getState().showDirections(ends.a, ends.b, abPath(schedule, first), { a: abFrom, b: abTo });
           const direct = ab.filter((o) => !o.near);
           abInfo = {
             count_direct: direct.length,
             first_direct: direct.slice(0, 4).map((o) => o.number || o.code),
-            drawn_on_map: `${ab[0].number || ab[0].code}, from ${ab[0].board} to ${ab[0].alight}`,
+            drawn_on_map: `${first.number || first.code}, from ${first.board} to ${first.alight}`,
           };
         } else useCityStore.getState().showDirections(ends.a, ends.b);
       }

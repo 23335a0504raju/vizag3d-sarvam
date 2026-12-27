@@ -8,7 +8,8 @@ import { loadLocalPlaces, type LocalPlaces } from '../../services/localPlaces';
 import { loadMappedBuses, type MappedBuses } from '../../services/osmBuses';
 import { geocoding } from '../../services/registry';
 import { ServiceError, type Place } from '../../services/types';
-import { useCityStore } from '../../store/useCityStore';
+import { useCityStore, type DirMode } from '../../store/useCityStore';
+import { resolveEnd } from '../../services/dirEnds';
 import { scrollToSection } from '../../utils/scroll';
 import { BusIcon, SearchIcon } from './icons';
 import { MicButton, toQuery } from './VoiceSearch';
@@ -23,7 +24,7 @@ type Row =
   | { kind: 'lplace'; place: Place }
   | { kind: 'search' }
   /** "Urvasi to RTC Complex": every bus from one to the other (the bus panel's Plan a trip). */
-  | { kind: 'ab'; from: string; to: string }
+  | { kind: 'ab'; from: string; to: string; mode: DirMode }
   | { kind: 'place'; place: Place };
 
 /** Looks like a bus number (has a digit, short): worth saying so when no route has it. */
@@ -101,8 +102,10 @@ export function SearchBox() {
   }, [local, q, hits]);
 
   const rows: Row[] = useMemo(() => {
-    const ab = q.match(/^(?:from\s+)?(.{2,}?)\s+(?:to|->|→)\s+(.{2,}?)(?:\s+(?:by\s+)?bus(?:es)?)?$/i);
-    const r: Row[] = ab ? [{ kind: 'ab', from: ab[1].trim(), to: ab[2].trim() }] : [];
+    const ab = q.match(/^(?:from\s+)?(.{2,}?)\s+(?:to|->|→)\s+(.{2,}?)(?:\s+(?:by\s+|on\s+)?(bus(?:es)?|walk(?:ing)?|foot|cycle|cycling|bicycle|car|drive|driving|bike|auto|taxi))?$/i);
+    const how = ab?.[3]?.toLowerCase() ?? 'bus';
+    const mode: DirMode = /^(walk|foot)/.test(how) ? 'walk' : /^(cycl|bicycle)/.test(how) ? 'cycle' : /^(car|driv|bike|auto|taxi)/.test(how) ? 'drive' : 'bus';
+    const r: Row[] = ab ? [{ kind: 'ab', from: ab[1].trim(), to: ab[2].trim(), mode }] : [];
     r.push(...hits.map((l) => ({ kind: 'landmark' as const, id: l.id })));
     r.push(...localHits.map((place) => ({ kind: 'lplace' as const, place })));
     // With the bus layer off, bus rows appear only for something that looks like a route number ("28A"): a place
@@ -240,9 +243,13 @@ export function SearchBox() {
       scrollToSection('world');
       close();
     } else if (row.kind === 'ab') {
-      useCityStore.getState().planBusTrip(row.from, row.to);
+      // The directions panel, both ends found as the guide finds them (aliases, Telugu letters, misspellings).
       scrollToSection('world');
       close();
+      void Promise.all([resolveEnd(row.from), resolveEnd(row.to)]).then(([from, to]) => {
+        useCityStore.getState().openDirections({ from: from ?? null, to: to ?? null, mode: row.mode });
+        if (!from || !to) useCityStore.getState().addNotice({ id: 'directions', level: 'info', text: `Could not find ${!from ? row.from : row.to} in Visakhapatnam: type it in the directions panel.` });
+      });
     } else {
       void searchPlaces(fromKeyboard);
     }
@@ -345,9 +352,11 @@ export function SearchBox() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate">
-                      Buses from {row.from} to {row.to}
+                      Directions from {row.from} to {row.to}
                     </span>
-                    <small className="block truncate text-xs font-medium text-ink/65">Every bus that runs from one to the other, with times</small>
+                    <small className="block truncate text-xs font-medium text-ink/65">
+                      {row.mode === 'bus' ? 'Every bus from one to the other, door to door; or walk, cycle, drive' : `${row.mode === 'walk' ? 'On foot' : row.mode === 'cycle' ? 'By cycle' : 'By road'}, on the map; or by bus`}
+                    </small>
                   </span>
                 </button>
               );

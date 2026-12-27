@@ -12,6 +12,7 @@ function closeTop(): boolean {
   else if (s.mappedStop !== null) s.selectMappedStop(null);
   else if (s.busRoute !== null) s.selectBusRoute(null);
   else if (s.mappedRoute !== null) s.selectMappedRoute(null);
+  else if (s.directions.open) s.closeDirections();
   // The bus panel closes; the buses stay on the map.
   else if (s.busesOn && s.busSheet && !s.control && !s.isDrawerOpen) s.closeBusSheet();
   else if (s.isDrawerOpen) s.closeDrawer();

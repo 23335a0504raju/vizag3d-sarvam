@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { formatLonLat } from '../../geo/distance';
 import { useCityStore } from '../../store/useCityStore';
-import { Directions, useElevation } from './Directions';
+import { DirectionsButtons, useElevation } from './Directions';
 import { CloseIcon } from './icons';
 
 const HEIGHT_SOURCE_TEXT: Record<string, string> = {
@@ -22,9 +21,6 @@ export function MapCards() {
   // The bus panel's place on the left: only while it is shown (closed, the buses stay on but take no room).
   const busesOn = useCityStore((s) => s.busesOn && s.busSheet);
   const elevationM = useElevation(place?.location);
-  // On a phone the directions stay folded until asked for, so the card stays small.
-  const [directions, setDirections] = useState(false);
-  useEffect(() => setDirections(false), [place?.id]);
 
   if (!isExploring || (!place && !building)) return null;
 
@@ -85,13 +81,8 @@ export function MapCards() {
               <CloseIcon className="h-3 w-3" />
             </button>
           </div>
-          {!directions && (
-            <button type="button" onClick={() => setDirections(true)} className="mt-1.5 h-10 rounded-[10px] bg-ink/[0.06] px-3 text-[12px] font-semibold md:hidden">
-              Directions
-            </button>
-          )}
-          <div className={`mt-2.5 ${directions ? '' : 'max-md:hidden'}`}>
-            <Directions target={{ kind: 'place', place }} role="from" />
+          <div className="mt-2.5">
+            <DirectionsButtons end={{ name: place.name, location: place.location, kind: place.kind ?? place.label }} />
           </div>
         </div>
       )}

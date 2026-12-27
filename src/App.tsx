@@ -4,6 +4,7 @@ import { AttractionsSection } from './components/sections/AttractionsSection';
 import { BuilderSection } from './components/sections/BuilderSection';
 import { BusHoverCard } from './components/ui/BusHoverCard';
 import { BusPanel } from './components/ui/BusPanel';
+import { DirectionsPanel } from './components/ui/DirectionsPanel';
 import { ControlRail } from './components/ui/ControlRail';
 import { ControlRoom } from './components/ui/ControlRoom';
 import { DiscoverPanel } from './components/ui/DiscoverPanel';
@@ -116,6 +117,7 @@ export default function App() {
           <DiscoverPanel />
           <MapCards />
           <BusPanel />
+          <DirectionsPanel />
           <DataPanel />
           <ScrollCue />
           <LandmarkDrawer />

@@ -22,7 +22,7 @@ import { LANDMARKS, OVERVIEW, getLandmark } from '../data/landmarks';
 import { narrateStop, stopTourVoice } from '../services/tourVoice';
 import type { TimeOfDay } from '../types';
 import type { LocalDem } from '../services/elevation/localDem';
-import { useCityStore, type CameraRequest, type DataSources } from '../store/useCityStore';
+import { selectSlotTaken, useCityStore, type CameraRequest, type DataSources } from '../store/useCityStore';
 import { reducedMotion } from '../utils/motion';
 import { BusLayer, type BusId } from './busLayer';
 import type { StopId } from './busStopsLayer';
@@ -574,6 +574,10 @@ export class GeoEngine {
     // A landmark's own pin and name are there already.
     const named = (p: Place, i: number) => p.kind !== 'landmark' && !near(p, i);
     this.placeMarker.showEnds(ends, ends ? { a: named(ends.a, 0), b: named(ends.b, 1) } : undefined);
+    // By bus: walk from A to where the bus is boarded, and from where it is left on to B.
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    this.placeMarker.showWalks(ends && first && last ? [[ends.a.location, first], [last, ends.b.location]] : []);
   }
 
   private async frameBusRoute(path: BusPath) {
@@ -582,7 +586,8 @@ export class GeoEngine {
     const points = [...(await this.buses.routePoints(path)), ...(ends && path.span ? [ends.a.location, ends.b.location] : [])];
     if (this.destroyed || !points.length) return;
     const mid = points[Math.floor(points.length / 2)];
-    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), useCityStore.getState().guideOpen, { endLabels: Boolean(path.span), endPins: Boolean(ends && path.span) });
+    const st = useCityStore.getState();
+    this.camera.frameRoute(points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endLabels: Boolean(path.span), endPins: Boolean(ends && path.span), directions: st.directions.open, rightFree: st.directions.open && !selectSlotTaken(st) });
   }
 
   /**
@@ -771,6 +776,11 @@ export class GeoEngine {
     } else if (req.kind === 'place') {
       const h = this.heightAt(req.location.lon, req.location.lat);
       this.camera.flyTo(req.location, h, { heading: 0, pitch: -40, range: st.busRoute === null && st.busStop === null && st.mappedStop === null ? 1400 : 500 }, { panel: cover(st.busRoute !== null || st.busStop !== null || st.mappedStop !== null || st.mappedRoute !== null) });
+    } else if (req.kind === 'fit' && st.directions.open && st.abEnds) {
+      // Directions' two ends: framed in the map the panel (left) and the guide or a card (right) leave free.
+      if (!req.points.length) return;
+      const mid = req.points[Math.floor(req.points.length / 2)];
+      this.camera.frameRoute(req.points, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: true, directions: true, rightFree: !selectSlotTaken(st) });
     } else if (req.kind === 'fit') {
       if (!req.points.length) return;
       const mid = req.points[Math.floor(req.points.length / 2)];
@@ -782,7 +792,8 @@ export class GeoEngine {
       if (!route) return;
       const pts = route.coordinates.map(([lon, lat]) => ({ lon, lat }));
       const mid = pts[Math.floor(pts.length / 2)];
-      this.camera.flyToFit(pts, this.heightAt(mid.lon, mid.lat), { panel: cover(st.isDrawerOpen) });
+      if (st.directions.open) this.camera.frameRoute(pts, this.heightAt(mid.lon, mid.lat), st.guideOpen, { endPins: Boolean(st.abEnds), directions: true, rightFree: !selectSlotTaken(st) });
+      else this.camera.flyToFit(pts, this.heightAt(mid.lon, mid.lat), { panel: cover(st.isDrawerOpen) });
     } else if (instant) {
       this.camera.setView(OVERVIEW.target, 0, OVERVIEW.view);
     } else {

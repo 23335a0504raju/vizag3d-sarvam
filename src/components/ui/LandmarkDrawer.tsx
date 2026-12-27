@@ -5,7 +5,7 @@ import { distanceMetres, formatDistance, formatLonLat } from '../../geo/distance
 import { useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import type { Landmark } from '../../types';
-import { Directions, useElevation } from './Directions';
+import { DirectionsButtons, useElevation } from './Directions';
 import { ArrowIcon, CloseIcon, PinIcon } from './icons';
 import { Narrator } from './Narrator';
 import { Photo } from './Photo';
@@ -260,7 +260,12 @@ export function LandmarkDrawer() {
                 </>
               )}
 
-              {tab === 'directions' && <Directions target={{ kind: 'landmark', id: landmark.id }} />}
+              {tab === 'directions' && (
+                <div className="space-y-2.5">
+                  <p className="text-[13px] leading-snug text-ink/75">By city bus door to door, on foot, by cycle or by road, with {landmark.shortName} and your start pinned on the map.</p>
+                  <DirectionsButtons end={{ name: landmark.name, location: landmark.location, kind: 'landmark', landmark: landmark.id }} onOpen={() => useCityStore.getState().closeDrawer()} />
+                </div>
+              )}
 
               {tab === 'sources' && (
                 <>

@@ -4,7 +4,12 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
+  GeometryInstance,
+  GroundPolylineGeometry,
+  GroundPolylinePrimitive,
   HorizontalOrigin,
+  Material,
+  PolylineMaterialAppearance,
   LabelCollection,
   LabelStyle,
   VerticalOrigin,
@@ -42,6 +47,8 @@ export class PlaceMarker {
   private readonly labels: LabelCollection;
   private readonly endPins: BillboardCollection;
   private readonly endLabels: LabelCollection;
+  /** Directions by bus: the walks from A to where the bus is boarded and from where it is left to B, dashed. */
+  private walks: GroundPolylinePrimitive[] = [];
 
   /** `heightAt` gives the ground height (m above the ellipsoid) the pin stands on. */
   constructor(
@@ -96,6 +103,29 @@ export class PlaceMarker {
     this.widget.scene.requestRender();
   }
 
+  /** Dashed walking legs on the ground (none: clear), each [from, to]; legs under 40 m are left out. */
+  showWalks(legs: [{ lon: number; lat: number }, { lon: number; lat: number }][]) {
+    const { scene } = this.widget;
+    for (const p of this.walks) scene.groundPrimitives.remove(p);
+    this.walks = [];
+    const long = legs.filter(([a, b]) => Math.hypot((a.lon - b.lon) * 106_000, (a.lat - b.lat) * 110_600) >= 40);
+    if (long.length) {
+      const instances = long.map(
+        ([a, b]) => new GeometryInstance({ geometry: new GroundPolylineGeometry({ positions: Cartesian3.fromDegreesArray([a.lon, a.lat, b.lon, b.lat]), width: 5 }) }),
+      );
+      const walk = new GroundPolylinePrimitive({
+        geometryInstances: instances,
+        appearance: new PolylineMaterialAppearance({
+          material: Material.fromType('PolylineDash', { color: Color.fromCssColorString('#1a73e8'), gapColor: Color.WHITE.withAlpha(0.85), dashLength: 14 }),
+        }),
+        asynchronous: true,
+      });
+      scene.groundPrimitives.add(walk);
+      this.walks.push(walk);
+    }
+    scene.requestRender();
+  }
+
   /** Pins for these places (none: clear), replacing any shown before. */
   show(places: Place[]) {
     this.pins.removeAll();
@@ -135,5 +165,6 @@ export class PlaceMarker {
     this.widget.scene.primitives.remove(this.labels);
     this.widget.scene.primitives.remove(this.endPins);
     this.widget.scene.primitives.remove(this.endLabels);
+    for (const p of this.walks) this.widget.scene.groundPrimitives.remove(p);
   }
 }

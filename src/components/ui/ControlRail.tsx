@@ -8,6 +8,7 @@ import {
   CameraIcon,
   CompassIcon,
   ControlIcon,
+  DirectionsIcon,
   DiscoverIcon,
   LayersIcon,
   LensIcon,
@@ -60,6 +61,7 @@ export function ControlRail() {
       buildingData: st.buildingData,
       busesOn: st.busesOn,
       busSheet: st.busSheet,
+      directions: st.directions.open,
     })),
   );
   // Actions never change; reading them once keeps the rail out of unrelated store updates (the camera moves often).
@@ -229,6 +231,12 @@ export function ControlRail() {
         );
       })}
       {hr}
+      <div className="group relative">
+        <button type="button" aria-label="Directions" aria-pressed={s.directions} onClick={() => (s.directions ? s.closeDirections() : s.openDirections())} className={btn(s.directions)}>
+          <DirectionsIcon />
+        </button>
+        {tip(s.directions ? 'Close directions' : 'Directions: bus, walk, cycle, drive')}
+      </div>
       <div className="group relative">
         <button type="button" aria-label={!s.busesOn ? 'City buses' : s.busSheet ? 'Turn city buses off' : 'Show the bus panel'} aria-pressed={s.busesOn} onClick={s.toggleBuses} className={btn(s.busesOn)}>
           <BusIcon />
