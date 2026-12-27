@@ -205,10 +205,12 @@ export function GuidePanel() {
           read at a glance; its × hides the bubble until the next reply. On desktop the launcher stays while the panel is
           open and closes it; on phones the panel is a sheet over it. */}
       <div
-        className={`absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-6 ${
+        className={`pointer-events-none absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all *:pointer-events-auto md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-6 ${
+          // The box is as wide as the reply bubble and as tall as bubble and button: only they take clicks, not the gaps
+          // (on a wide screen its empty corner sat over the landmark strip's last names).
           // One right-hand class at a time: with both, md:right-6 won and the launcher sat on the card's corner.
           sheetOpen ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-(--slot-clear)' : tripUp ? 'max-md:top-[78px] max-md:right-2.5 max-md:bottom-auto max-md:items-start md:right-6' : 'md:right-6'
-        } ${busSheet && !sheetOpen && !tripUp ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0' : ''}`}
+        } ${busSheet && !sheetOpen && !tripUp ? 'max-md:right-2.5 max-md:bottom-[76px]' : ''} ${open ? 'max-md:translate-y-2 max-md:opacity-0 max-md:*:pointer-events-none' : ''}`}
       >
         {!open && !empty && !sidePanel && preview !== lastReply && (
           <div
