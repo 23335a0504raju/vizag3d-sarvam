@@ -584,6 +584,17 @@ export class GeoEngine {
     const lastDir = new Cartesian3();
     let previous = 0;
     let wasMoving = false;
+    // Once found slow: a rougher picture (fewer pixels, coarser tiles) while the view moves, the full one as it rests.
+    let rough = false;
+    let rest = 0;
+    const setRough = (on: boolean) => {
+      if (this.widget.isDestroyed() || rough === on) return;
+      rough = on;
+      this.widget.resolutionScale = steps[step] * (on ? 0.8 : 1);
+      scene.globe.maximumScreenSpaceError = (step === steps.length - 1 ? 4 : 3) * (on ? 1.5 : 1);
+      if (this.buildings) this.buildings.maximumScreenSpaceError = on ? 40 : 24;
+      scene.requestRender();
+    };
     const off = scene.postRender.addEventListener(() => {
       const now = performance.now();
       const gap = now - previous;
@@ -593,8 +604,13 @@ export class GeoEngine {
       Cartesian3.clone(positionWC, lastAt);
       Cartesian3.clone(directionWC, lastDir);
       const counts = moving && wasMoving && gap <= 600;
+      if (step && moving && wasMoving) {
+        setRough(true);
+        window.clearTimeout(rest);
+        rest = window.setTimeout(() => setRough(false), 350);
+      }
       wasMoving = moving;
-      if (!counts) return;
+      if (!counts || step === steps.length - 1) return;
       gaps.push(gap);
       if (gaps.length < 16) return;
       const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
@@ -602,14 +618,13 @@ export class GeoEngine {
       gaps.length = 0;
       // The last step softens the names on the map: only for a phone still under about 16 fps.
       if (median <= (step === steps.length - 2 ? 60 : 30)) return;
-      this.widget.resolutionScale = steps[++step];
-      if (step === steps.length - 1) {
-        scene.globe.maximumScreenSpaceError = 4;
-        off();
-      }
-      scene.requestRender();
+      step++;
+      rough = false;
+      setRough(true);
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => setRough(false), 350);
     });
-    this.disposers.push(off);
+    this.disposers.push(off, () => window.clearTimeout(rest));
   }
 
   private heightAt(lon: number, lat: number): number {

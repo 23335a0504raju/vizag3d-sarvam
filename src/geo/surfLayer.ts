@@ -11,6 +11,7 @@ import {
   type CustomShader,
 } from 'cesium';
 import type { LocalDem } from '../services/elevation/localDem';
+import { nextFrame } from '../utils/breathe';
 import { pace } from './frameCost';
 import type { TimeOfDay } from '../types';
 import { loadLanduse, type LanduseIndex, type Poly } from './sources/landuse';
@@ -136,6 +137,10 @@ export class SurfLayer {
         if (this.destroyed) return;
         this.widget.scene.primitives.add(model);
         this.models.push(model);
+        this.widget.scene.requestRender();
+        // One strip a frame: Cesium sets each one up in the frame it first meets it.
+        await nextFrame();
+        if (this.destroyed) return;
       }
       this.widget.creditDisplay.addStaticCredit(CREDIT);
       this.widget.scene.requestRender();

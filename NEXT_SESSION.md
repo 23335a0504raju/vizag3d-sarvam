@@ -25,7 +25,8 @@ npx vite --port 5195 --strictPort --bypass-lock (restart it after editing the st
 dev server on 5173; never read or print .env.local.
 
 Open, needing me: which rail buttons misbehave for me (every check finds them working); my by-hand
-test and final UI list; a real phone (mic, iPhone Safari) and a Telugu/Hindi speaker for the voices.
+test and final UI list; a real phone's speed, iPhone Safari (the guide's mic
+works for the user, 2026-12-27), and a Telugu/Hindi speaker for the voices.
 Ideas not yet done: anything that makes the 2-minute demo (DEMO_SCRIPT.md) stronger; more guide
 questions in Telugu and Hindi as a regression battery; checking the live site after each deploy.
 ```
@@ -106,6 +107,24 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   "gajuwaka nundi bus unda" / "kaise jaye" now get a Telugu / Hindi reply (`askedLanguage`).
 - `live-check.mjs <text in the new build>`: after a push, waits for the new build, opens it on a phone, lists errors.
 - Still to ask the user: which rail options they find broken.
+
+## Page first, then the map (2026-12-27 evening: `3bcb53d`, `b864c66`, and the commit after)
+
+From the user's Stranger Test (a phone: laggy, 3D before the UI). What the bug itself was: still to be told by the user.
+- **Page first** (`App.tsx`, `LoadingScreen.tsx`): the map mounts after the first paint behind a picture of itself
+  (`public/poster/`, own renders: `posters.mjs`). Things opened early land once it is ready (`engine.catchUp`; test:
+  `early.mjs`, 14 cases). Sections below the map (`BelowTheMap.tsx`) load when neared.
+- **Shaders in the background** (`shaderWarmup.ts`, patches Cesium's `DrawCommand.execute`): only things never drawn wait.
+  Trap: a finished shader must always be collected, or loading waits 25 s for one nobody draws with any more
+  (`ground5.mjs <url> <rounds>` opens the page cold many times; it must say slow 0).
+- **Ground before buildings**: the tileset is hidden until the ground is drawn. `buildings-pads-large.json` (from
+  `scripts/data/split_pads.py`; run it after `build_pads.py`) for the opening view, all pads after it.
+- Built in slices (`utils/breathe.ts`): landmark models, pads, surf. Bus stop names only within 1.9 km of the camera.
+- **While moving on a phone found slow**: 0.8x pixels and coarser tiles; full again 0.35 s after it stops (`sharpenIfFast`).
+- The map waits for its fonts, 4 s at most (`utils/fonts.ts`): names are drawn once and kept a fallback font for good.
+- Measure: `build.sh`-style production build, `serve.mjs <dir> <port>`, `perf-prod.mjs <url> phone|desktop out.json`. The
+  computer's own speed drifts by 2x: compare two builds back to back only. Look: `same.mjs <oldUrl> <newUrl>`.
+- puppeteer's request interception can lose a worker's file: black ground in a test with it is the test, not the app.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
 

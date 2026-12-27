@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { LocalDem } from '../services/elevation/localDem';
+import { breather } from '../utils/breathe';
 import type { LanduseIndex, Poly } from './sources/landuse';
 import { SHORE_RAMP, SHORE_RAMP_HEIGHT } from './sources/terrain';
 
@@ -57,7 +58,8 @@ function distanceTo(p: Poly, x: number, y: number): number {
 }
 
 /** Unbroken runs of coastline that border one of the beaches, sampled every STEP metres. */
-function beachCoast(lu: LanduseIndex, beaches: Poly[]): Sample[][] {
+async function beachCoast(lu: LanduseIndex, beaches: Poly[]): Promise<Sample[][]> {
+  const breathe = breather();
   const runs: Sample[][] = [];
   const near = (x: number, y: number) =>
     beaches.some(
@@ -82,6 +84,8 @@ function beachCoast(lu: LanduseIndex, beaches: Poly[]): Sample[][] {
           close();
           continue;
         }
+        const pause = breathe();
+        if (pause) await pause;
         const x1 = r[k - 2] * MX, y1 = r[k - 1] * MY;
         const len = Math.hypot(r[k] * MX - x1, r[k + 1] * MY - y1);
         if (!len) continue;
@@ -129,7 +133,8 @@ export async function buildSurfStrips(lu: LanduseIndex, dem: LocalDem, beaches: 
   const piers = lu.polys.filter((p) => p.cls === 'pier' || p.cls === 'groyne');
   const onPier = (x: number, y: number) =>
     piers.some((p) => x >= p.west * MX && x <= p.east * MX && y >= p.south * MY && y <= p.north * MY && distanceTo(p, x, y) === 0);
-  for (const run of beachCoast(lu, beaches)) {
+  for (const run of await beachCoast(lu, beaches)) {
+    const breathe = breather();
     const normals: ([number, number] | undefined)[] = [];
     for (let i = 0; i < run.length; i++) normals[i] = seaward(lu, run, normals, i);
     const total = run[run.length - 1].along - run[0].along;
@@ -146,6 +151,8 @@ export async function buildSurfStrips(lu: LanduseIndex, dem: LocalDem, beaches: 
       const fade: number[] = [];
       const index: number[] = [];
       for (let i = start; i <= end; i++) {
+        const pause = breathe();
+        if (pause) await pause;
         const s = run[i];
         const [nx, ny] = normals[i]!;
         const along = s.along - run[0].along;

@@ -17,6 +17,22 @@ export function prefetchMapData() {
   loadRoads().catch(quiet);
   loadLanduse().catch(quiet);
   loadCover().catch(quiet);
+  for (const w of GROUND_WORKERS) warmWorker(w).catch(quiet);
+}
+
+/** CesiumJS builds the ground in these workers. */
+const GROUND_WORKERS = ['createVerticesFromHeightmap.js', 'transferTypedArrayTest.js', 'incrementallyBuildTerrainPicker.js'];
+const warmed = new Set<string>();
+
+/**
+ * Puts a worker's script, and the scripts it imports, in the browser's cache, trying again if a download stalls. Cesium
+ * waits for a worker without end: with one small file lost on the way, the land stayed black.
+ */
+async function warmWorker(file: string): Promise<void> {
+  if (warmed.has(file)) return;
+  warmed.add(file);
+  const text = await (await fetchWithTimeout(`${import.meta.env.BASE_URL}cesium/Workers/${file}`, 5000)).text();
+  await Promise.all([...text.matchAll(/["']\.\/(chunk-[A-Z0-9]+\.js)["']/g)].map((m) => warmWorker(m[1])));
 }
 
 /**

@@ -15,5 +15,8 @@ export function watchFrameCost(scene: Scene): () => void {
   return () => offs.forEach((off) => off());
 }
 
+/** Whether this device draws slowly (under about 40 frames a second at best). */
+export const slowFrames = () => cost > 25;
+
 /** The wait before the next self-made frame: `wanted` ms, or four frames' worth where frames are slow. */
 export const pace = (wanted: number) => Math.max(wanted, Math.min(400, cost * 4));

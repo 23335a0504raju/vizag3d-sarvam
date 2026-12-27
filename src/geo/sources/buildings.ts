@@ -257,6 +257,8 @@ export async function createBuildings(id: Exclude<BuildingSourceId, 'none'>, low
     // Phones close or reload a page that holds too much memory; the default keeps 512 MB of tiles gone out of view.
     tileset.cacheBytes = 128 * 1024 * 1024;
     tileset.maximumCacheOverflowBytes = 256 * 1024 * 1024;
+    // Going over every tile twice a frame during a flight, once for where it ends, cost a slow phone a third of its frames.
+    tileset.preloadFlightDestinations = false;
   }
   return tileset;
 }

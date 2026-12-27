@@ -38,13 +38,14 @@ interface Job {
   fs: WebGLShader;
   since: number;
   ground: boolean;
-  early: boolean;
 }
 
 /** Past this a shader is waited for after all: a driver that never reports must not leave the city undrawn. */
 const GIVE_UP_MS = 10_000;
 
 const jobs = new Map<Shader, Job>();
+/** Did not link in the background: Cesium's own way is used, so its error is seen. */
+const failed = new WeakSet<Shader>();
 /** What has been drawn, and in which frame first: all of a thing's shaders (colour, depth) are met in one frame. */
 const drawn = new WeakMap<object, number>();
 let extension: { COMPLETION_STATUS_KHR: number } | null = null;
@@ -69,7 +70,7 @@ function warmSkyLight(context: Context): void {
   const quad = { position: 0, textureCoordinates: 1 };
   const make = (fs: string | object, vs = cesium._shadersViewportQuadVS, attributeLocations: object = quad) => {
     const s = cesium.ShaderProgram.fromCache({ context, vertexShaderSource: vs, fragmentShaderSource: fs, attributeLocations });
-    if (!s._program && !jobs.has(s)) start(s, false, true);
+    if (!s._program && !jobs.has(s)) start(s, false);
   };
   make(new cesium.ShaderSource({ sources: [cesium._shadersAtmosphereCommon, cesium._shadersComputeRadianceMapFS] }));
   make(cesium._shadersConvolveSpecularMapFS, cesium._shadersConvolveSpecularMapVS, { positions: 0 });
@@ -78,7 +79,7 @@ function warmSkyLight(context: Context): void {
   timer ||= window.setTimeout(poll, 30);
 }
 
-function start(shader: Shader, ground: boolean, early = false): void {
+function start(shader: Shader, ground: boolean): void {
   const gl = shader._gl;
   const make = (type: number, text: string) => {
     const s = gl.createShader(type)!;
@@ -93,7 +94,7 @@ function start(shader: Shader, ground: boolean, early = false): void {
   gl.attachShader(program, fs);
   for (const [name, at] of Object.entries(shader._attributeLocations ?? {})) gl.bindAttribLocation(program, at, name);
   gl.linkProgram(program);
-  jobs.set(shader, { shader, program, vs, fs, since: performance.now(), ground, early });
+  jobs.set(shader, { shader, program, vs, fs, since: performance.now(), ground });
 }
 
 const done = (j: Job) =>
@@ -114,6 +115,7 @@ function hand(j: Job): void {
   if (!gl.getProgramParameter(j.program, gl.LINK_STATUS)) {
     // Let Cesium compile it itself, and report what is wrong as it always does.
     gl.deleteProgram(j.program);
+    failed.add(j.shader);
     drop(j);
     return;
   }
@@ -146,6 +148,7 @@ function hand(j: Job): void {
 /** Looks in on the compiling shaders, and asks for a frame when some are ready to draw with. */
 function poll(): void {
   timer = 0;
+  const from = performance.now();
   let ready = false;
   for (const j of [...jobs.values()]) {
     if (j.shader.isDestroyed() || j.shader._program) {
@@ -153,8 +156,10 @@ function poll(): void {
       drop(j);
       ready = true;
     } else if (done(j)) {
-      // One nobody has asked for yet is set up here, between frames.
-      if (j.early) hand(j);
+      // Set up here, between frames, a few at a time, whether or not something still draws with it. One the ground had
+      // meanwhile swapped for another was never asked for again, and the loading screen waited on it for 25 s.
+      if (performance.now() - from > 12) break;
+      hand(j);
       ready = true;
     }
   }
@@ -183,7 +188,7 @@ export function compileInBackground(scene: Scene, settled: () => boolean): () =>
       const sky = this._owner instanceof cesium.SkyAtmosphere;
       if (!shader || (this._pass === undefined && !sky) || !frame || !frame.passes.render || frame.passes.pick) return execute.call(this, c, passState);
       const owner = this._owner;
-      if (!shader._program) {
+      if (!shader._program && !failed.has(shader)) {
         const j = jobs.get(shader);
         if (!j) {
           const first = owner && drawn.get(owner);

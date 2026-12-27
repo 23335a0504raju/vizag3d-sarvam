@@ -13,6 +13,7 @@ import {
   type Label,
   type PointPrimitive,
 } from 'cesium';
+import { slowFrames } from './frameCost';
 import { drawAfterPostProcess } from './overlayPass';
 import { loadRoads } from './sources/roadsData';
 
@@ -184,6 +185,8 @@ const GAP = 4;
 const EVERY_MS = 120;
 /** New names made in one go: drawing their letters held up a phone's frames when a drag brought in dozens at once. */
 const NEW_PER_PASS = 6;
+/** The same on a slow phone, where six took a tenth of a second in the middle of a flight. */
+const NEW_PER_PASS_SLOW = 2;
 
 const M_LAT = 110_574;
 const M_LON = 111_320 * Math.cos((17.72 * Math.PI) / 180);
@@ -409,6 +412,7 @@ export class MapLabels {
     let changed = false;
     for (const cell of this.cells.values()) cell.shown = 0;
     let fresh = 0;
+    const most = slowFrames() ? NEW_PER_PASS_SLOW : NEW_PER_PASS;
     for (const e of this.entries) {
       let show = false;
       const d = Cartesian3.distance(cam.positionWC, e.position);
@@ -429,7 +433,7 @@ export class MapLabels {
       }
       if (show && !e.label) {
         // Its room is kept; the name itself comes with the next pass, a moment later.
-        if (++fresh > NEW_PER_PASS) show = false;
+        if (++fresh > most) show = false;
         else this.build(e);
       }
       if (show) e.cell.shown++;
@@ -448,7 +452,7 @@ export class MapLabels {
       }
     }
     if (changed) scene.requestRender();
-    if (fresh > NEW_PER_PASS) {
+    if (fresh > most) {
       window.clearTimeout(this.timer);
       this.timer = window.setTimeout(() => !this.widget.isDestroyed() && this.visible && this.place(), 60);
     }
