@@ -11,6 +11,7 @@ import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCit
 import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
 import { JourneyGuide } from './GuideJourney';
 import { AbList } from './AbList';
+import { GuideStory } from './GuideStory';
 import { LONG, useVoiceCapture } from './VoiceSearch';
 import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
@@ -139,7 +140,8 @@ export function GuidePanel() {
       setBubbles((b) => [...b, { who: 'guide', text: turn.answer, cards: turn.cards }]);
       // Cards (buses, places, a route) need room: a phone sheet grows from its peek to half.
       if (turn.cards.length) setSize((v) => (v === 'peek' ? 'half' : v));
-      if (voiceOn && turn.answer) voice.say(turn.answer).catch(() => undefined);
+      // A story read aloud takes the speaker: the reply is only shown.
+      if (voiceOn && turn.answer && !turn.cards.some((c) => c.kind === 'story')) voice.say(turn.answer).catch(() => undefined);
     } catch (e) {
       if (ctl.signal.aborted) return;
       setBubbles((b) => [...b, { who: 'guide', text: e instanceof SarvamError ? e.message : 'Something went wrong. Please try again.', error: true }]);
@@ -522,6 +524,9 @@ function SarvamMark() {
 const cardBox = 'mt-2 rounded-[16px] bg-card p-3 shadow-[0_0_0_1px_rgba(11,31,51,0.09),0_4px_12px_-6px_rgba(16,42,72,0.18)]';
 
 function Card({ card, schedule, onMap }: { card: GuideCard; schedule?: BusSchedule; onMap?: () => void }) {
+  if (card.kind === 'story') {
+    return <GuideStory id={card.id} lang={card.lang} once={card} />;
+  }
   if (card.kind === 'ab') {
     if (!schedule) return null;
     return (

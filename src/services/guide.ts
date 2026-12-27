@@ -11,7 +11,7 @@ import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
-import { SarvamError } from './sarvam';
+import { SarvamError, type NarrationLang } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
 import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
@@ -46,6 +46,8 @@ export type GuideCard =
   | { kind: 'place'; name: string; note: string }
   | { kind: 'nearby'; title: string; places: Place[] }
   | { kind: 'landmark'; id: string }
+  /** A landmark's story read aloud (the pre-made narration): the guide plays it instead of speaking its reply. */
+  | { kind: 'story'; id: string; lang: NarrationLang }
   | { kind: 'busRoute'; route: number; bus: string; name: string; live: LiveSeen[] }
   | { kind: 'mappedRoute'; route: number; bus: string; name: string; stops: number; live: LiveSeen[] }
   | { kind: 'live'; title: string; buses: LiveSeen[]; note?: string; routes?: { number: string; name: string; route?: number }[] }
@@ -596,6 +598,30 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
+  read_story: {
+    description:
+      "Reads one landmark's verified story aloud with a recorded voice, in Telugu, Hindi or English, and shows it on the map. Use when the user asks to hear, listen to, narrate or read out a landmark's story or history. After it, reply in one short sentence that the story is playing; don't retell it.",
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Landmark name' },
+        language: { type: 'string', enum: ['te', 'hi', 'en'], description: "The language to read it in: the one the user asks for, else the user's own language" },
+      },
+      required: ['name', 'language'],
+    },
+    run: async (args, cards) => {
+      const p = await resolvePlace(str(args.name));
+      const l = p?.landmark;
+      if (!l) return { error: `${args.name} is not one of the 14 landmarks in this app.` };
+      const lang: NarrationLang = args.language === 'hi' ? 'hi-IN' : args.language === 'en' ? 'en-IN' : 'te-IN';
+      useCityStore.getState().selectLandmark(l.id, { card: false });
+      cards.push({ kind: 'story', id: l.id, lang });
+      const language = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-IN': 'English' }[lang];
+      // The voice reads the story; a reply that retold it gave facts the tool never gave (seen in Hindi).
+      return { name: l.name, playing: true, language, reply_with: `Only one short sentence in the user's language saying the story of ${l.name} is now playing in ${language}. No facts about the place.` };
+    },
+  },
+
   control_app: {
     description:
       'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level, the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels.',
@@ -923,6 +949,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
       : '',
     'For the nearest ATM, bank, petrol pump, pharmacy, hospital, restaurant, cafe, supermarket, hotel or similar near a place, call find_nearby; give the names and straight-line distances it returns. Its distances are straight-line, not by road.',
     'For the 14 landmarks always call landmark_info, then retell two or three concrete facts from its history, culture or facts fields (names, dates, what is there), translated into the user\'s language. Never answer with a generic sentence like "here is the information". Use find_place to show any other place on the map.',
+    'To hear a landmark\'s story read aloud (listen, narrate, read it out, "కథ వినిపించు", "कहानी सुनाओ"), call read_story, not landmark_info.',
     'To change the app itself (the light or time of day, the tour, street level, the Control Room, Discover, buses on or off, map layers, reset the view, zoom, my location, opening the directions panel, closing panels), call control_app and then say in one short sentence what changed.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     useCityStore.getState().me

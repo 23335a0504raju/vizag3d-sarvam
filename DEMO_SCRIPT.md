@@ -91,11 +91,11 @@ it reads the way (at 09:10 it was "take bus 300C at about 9:13 am…") in Telugu
 
 **Say:**
 > Five Sarvam APIs. Saaras v4 hears the question, with Vizag's place names as keyterms. Sarvam 105B decides which
-> of eleven tools to call: the bus planner, live buses, directions, places, landmarks, trip plans and the app itself. Bulbul v4 Flash speaks the
+> of twelve tools to call: the bus planner, live buses, directions, places, landmarks, trip plans and the app itself. Bulbul v4 Flash speaks the
 > answer as a stream, so the voice starts in under a second. And the landmark stories were translated with Sarvam
 > Translate and voiced with Bulbul once, so listening costs nothing per visitor.
 
-(Facts behind it: 11 tools in `src/services/guide.ts`; the voice starts 0.8-1.0 s after the answer shows, measured;
+(Facts behind it: 12 tools in `src/services/guide.ts`; the voice starts 0.8-1.0 s after the answer shows, measured;
 42 pre-made clips, 8.4 MB, about ₹108 once; the key stays on the server, in `api/sarvam.js`.)
 
 ## 1:40-2:00 · What's next

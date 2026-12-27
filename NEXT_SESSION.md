@@ -54,6 +54,10 @@ peek with the tabs (72% map), half, full; hidden under the guide or a card. Desk
   (`?from=Name~lon,lat&to=…&by=walk`, DirLinks.tsx; My location never written; Copy link in the panel).
   Audit now has directions states 22-27 (scratchpad 173611170998 `audit2.mjs`): desktop and phone clean, the only
   flag left is the Cesium ion logo under phone sheets (was so before). Rail check clean on both.
+- Then: `e4591a5` the trip plan comes back on a phone when the story card it stepped aside for closes; guide
+  `read_story` tool (GuideStory.tsx): "కైలాసగిరి కథ వినిపించు" plays the pre-made narration in the answer, the reply is
+  shown but not spoken, and the tool result tells the model to reply in one sentence (Hindi retold facts otherwise).
+  Tested te/hi/en with the real model, plus a bus/walk/Hindi regression (right tools).
 - Still to ask the user: which rail options they find broken.
 
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
