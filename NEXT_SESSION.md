@@ -24,6 +24,23 @@ show me screenshots with map-visible %, commit each finished piece. Push only wh
 the 23335a0504raju account (see "GitHub").
 ```
 
+## Session 2026-12-27: directions done (pieces 1-5)
+
+`e1ba0d2` A/B pins; `ddbbcf8` the directions panel (DirectionsPanel.tsx, services/dirEnds.ts, store `directions`,
+`openDirections`, `closeDirections`). From/To, swap, Bus · Walk · Cycle · Drive with times. Bus: every bus A to B ranked
+by arrival, door to door, the first drawn, dashed walks; Walk/Cycle/Drive: ORS route in blue (walk dotted). Ways in: the
+guide (plan_bus_trip, live_buses near+via, get_directions), top search "X to Y [by car/walk]", place card and landmark
+"Directions / Start here", rail button, bus panel's Plan a trip (PlanTab removed; the store's busPlan is gone). Phone:
+peek with the tabs (72% map), half, full; hidden under the guide or a card. Desktop beside the guide: compact.
+- Map visible: desktop 69% (bus) / 80% (road); with the guide 69%; phone peek 72%, half 44%.
+- **Vercel:** Walk/Cycle/Drive need `VITE_ORS_BASE_URL=/api/ors` and `ORS_API_KEY` set by the user; without them the tabs
+  show a straight-line guess and say so.
+- Not done / ideas: the half sheet does not reframe the map; "Urvasi Theater" (place index) is the From name from search,
+  not the stop "Urvasi"; Seethammadhara (a hospital) and Beach Road (a beach) are still wrong matches.
+- Test scripts: scratchpad of session 173611170998 (dir.mjs flows, guide.mjs real model, guide-mock.mjs with a trace).
+- **The user's link for 3D objects** (if models are needed): https://midi-garment-d51.notion.site/Build-Your-Own-3D-Room-From-100-000-Free-3D-Objects-5cf13d90aa8f8398a8168135db73711b
+  Check each object's licence and attribution before using any (Rules to keep).
+
 ## Next feature: Directions like Google Maps (set by the user on 2026-12-26, afternoon)
 
 The user asked the guide (Telugu) about Kancharapalem and RTC Complex: it answered with `live_buses` near+via
