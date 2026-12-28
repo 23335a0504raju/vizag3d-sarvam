@@ -1,6 +1,6 @@
 # Handoff: next session
 
-Updated 2026-12-27 night (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-28 afternoon (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
@@ -15,7 +15,7 @@ MY ANSWERS (skip any still in brackets and ask me again at the end)
 - My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
 - Rail buttons that misbehave for me: [which, and what happens]
 
-WHERE IT STANDS (2026-12-27 night; everything is pushed, last code change c170bd5)
+WHERE IT STANDS (2026-12-28 afternoon; everything is pushed. Read "Session 2026-12-28" too)
 - Stack: Vite, React 19, TypeScript, CesiumJS 1.148, Zustand, Tailwind v4. Sarvam 105B guide with
   tool calling, through the proxy api/sarvam.js. Vercel deploys on every push.
 - Pushed that day: 5b59bd0 (phone lag), 58b4dd7 (guide fixes and a 31-question test), 3bcb53d
@@ -27,8 +27,7 @@ WHERE IT STANDS (2026-12-27 night; everything is pushed, last code change c170bd
 - Live site from my computer: city in 7-13 s, once 26 s when the connection stalled.
 - The guide answered my voice through a real microphone.
 - Not checked on a real phone by you: speed, iPhone Safari. No Telugu/Hindi speaker has judged the
-  voices yet. The guide question battery was last run at 58b4dd7; the guide's code has not changed
-  since.
+  voices yet. The guide question battery passed on 2026-12-28 (31 questions).
 
 NEW FILES TO KNOW
 - src/geo/shaderWarmup.ts: patches Cesium's DrawCommand.execute so shaders compile in the
@@ -43,8 +42,8 @@ WHAT TO DO, IN ORDER
 2. If my phone still lags: landmark taps are the choppiest moment, then the city's download size on
    slow 4G (terrain core.bin 1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is
    faster and looks the same.
-3. Run the guide battery again, then make the 2-minute demo (DEMO_SCRIPT.md) stronger and check
-   every step of it on the live site.
+3. Done 2026-12-28: guide battery, demo script retimed and every step checked on the live site. I still
+   have to rehearse and record it.
 4. Before Dec 30: a final check of README, demo script and live site for the submission.
 
 HOW TO WORK
@@ -62,7 +61,7 @@ HOW TO WORK
 TESTING (scripts in .data-work/test-scripts, git-ignored)
 - Test server: VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock (restart
   it after editing the store). All test servers from last time are stopped.
-- UI: audit2.mjs desk|phone, rail.mjs, dir.mjs desktop|phone, leaveat.mjs, stopname.mjs,
+- UI: audit2.mjs desk|phone 1/2 and 2/2 (halves side by side), rail.mjs desk|phone, dir.mjs desktop|phone, leaveat.mjs, stopname.mjs,
   early.mjs desktop|phone (things opened before the map is ready).
 - Known and fine: the audit's phone flag "world / A" (Cesium logo), and rail.mjs printing
   "Escape leaves Cinematic tour -> true".
@@ -72,11 +71,26 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   compare two builds back to back. Look: same.mjs <oldUrl> <newUrl>.
 - Loading hangs: `ground5.mjs <url> <rounds>` on a local build must say "slow 0". On the live site
   use livenet.mjs <url> <rounds>, because ground5's 14 s limit is too short for real downloads.
+- Demo on the live site: demo-live.mjs voice|guide|walk|listen. Stalled small downloads: stall.mjs <dir> <port>.
 - After a push: `live-check.mjs <text>`, where the text survives minifying (a file name or
   attribute, not a function name).
 - Puppeteer request interception can lose a worker file and leave the ground black. That is the
   test, not the app.
 ```
+
+## Session 2026-12-28: demo rehearsed on the live site
+
+- **Bus answers were spoken for 28 s; now about 20.** `plan_bus_trip`'s note asks for two short sentences (first bus, where
+  to board, one time, the ride; then one other direct bus). When the first bus stops short of the place, `firstWalk`
+  tells the model to say the walk: asked in general it left it out 2 times in 3. No place names in such notes: they came
+  out in English letters in Telugu answers. Distances go to the model rounded (`metresText`: "1494 metres" was read out).
+- **A stalled download no longer leaves the guide thinking for good** (seen live: no answer in 45 s; even the favicon took
+  19 s then). Bus, place, timetable, narration and landmark-model files use `fetchData` (`utils/fetchWithTimeout.ts`: 5 s
+  without a byte, then again, 4 times). `stall.mjs` hangs the first request of each: guide answers in 11.5 s, Listen in 5 s.
+  Calls to `/api/sarvam` still have no retry.
+- The "Drag to orbit" hint showed through the Directions panel's title: it now goes for good once a panel opens.
+- DEMO_SCRIPT.md retimed from measured speaking times; new order: Telugu bus by voice, "bus back?", Hindi walk, night.
+- Battery: 29/31, the two failures were the test's own patterns (fixed), then both passed. Tests can now run in halves.
 
 ## Session 2026-12-27: directions done (pieces 1-5)
 
