@@ -101,7 +101,7 @@ For a quick look without an account, `VITE_CESIUM_ALLOW_EVAL_TOKEN=true` uses Ce
 | `npm run build` | Type-checks, builds into `dist/`, and copies Cesium's Workers, Assets, ThirdParty and Widgets to `dist/cesium/`. |
 | `npm run preview` | Serves `dist/`. |
 
-**Bundle:** the main chunk is about 303 kB (95 kB gzipped). CesiumJS is a separate lazy chunk of about 4 MB (1.06 MB gzipped), loaded only when the map mounts.
+**Bundle:** the main chunk is about 597 kB (187 kB gzipped). CesiumJS is a separate lazy chunk of about 4.2 MB (1.12 MB gzipped), loaded only when the map mounts.
 
 ### Hosting
 

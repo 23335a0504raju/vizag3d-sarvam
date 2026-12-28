@@ -94,6 +94,8 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   Test: `stallsarvam.mjs <dir> <port> desktop|phone [case,...]` on a production build, own mock server, no credit used:
   9 cases (hangs once, mid-answer, for good, New conversation, voice, mic, trip, directions Listen). Run `mic` alone.
 - Same day, after it: battery 31/31 (slowest answer 5 s), audit and rail check clean.
+- Final check on the live site after that push: all demo steps work; DEMO_SCRIPT.md's numbers still hold. Run demo-live.mjs `listen` alone:
+  four at once fill the connection and the story starts late. Tests go faster side by side: audit in halves, battery in 4 parts (ids).
 - dir.mjs: `landmark` on a phone fails after `search` (the folded sheet hides the From box the script types in); run it alone.
 - The "Drag to orbit" hint showed through the Directions panel's title: it now goes for good once a panel opens.
 - DEMO_SCRIPT.md retimed from measured speaking times; new order: Telugu bus by voice, "bus back?", Hindi walk, night.
