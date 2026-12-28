@@ -8,6 +8,7 @@ on screen will differ from the ones here (they come from the timetable at the mo
 
 ## Before you record
 
+- **Submissions close at 12 AM IST on Dec 30**, the midnight between Dec 29 and 30. Record by the afternoon of Dec 29.
 - **Record between 06:00 and 21:00 IST.** The bus answers come from the published timetable; late at night there
   are none.
 - **Warm the site first.** Right after a deploy, Vercel's CDN can stall the first big downloads. Open the live site

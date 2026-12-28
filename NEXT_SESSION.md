@@ -6,7 +6,7 @@ Updated 2026-12-28 evening (Sarvam hackathon, Dec 25-30; see "Page first, then t
 
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
-Year-End Hackathon (ends Dec 30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
+Year-End Hackathon (CLOSES 12 AM IST Dec 30, 2026 = the night of Dec 29; repo github.com/23335a0504raju/vizag3d-sarvam, live at
 https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-28", "Rules to
 keep", "GitHub", "How to test", "Test notes". Then README.md and DEMO_SCRIPT.md.
 
@@ -16,21 +16,15 @@ MY ANSWERS (skip any still in brackets and ask me again at the end)
   and what they were doing when it lagged]
 - My phone: [model; is the map smooth; did a voice question work on it]
 - Side buttons that misbehave: [which, and what happens / none]
-- Submission form: [its fields and the exact deadline]
+- Submission form (Discord): [its fields; submitted yes / no]
 
-WHERE IT STANDS (2026-12-28, 16:40 IST; everything is pushed and live, last code commit d772e44)
-- Newest change: while live GPS is up the map draws only real GPS buses. "Show timetable buses" in the
-  bus panel adds the timetable's estimates, smaller and fainter. They return by themselves if GPS is
-  down or the clock is moved; a picked route still shows its own. Test: liveonly.mjs desktop|phone.
-- The city centre looks emptier now. That is the feed (reclaim.city, unofficial, can stop): at 16:19 it
-  had 25 buses there, 6 of them seen in the last 2 minutes. It is not a drawing fault.
-- Also done that day: stalled Sarvam calls recover, the map is sharp at rest on slow phones, live buses
-  show how late they are and when they should reach the next stops and my stop.
-- Demo steps on the live site: guide rerun after the newest change, walk before it; voice and Listen
-  last run before the phone and live bus changes.
+WHERE IT STANDS (2026-12-28, 18:00 IST; everything is pushed and live, last code commit 5f43662)
+- All demo steps pass on the live site: voice, Listen, guide, walk, and the live arrival step (NAD to
+  RTC Complex, desktop and phone).
+- Fixed: the guide sometimes read its own instruction back, and misspelt Gajuwaka in Telugu.
+- DEMO_SCRIPT.md now opens with the Telugu voice question. Form text: .data-work/SUBMISSION.md.
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
-- Slow moments left on an emulated slow phone: landmark taps, and turning buses on (not measured again
-  since the newest change).
+- The live bus feed (reclaim.city) is unofficial and can stop.
 
 HOW TO PRESENT IT
 - Do not claim it beats Google Maps, or that it is the only app with live buses (APSRTC has its own
@@ -40,11 +34,8 @@ HOW TO PRESENT IT
 
 DO, IN ORDER
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
-2. Rerun the voice, walk and Listen demo steps on the live site (Listen alone). Check that the live bus
-   feed is up and that "NAD to RTC Complex" shows the green "Live bus at NAD about ..." line.
-3. Add that live arrival step to DEMO_SCRIPT.md as an optional step, with what to do if the feed is
-   down. Check that the script's opening fits HOW TO PRESENT IT.
-4. Help me submit: draft the form text from README.md, true facts only, and list what I must do.
+2. Fit .data-work/SUBMISSION.md to the real form's fields. True facts only.
+3. On Dec 29 avoid risky pushes: a visitor who opens the site during a deploy can get a page that never loads.
 No new features unless I ask.
 
 HOW TO WORK
@@ -97,6 +88,16 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   test, not the app.
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
+
+## Session 2026-12-28 evening: ready to submit
+
+- **Deadline, from the official FAQ (sarvam.ai/year-end-hackathon/faq):** 12 AM IST on Dec 30, the midnight between Dec 29 and
+  30. The final form is shared on Discord; the site's update form is only for leaderboard points (10% of the score).
+  Judges ask: does it work, Sarvam depth, usefulness, originality, polish. One track per entry; Open Initiative fits.
+- `tidyAnswer` (guideText.ts) drops a sentence about the answer itself and spells Gajuwaka right in Telugu.
+- New test: `nad-live.mjs desktop|phone` (the live arrival step on the live site); battery has `te-night`.
+- During a deploy the CDN can serve the old page while its script is already gone (404): that visit never loads; a
+  reload fixes it. Seen once by live-check.mjs, which passed when run again. Do not push while judges may be looking.
 
 ## Session 2026-12-28: demo rehearsed on the live site
 
