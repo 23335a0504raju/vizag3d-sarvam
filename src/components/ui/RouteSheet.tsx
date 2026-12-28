@@ -173,6 +173,15 @@ function Details({ route, open, drawn, peek, onMore, schedule, timetable }: { ro
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
+        {/^(City Ordinary|Metro Express)$/.test(schedule.types[info.type]) && (
+          <p className="mt-1.5 text-[11.5px] text-ink/75 max-md:group-data-[sheet=peek]/sheet:hidden">
+            Free for women, girls and transgender persons of Andhra Pradesh, with photo ID (
+            <a href="https://en.vikaspedia.in/viewcontent/schemesall/state-specific-schemes/welfare-schemes-of-andhra-pradesh/stree-shakti-scheme?lgn=en" target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+              Stree Shakti scheme
+            </a>
+            ).
+          </p>
+        )}
         {schedule.siblings(route).length > 0 && (
           <p className="mt-1.5 text-[11.5px] text-ink/75 max-md:group-data-[sheet=peek]/sheet:hidden">
             {schedule.tripsPerDay(route)} trips a day. Same code on{' '}

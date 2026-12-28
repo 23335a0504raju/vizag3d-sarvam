@@ -1,5 +1,5 @@
 import { metresBetween, type BusPath, type BusSchedule } from './buses';
-import { snap, type LiveBus, type LiveRoutes } from './liveBuses';
+import { arrivalNear, snap, type LiveBus, type LiveRoutes } from './liveBuses';
 
 /**
  * "Buses from A to B": every timetabled city route whose road path passes A and then B, in that order. Matching is
@@ -48,6 +48,8 @@ export interface AbOption {
   every?: number;
   /** Live buses of this route on the way to A right now (empty when the feed has none). */
   live: LiveBus[];
+  /** When the first of them is expected at A (Unix s), where the feed says. */
+  liveAt?: number;
 }
 
 /** The path must pass this close to A (m) for a bus to be boarded there. */
@@ -142,7 +144,7 @@ export function busesAtoB(
   const box = boxesOf(schedule);
   const stops = [...schedule.stops, ...(opts.stops ?? [])];
   /** Per route and destination: the best-placed pattern, and every trip's time at A. */
-  const groups = new Map<string, { opt: Omit<AbOption, 'next' | 'perDay' | 'every' | 'live'>; best: number; times: Map<number, number>; rides: number[]; patterns: Map<number, number> }>();
+  const groups = new Map<string, { opt: Omit<AbOption, 'next' | 'perDay' | 'every' | 'live' | 'liveAt'>; best: number; times: Map<number, number>; rides: number[]; patterns: Map<number, number> }>();
 
   schedule.patterns.forEach((p, pi) => {
     const b = box[p.shape];
@@ -207,7 +209,8 @@ export function busesAtoB(
     const every = gaps.length >= 2 ? Math.round(gaps[gaps.length >> 1]) : undefined;
     const r = g.rides.sort((x, y) => x - y);
     const rideMin = Math.max(1, Math.round(r[r.length >> 1] ?? g.opt.rideM / 300));
-    out.push({ ...g.opt, rideMin, next, perDay: all.length, every, live: liveOnTheWay(g.opt, from, opts.routes, opts.live) });
+    const live = liveOnTheWay(g.opt, from, opts.routes, opts.live);
+    out.push({ ...g.opt, rideMin, next, perDay: all.length, every, live, liveAt: liveArrival(live, from, opts.routes) });
   }
   const soonest = (o: AbOption) => o.next[0] ?? Infinity;
   return out.sort(
@@ -252,6 +255,19 @@ function liveOnTheWay(opt: { code: string; name: string }, from: AbEnd, routes?:
     const at = snap(path, b);
     return a.off <= BOARD_M && at.off <= 150 && at.along <= a.along + 50;
   });
+}
+
+/** When the first of these live buses is expected at A (Unix s); undefined when the feed gives no arrival for any. */
+export function liveArrival(live: LiveBus[], from: AbEnd, routes?: LiveRoutes): number | undefined {
+  let soonest: number | undefined;
+  for (const b of live) {
+    const path = routes?.path(b);
+    if (!path) continue;
+    const at = from.points.reduce((best, p) => (snap(path, p).off < snap(path, best).off ? p : best), from.points[0]);
+    const a = arrivalNear(b, path, at)?.at;
+    if (a !== undefined && (soonest === undefined || a < soonest)) soonest = a;
+  }
+  return soonest;
 }
 
 /** A place and the stop points that share its name nearby (both sides of the road), as one end. */

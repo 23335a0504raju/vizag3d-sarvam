@@ -21,6 +21,10 @@ export interface LiveBus {
   speed?: number;
   /** When the bus reported this position (Unix seconds). */
   seen: number;
+  /** How late it runs against its timetable (s); absent when the feed gives no arrivals or the trip has not begun. */
+  late?: number;
+  /** Expected arrivals at the stops still ahead: stop_sequence, Unix seconds, and so on (see api/live.js). */
+  eta?: number[];
 }
 
 /** Positions older than this are not shown (s). */
@@ -43,14 +47,14 @@ export interface LivePath {
   lat: Float64Array;
   /** Metres from the start to each point. */
   along: Float64Array;
-  stops: { name: string; lon: number; lat: number; along: number }[];
+  stops: { name: string; lon: number; lat: number; along: number; seq?: number }[];
 }
 
 export class LiveRoutes {
   private readonly cache = new Map<number, LivePath>();
 
   constructor(
-    private readonly doc: { routes: Record<string, [string, string, string, string?]>; trips: Record<string, number>; paths: [number[], [number, string][]][] },
+    private readonly doc: { routes: Record<string, [string, string, string, string?]>; trips: Record<string, number>; paths: [number[], [number, string, number?][]][] },
   ) {}
 
   /**
@@ -143,7 +147,7 @@ export class LiveRoutes {
       made.lat[k] = y / 1e5;
       if (k) made.along[k] = made.along[k - 1] + Math.hypot((made.lon[k] - made.lon[k - 1]) * M_LON, (made.lat[k] - made.lat[k - 1]) * M_LAT);
     }
-    made.stops = marks.map(([k, name]) => ({ name, lon: made.lon[k], lat: made.lat[k], along: made.along[k] }));
+    made.stops = marks.map(([k, name, seq]) => ({ name, seq, lon: made.lon[k], lat: made.lat[k], along: made.along[k] }));
     out = made;
     this.cache.set(i, out);
     return out;
@@ -199,6 +203,50 @@ export function pointOn(path: LivePath, metres: number): { lon: number; lat: num
 export function nextStop(b: LiveBus, path: LivePath): string | undefined {
   const at = snap(path, b);
   return at.off > 80 ? undefined : path.stops.find((s) => s.along > at.along + 30)?.name;
+}
+
+/** A stop ahead of a live bus and when it is expected there (Unix s). */
+export interface Arrival {
+  name: string;
+  along: number;
+  at: number;
+}
+
+/**
+ * The stops ahead of a bus with the time expected at each: its timetable plus how late it runs now. Estimates: good to
+ * a few minutes for the next stops, looser further on. Stops the bus is past by its own position are left out.
+ */
+export function arrivals(b: LiveBus, path: LivePath, now = Date.now()): Arrival[] {
+  if (!b.eta?.length || ageSeconds(b, now) > STALE_S) return [];
+  const here = snap(path, b);
+  if (here.off > 150) return [];
+  const at = new Map<number, number>();
+  for (let i = 0; i < b.eta.length; i += 2) at.set(b.eta[i], b.eta[i + 1]);
+  const out: Arrival[] = [];
+  for (const s of path.stops) {
+    const t = s.seq === undefined ? undefined : at.get(s.seq);
+    // A time a little past is a bus held up just short of the stop: due now.
+    if (t !== undefined && s.along > here.along + 30) out.push({ name: s.name, along: s.along, at: Math.max(t, now / 1000) });
+  }
+  return out;
+}
+
+/** When a bus is expected where its path passes nearest a point: at the first stop there or after, within `metres` on. */
+export function arrivalNear(b: LiveBus, path: LivePath, p: { lon: number; lat: number }, metres = 600): Arrival | undefined {
+  const there = snap(path, p);
+  let best: Arrival | undefined;
+  for (const a of arrivals(b, path)) if (Math.abs(a.along - there.along) <= Math.min(metres, best ? Math.abs(best.along - there.along) - 1 : metres)) best = a;
+  return best;
+}
+
+/** "16:20" in Vizag, for an expected arrival. */
+export const arrivalClock = (at: number) => new Date(at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/** "about 12 min late", "on time": under 3 minutes is on time; nothing when the feed does not say. */
+export function lateText(b: LiveBus): string | undefined {
+  if (b.late === undefined) return undefined;
+  const min = Math.round(b.late / 60);
+  return min >= 3 ? `about ${min} min late` : min <= -3 ? `about ${-min} min early` : 'on time';
 }
 
 let routes: Promise<LiveRoutes> | undefined;

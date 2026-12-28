@@ -11,12 +11,12 @@ import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
-import { askedLanguage, halfWritten, ownScript } from './guideText';
+import { askedLanguage, englishWords, halfWritten, ownScript } from './guideText';
 import { chatTurn, type NarrationLang } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
 import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
-import { loadLiveRoutes } from './liveBuses';
+import { arrivalClock, loadLiveRoutes } from './liveBuses';
 import { busKey, describe, forModel, liveNow, liveNumbers, liveUnavailable, type LiveNow, type LiveSeen } from './guideLive';
 import { abPath, busesAtoB, endAt, type AbEnd, type AbOption } from './abBuses';
 
@@ -274,6 +274,7 @@ const describeAb = (o: AbOption) => ({
   next_at_board_about: (o.next[0] < 1440 ? o.next.filter((m) => m < 1440) : o.next).map((m) => (m >= 1440 ? `${formatClock(m - 1440)} tomorrow` : formatClock(m))),
   ...(o.every ? { every_min_about: o.every } : {}),
   ...(o.live.length ? { live_on_the_way: o.live.length } : {}),
+  ...(o.liveAt ? { live_bus_expected_at_board_about: arrivalClock(o.liveAt) } : {}),
 });
 
 /** "18:30", "6:30 pm", "6 pm" -> minutes after midnight; undefined when absent or unreadable. */
@@ -1019,7 +1020,7 @@ const TOOLS: Record<string, Tool> = {
           : {}),
         live_buses_found: list.length,
         buses: shown.map(forModel),
-        note: off ? `${off} The routes are from APSRTC's route data.` : 'Unofficial live GPS, positions a few seconds to minutes old; no arrival times are predicted.',
+        note: off ? `${off} The routes are from APSRTC's route data.` : 'Unofficial live GPS, positions a few seconds to minutes old. Expected times are estimates (the timetable plus how late the bus runs now): say "about".',
       };
     },
   },
@@ -1047,7 +1048,7 @@ function liveNote(): string {
   const { liveStatus } = useCityStore.getState();
   if (liveStatus.state === 'offline' || liveStatus.state === 'error')
     return 'Live bus GPS is not available right now: never say a bus is live, tracked or running late; if asked, say live tracking is offline and give the published timetable.';
-  return 'Bus times from plan_bus_trip are the published timetable. Live positions come only from live_buses and from show_bus_route (live_now): say a bus is live only when they return it, give where it is (area, next stop) as they say, and never predict an arrival time.';
+  return 'Bus times from plan_bus_trip are the published timetable. Live positions come only from live_buses and from show_bus_route (live_now): say a bus is live only when they return it, give where it is (area, next stop) as they say. Give a live arrival time or how late a bus runs only when a tool returned it, and say "about"; never work one out yourself.';
 }
 
 function systemPrompt(lang: keyof typeof LANG_NAMES): string {
@@ -1070,6 +1071,7 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'To hear a landmark\'s story read aloud (listen, narrate, read it out, "కథ వినిపించు", "कहानी सुनाओ"), call read_story, not landmark_info.',
     'For a greeting, thanks or "what can you do", call about_guide and nothing else.',
     'To change the app itself (the light or time of day, the tour, street level, the Control Room, Discover, buses on or off, map layers, reset the view, zoom, my location, opening the directions panel, closing panels), call control_app and then say in one short sentence what changed.',
+    'Women, girls and transgender persons of Andhra Pradesh travel free on City Ordinary and Metro Express buses with an original photo ID that shows it (the Stree Shakti scheme); mention it only when asked about fares, tickets or free travel. You have no other fares: say so.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     useCityStore.getState().me
       ? 'The user has shared their location (the blue dot). For "near me", "from here" or "to here", pass "my location" as the place to the tools; for "where am I", call where_am_i.'
@@ -1131,11 +1133,11 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
         history[history.length - 1] = { role: 'assistant', content: NOT_FOUND[lang] };
         return { history: history.filter((m) => m.role !== 'system'), answer: NOT_FOUND[lang], cards };
       }
-      const half = lang === 'en-IN' ? undefined : halfWritten(answer);
+      const half = lang === 'en-IN' ? undefined : halfWritten(answer) ?? englishWords(answer);
       if (half && !respelled) {
         respelled = true;
         history.pop();
-        history.push({ role: 'system', content: `"${half}" is half in English letters. Give the same answer again with every name wholly in ${LANG_NAMES[lang]} letters.` });
+        history.push({ role: 'system', content: `"${half}" is in English letters. Give the same answer again with every word and name wholly in ${LANG_NAMES[lang]} letters; only bus numbers and short forms in capitals stay as they are.` });
         continue;
       }
       // Bus answers with three buses and all their times ran to half a minute of speech; the panel lists them.

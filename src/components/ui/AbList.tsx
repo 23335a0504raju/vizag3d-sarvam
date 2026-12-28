@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BUS_TYPE_COLORS } from '../../geo/busColors';
-import { abPath, busesAtoB, type AbEnd, type AbOption } from '../../services/abBuses';
+import { liveArrival, abPath, busesAtoB, type AbEnd, type AbOption } from '../../services/abBuses';
 import { formatClock, type BusPath, type BusSchedule } from '../../services/buses';
 import { walkMinutes } from '../../services/planner';
-import { loadLiveRoutes, type LiveRoutes } from '../../services/liveBuses';
+import { arrivalClock, loadLiveRoutes, type LiveRoutes } from '../../services/liveBuses';
 import { loadMappedBuses, type MappedBuses } from '../../services/osmBuses';
 import { useCityStore } from '../../store/useCityStore';
 import { scrollWithin, useIsPhone } from './PhoneSheet';
@@ -61,6 +61,12 @@ export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onB
     // Every five minutes of bus time is often enough for "next" times.
     [extra, schedule, from, to, slot, live.length], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // Expected arrivals move with every GPS reading; the list itself keeps its order.
+  const due = useMemo(() => {
+    const now = new Map(live.map((b) => [b.id, b]));
+    return new Map(options?.map((o) => [o, liveArrival(o.live.flatMap((b) => now.get(b.id) ?? []), from, extra.routes)]));
+  }, [options, live, from, extra.routes]);
 
   const path = useCityStore((s) => s.busPath);
   const picked = path?.span ? path.key : null;
@@ -134,7 +140,7 @@ export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onB
           return (
             <li key={key}>
               {first && direct.length > 0 && <p className="mt-2 mb-1 text-[11px] font-semibold text-ink/65">Get off nearby, then walk</p>}
-              <Row o={o} schedule={schedule} minute={minute} on={on} onPick={() => pick(o)} onWhole={onPath ? () => useCityStore.getState().selectBusRoute(o.route) : undefined} />
+              <Row o={o} due={due.get(o)} schedule={schedule} minute={minute} on={on} onPick={() => pick(o)} onWhole={onPath ? () => useCityStore.getState().selectBusRoute(o.route) : undefined} />
             </li>
           );
         })}
@@ -153,7 +159,7 @@ export function AbList({ schedule, from, to, minute, onPicked, bare, onPath, onB
   );
 }
 
-function Row({ o, schedule, minute, on, onPick, onWhole }: { o: AbOption; schedule: BusSchedule; minute: number; on: boolean; onPick: () => void; onWhole?: () => void }) {
+function Row({ o, due, schedule, minute, on, onPick, onWhole }: { o: AbOption; due?: number; schedule: BusSchedule; minute: number; on: boolean; onPick: () => void; onWhole?: () => void }) {
   const r = schedule.routes[o.route];
   const color = BUS_TYPE_COLORS[r.type];
   const trip = doorToDoor(o, minute);
@@ -175,6 +181,7 @@ function Row({ o, schedule, minute, on, onPick, onWhole }: { o: AbOption; schedu
               ≈ {trip.total} min door to door · arrive {formatClock(trip.arrive)}
             </span>
           )}
+          {due !== undefined && <span className="block text-[11px] font-semibold text-[#166534] tabular-nums">● Live bus at {o.board} about {arrivalClock(due)}</span>}
         </span>
         <span className="flex-none text-right font-mono text-[12px] leading-tight tabular-nums">
           {boardAt !== undefined ? (

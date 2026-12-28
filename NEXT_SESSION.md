@@ -11,6 +11,7 @@ https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: this prompt,
 "Session 2026-12-28", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
+- My sister's phone: iQOO, a new model (if I read "iq" right).
 - My sister's bug: the phone lagged and the map did not show properly. Worked on 2026-12-28 (see that
   session). After the fix, on her phone: [is it better; which phone]
 - My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
@@ -108,6 +109,15 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   landmark tap 9.8 -> 14.3 fps, pan 19 -> 24, pan again 26 -> 30, orbit 27 -> 33; buses on unchanged (13 -> 12). The
   computer drifted a lot that evening (the same old build panned at 5, 9 and 19 fps). `ab.sh <dirA> <dirB>` compares two
   builds; `restlook.mjs <url> <name>` shows the picture at rest. The rest of the cost is JavaScript in Cesium's frame.
+- **Live buses checked and extended.** The feed was live again: 173 buses in the map, every one on a known trip, typical
+  position 48 s old and 8 m from its own route (88 % within 100 m), none moving impossibly fast. Our timetable is the newest
+  published (feed 202611111411: same 6,459 trips). Added from the same source: TripUpdates (api/live.js `arrivals`, fields
+  `late` and `eta` by stop_sequence; `arrivals`, `arrivalNear`, `lateText` in liveBuses.ts; `liveArrival` in abBuses.ts),
+  shown in LiveBusCard, LiveList, AbList and the guide; the Stree Shakti line in RouteSheet and the guide.
+  `build_live_routes.py` now writes each stop's stop_sequence. The guide asks again when a Telugu or Hindi answer holds
+  whole English words (`englishWords`). Tests: `live-eta.mjs desktop|phone [ask]`.
+  Looked at and not used: other Vizag bus apps on GitHub (same reclaim.city source), Neo2308/apsrtc-gtfs (December 2025, has
+  fares, older; no licence seen), no official APSRTC API found, no published city fare table found.
 - Final check on the live site after that push: all demo steps work; DEMO_SCRIPT.md's numbers still hold. Run demo-live.mjs `listen` alone:
   four at once fill the connection and the story starts late. Tests go faster side by side: audit in halves, battery in 4 parts (ids).
 - dir.mjs: `landmark` on a phone fails after `search` (the folded sheet hides the From box the script types in); run it alone.

@@ -28,6 +28,9 @@ export function askedLanguage(text: string): GuideLang {
 /** A word begun in Telugu or Hindi letters and ended in English ones ("జిetha"); bus numbers with an ending ("28Aకి") are fine. */
 export const halfWritten = (answer: string): string | undefined => answer.match(/[\u0900-\u0d7f]+[a-z]{3,}|[a-z]{3,}[\u0900-\u0d7f]+/)?.[0];
 
+/** Whole English words in a Telugu or Hindi answer ("New Gajuwaka", "bus"): capitals alone (RTC, GPS, 28A) are read out fine. */
+export const englishWords = (answer: string): string | undefined => answer.match(/(?<![A-Za-z0-9])[A-Za-z][a-z]{2,}(?:[ .]+[A-Za-z][a-z]+)*/)?.[0];
+
 /**
  * Letters of another Indian script inside a Telugu or Hindi answer, put in the answer's own: a Hindi reply came back
  * with Bengali letters in a place name. India's scripts share one layout in Unicode (128 places apart), so each stray

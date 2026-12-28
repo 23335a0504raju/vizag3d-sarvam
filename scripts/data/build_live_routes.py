@@ -9,7 +9,7 @@ Output:
   routes: {route id: [APSRTC code, name, service description, public number or ""]}
 Public numbers come from vizag-route-numbers.json (OpenStreetMap wiki, CC BY-SA 2.0), matched on city routes.
   trips:  {trip id: index into paths}
-  paths:  [[[dx, dy, ...] 1e-5 degrees from the previous point, [[point index, stop name], ...]], ...]
+  paths:  [[[dx, dy, ...] 1e-5 degrees from the previous point, [[point index, stop name, stop_sequence], ...]], ...]
 Paths and stops are cut to the study area. The paths are the feed's own, not snapped to roads.
 """
 import collections
@@ -103,7 +103,7 @@ def main(feed, out):
     calls = collections.defaultdict(list)
     for r in rows('stop_times.txt'):
         calls[r['trip_id']].append((int(r['stop_sequence']), r['stop_id']))
-    calls = {t: [s for _, s in sorted(c)] for t, c in calls.items() if any(s in local for _, s in c)}
+    calls = {t: sorted(c) for t, c in calls.items() if any(s in local for _, s in c)}
 
     trips = {r['trip_id']: r for r in rows('trips.txt') if r['trip_id'] in calls}
     shape_ids = {r['shape_id'] for r in trips.values()}
@@ -132,12 +132,12 @@ def main(feed, out):
                 flat += [q[0] - last[0], q[1] - last[1]]
                 last = q
             marks, at = [], 0
-            for s in calls[trip_id]:
+            for seq, s in calls[trip_id]:
                 (lon, lat), name = stops[s]
                 if not inside((lon, lat), 0):
                     continue
                 at = min(range(at, len(line)), key=lambda i: math.hypot((line[i][0] - lon) * MX, (line[i][1] - lat) * MY))
-                marks.append([at, name])
+                marks.append([at, name, seq])
             seen[key] = len(paths)
             paths.append([flat, marks])
         trip_path[trip_id] = seen[key]
@@ -146,7 +146,7 @@ def main(feed, out):
     fmb = json.loads(Path(__file__).with_name('vizag-route-numbers-findmybus.json').read_text(encoding='utf-8'))['routes']
     route_stops = collections.defaultdict(set)
     for trip_id, i in trip_path.items():
-        route_stops[trips[trip_id]['route_id']].update(name for _, name in paths[i][1])
+        route_stops[trips[trip_id]['route_id']].update(m[1] for m in paths[i][1])
     for route_id, r in routes.items():
         r.append(fmb.get(route_id) or (public_number(r[1], route_stops[route_id], table) if r[2].startswith('City') else ''))
     named = sorted({(r[3], r[0], r[1]) for r in routes.values() if r[3]})

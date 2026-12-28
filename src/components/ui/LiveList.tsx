@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ageSeconds, ageText, loadLiveRoutes, type LiveRoutes } from '../../services/liveBuses';
+import { ageSeconds, ageText, lateText, loadLiveRoutes, type LiveRoutes } from '../../services/liveBuses';
 import { useCityStore } from '../../store/useCityStore';
 
 /** The buses reporting GPS inside the map right now, by route number or name. Picking one flies to it. */
@@ -33,7 +33,10 @@ export function LiveList() {
           <li key={r.b.id}>
             <button type="button" onClick={() => useCityStore.getState().focusLive(r.b.id)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] max-md:min-h-10 hover:bg-ink/[0.06]">
               <b className="w-[44px] flex-none font-mono text-[11px] font-semibold text-[#166534]">{r.number}</b>
-              <span className="min-w-0 flex-1 truncate">{r.name}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate">{r.name}</span>
+                {lateText(r.b) && <span className={`block text-[10.5px] ${r.b.late! >= 180 ? 'text-[#9a3412]' : 'text-ink/65'}`}>{lateText(r.b)}</span>}
+              </span>
               <span className="flex-none font-mono text-[10.5px] text-ink/65">{ageText(ageSeconds(r.b)).replace(' ago', '')}</span>
             </button>
           </li>

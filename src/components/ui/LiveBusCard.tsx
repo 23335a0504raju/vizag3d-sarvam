@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { loadBuses, type BusSchedule } from '../../services/buses';
-import { ageSeconds, ageText, liveRoute, loadLiveRoutes, nextStop, type LiveRoutes } from '../../services/liveBuses';
+import { ageSeconds, ageText, arrivalClock, arrivals, lateText, liveRoute, loadLiveRoutes, nextStop, type LiveRoutes } from '../../services/liveBuses';
 import { loadTimetable, type Timetable } from '../../services/timetable';
 import { liveCardAnchor } from '../../store/labelAnchor';
 import { useCityStore } from '../../store/useCityStore';
@@ -28,6 +28,8 @@ export function LiveBusCard() {
   const info = bus && (routes?.info(bus) ?? { number: bus.code, code: bus.code, name: '', type: '' });
   const path = bus && routes?.path(bus);
   const next = bus && path ? nextStop(bus, path) : undefined;
+  const ahead = bus && path ? arrivals(bus, path).slice(0, 3) : [];
+  const late = bus && lateText(bus);
   const city = bus && info && data ? liveRoute(bus, info.code, data.schedule, data.timetable) : undefined;
 
   return (
@@ -40,7 +42,19 @@ export function LiveBusCard() {
           </div>
           <b className="mt-1 block text-[13.5px] leading-snug font-semibold text-ink">{info.name || 'Route not named'}</b>
           {info.type && <span className="block text-[11.5px]">{info.type} · APSRTC code {info.code}{info.number === info.code && ' (no public number known)'}</span>}
-          {next && <span className="block">Next stop: {next}</span>}
+          {late && <span className={`block font-semibold ${bus.late! >= 180 ? 'text-[#9a3412]' : 'text-[#166534]'}`}>{late === 'on time' ? 'Running on time' : `Running ${late}`}</span>}
+          {ahead.length > 0 ? (
+            <ul aria-label="Next stops, expected times" className="my-0.5">
+              {ahead.map((a) => (
+                <li key={a.along} className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{a.name}</span>
+                  <span className="flex-none font-mono text-[11.5px] text-ink tabular-nums">≈ {arrivalClock(a.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            next && <span className="block">Next stop: {next}</span>
+          )}
           <span className="block">
             {(bus.speed ?? 0) < 1 ? 'Stopped at its last report, ' : 'Last GPS report '}
             {ageText(ageSeconds(bus))}
