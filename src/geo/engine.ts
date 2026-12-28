@@ -168,6 +168,9 @@ export class GeoEngine {
     });
     // Cap very dense screens at 2x device pixels: past that the cost grows with no visible gain.
     if (!this.lowPower && window.devicePixelRatio > 2) this.widget.resolutionScale = 2 / window.devicePixelRatio;
+    // Fewer pixels than the screen has are smoothed as they are scaled up: Cesium asks for hard blocks, which made names
+    // and buildings jagged on a phone.
+    if (this.lowPower) this.widget.canvas.style.imageRendering = 'auto';
     // Phones: CSS pixels looked soft on 3x screens, so render at up to 1.5x, and fall back if that is slow.
     if (this.lowPower && window.devicePixelRatio > 1) this.sharpenIfFast();
     if (this.lowPower) this.restWhenIdle();
@@ -573,6 +576,7 @@ export class GeoEngine {
    * instead (2.25x the pixels) and watch the frames drawn while the camera moves, 16 at a time: each time their median
    * is over 30 ms (under about 33 fps) take the next step down, to 0.85x and coarser ground at the last. Only moving
    * frames count: the surf redraws a still view 15-20 times a second, which read as a slow phone at every beach.
+   * The lower steps are for moving only: a view at rest is always drawn at the first, so the map is never left blurred.
    */
   private sharpenIfFast() {
     const { scene } = this.widget;
@@ -590,8 +594,8 @@ export class GeoEngine {
     const setRough = (on: boolean) => {
       if (this.widget.isDestroyed() || rough === on) return;
       rough = on;
-      this.widget.resolutionScale = steps[step] * (on ? 0.8 : 1);
-      scene.globe.maximumScreenSpaceError = (step === steps.length - 1 ? 4 : 3) * (on ? 1.5 : 1);
+      this.widget.resolutionScale = on ? steps[step] * 0.8 : steps[0];
+      scene.globe.maximumScreenSpaceError = on ? (step === steps.length - 1 ? 6 : 4.5) : 3;
       if (this.buildings) this.buildings.maximumScreenSpaceError = on ? 40 : 24;
       scene.requestRender();
     };

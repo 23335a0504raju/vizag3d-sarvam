@@ -1,6 +1,7 @@
 import { Credit, Event, GeographicTilingScheme, ImageryLayer, Rectangle, type ImageryProvider } from 'cesium';
 import type { LocalDem } from '../../services/elevation/localDem';
 import { coastLattice, paintBeaches, paintBunker, paintSea } from './beachPaint';
+import { slowFrames, viewMoving } from '../frameCost';
 import { loadLanduse, type LanduseIndex, type Poly } from './landuse';
 import { COVER_CREDIT, loadCover, type CoverIndex } from './cover';
 import { loadRoads, ROAD_BRIDGE, ROAD_ONEWAY, ROAD_ZEBRA, type Road, type RoadsIndex } from './roadsData';
@@ -191,17 +192,27 @@ const TINT_MAX = TINT_LUT.length / 3 - 1;
  * Tiles are painted on the main thread (a few ms to a few tens of ms each). Cesium asks for many at once when
  * the view changes, and painting them all inside one frame stalled zooming. Instead each request joins a queue
  * that is worked through between frames, PAINT_BUDGET_MS at a time, newest first (the tiles for where the
- * camera is now, rather than where it was a moment ago).
+ * camera is now, rather than where it was a moment ago). On a phone that draws slowly, one tile and then a pause while
+ * the view moves: the coarser ground already there stays up, and the finger gets the frames.
  */
 const PAINT_BUDGET_MS = 8;
+const PAINT_PAUSE_MS = 120;
 const paintJobs: (() => void)[] = [];
 let paintPending = false;
 const paintChannel = new MessageChannel();
 paintChannel.port1.onmessage = () => {
   paintPending = false;
   const start = performance.now();
-  while (paintJobs.length && performance.now() - start < PAINT_BUDGET_MS) paintJobs.pop()!();
-  if (paintJobs.length) schedulePaint();
+  const gently = slowFrames() && viewMoving();
+  do paintJobs.pop()?.();
+  while (!gently && paintJobs.length && performance.now() - start < PAINT_BUDGET_MS);
+  if (!paintJobs.length) return;
+  if (!gently) return schedulePaint();
+  paintPending = true;
+  window.setTimeout(() => {
+    paintPending = false;
+    schedulePaint();
+  }, PAINT_PAUSE_MS);
 };
 function schedulePaint() {
   if (paintPending) return;

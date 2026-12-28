@@ -11,7 +11,8 @@ https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: this prompt,
 "Session 2026-12-28", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
-- Bug my sister found: [what she tapped and what went wrong]
+- My sister's bug: the phone lagged and the map did not show properly. Worked on 2026-12-28 (see that
+  session). After the fix, on her phone: [is it better; which phone]
 - My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
 - Rail buttons that misbehave for me: [which, and what happens]
 
@@ -38,7 +39,8 @@ FILES TO KNOW
 - scripts/data/split_pads.py: makes buildings-pads-large.json; run it after build_pads.py.
 
 WHAT TO DO, IN ORDER
-1. Reproduce and fix my sister's bug on a 390x844 phone, then any rail buttons I named.
+1. If my sister's phone is still not right after the 2026-12-28 fix, go on from there (landmark taps
+   and turning buses on are the slowest moments left), then any rail buttons I named.
 2. If my phone still lags: landmark taps first, then the city's download size (terrain core.bin
    1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is measured faster and looks the same.
 3. After any change: recheck the demo steps on the live site, and README and DEMO_SCRIPT.md if
@@ -97,6 +99,15 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   Test: `stallsarvam.mjs <dir> <port> desktop|phone [case,...]` on a production build, own mock server, no credit used:
   9 cases (hangs once, mid-answer, for good, New conversation, voice, mic, trip, directions Listen). Run `mic` alone.
 - Same day, after it: battery 31/31 (slowest answer 5 s), audit and rail check clean.
+- **My sister's bug: phone lag, and the map not shown properly.** Once a phone was judged slow, the map stayed at 0.85x
+  CSS pixels for good, scaled up as hard blocks (Cesium sets `image-rendering: pixelated`): jagged names and buildings even
+  at rest. Now the lower steps are for moving only (`sharpenIfFast`), a view at rest is drawn at 1.5x, and scaling is
+  smooth. Speed: ground tiles are painted one at a time with pauses while the view moves on a slow phone
+  (`drawnMap.ts`, `viewMoving` in frameCost.ts); the 437 tree cells are grouped (`scripts/data/group_trees.py`, run it
+  after `build_trees.py`; `trees.mjs`: same tiles drawn). Emulated phone (4x slower CPU), old -> new back to back:
+  landmark tap 9.8 -> 14.3 fps, pan 19 -> 24, pan again 26 -> 30, orbit 27 -> 33; buses on unchanged (13 -> 12). The
+  computer drifted a lot that evening (the same old build panned at 5, 9 and 19 fps). `ab.sh <dirA> <dirB>` compares two
+  builds; `restlook.mjs <url> <name>` shows the picture at rest. The rest of the cost is JavaScript in Cesium's frame.
 - Final check on the live site after that push: all demo steps work; DEMO_SCRIPT.md's numbers still hold. Run demo-live.mjs `listen` alone:
   four at once fill the connection and the story starts late. Tests go faster side by side: audit in halves, battery in 4 parts (ids).
 - dir.mjs: `landmark` on a phone fails after `search` (the folded sheet hides the From box the script types in); run it alone.
