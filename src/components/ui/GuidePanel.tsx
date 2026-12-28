@@ -4,7 +4,7 @@ import { loadBuses, type BusSchedule } from '../../services/buses';
 import { askGuide, replyLanguage, type ChatMessage, type GuideCard } from '../../services/guide';
 import type { LiveSeen } from '../../services/guideLive';
 import { ageText } from '../../services/liveBuses';
-import { chunkText, SarvamError, sayUrl, speak } from '../../services/sarvam';
+import { chunkText, SarvamError, SAY_STALL_S, sayUrl, speak } from '../../services/sarvam';
 import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
@@ -51,7 +51,7 @@ function useVoice() {
       // Pieces under the stream route's 900 characters (a Telugu piece of 600 is ~5 kB of URL).
       for (const part of chunkText(text, 600)) {
         // Streamed: the voice starts while Bulbul is still speaking the rest.
-        clip.current = playClip(sayUrl(part, lang));
+        clip.current = playClip(sayUrl(part, lang), SAY_STALL_S);
         let end = await clip.current.done;
         if (mine !== run.current || end === 'stopped') return;
         if (end === 'error') {

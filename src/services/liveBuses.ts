@@ -237,6 +237,9 @@ export async function fetchLive(signal?: AbortSignal): Promise<{ buses: LiveBus[
   return out;
 }
 
+/** The server gives its source 20 s; past this the call itself has stalled. */
+const LIVE_LIMIT_MS = 22_000;
+
 /**
  * Positions for a single answer (the guide): a reading under `freshMs` old is used as it is; otherwise asked again,
  * once more if that fails (the feed's source can take 20 s and time out, and the next ask often finds the server's
@@ -245,10 +248,10 @@ export async function fetchLive(signal?: AbortSignal): Promise<{ buses: LiveBus[
 export async function liveReading(freshMs = 25_000): Promise<{ buses: LiveBus[]; status: LiveStatus }> {
   if (lastGood && Date.now() - lastGood.at < freshMs) return lastGood;
   try {
-    return await fetchLive();
+    return await fetchLive(AbortSignal.timeout(LIVE_LIMIT_MS));
   } catch (e) {
     try {
-      return await fetchLive();
+      return await fetchLive(AbortSignal.timeout(LIVE_LIMIT_MS));
     } catch {
       if (lastGood && Date.now() - lastGood.at < STALE_S * 1000) return lastGood;
       throw e;

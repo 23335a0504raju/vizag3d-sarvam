@@ -10,6 +10,7 @@ import { landmarkName } from '../data/landmarkNames';
 import type { Landmark, LonLat } from '../types';
 import { formatClock, loadBuses, metresBetween, type BusSchedule } from './buses';
 import { plan, pointEndpoint, walkMinutes, type Journey } from './planner';
+import { chatTurn } from './sarvam';
 import { loadTimetable, type Timetable } from './timetable';
 
 export type Hop =
@@ -93,14 +94,8 @@ function parse(text: string): ModelPlan | undefined {
 }
 
 async function ask(content: string, signal?: AbortSignal): Promise<ModelPlan | undefined> {
-  const res = await fetch('/api/sarvam/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content }], tools: [], max_tokens: 1800 }),
-    signal,
-  });
-  if (!res.ok) return undefined;
-  const body = (await res.json()) as { message?: { content?: string | null } };
+  // Sent once: makeTripPlan asks again when no usable plan came back, and has its own plan after that.
+  const body = await chatTurn<{ message?: { content?: string | null } }>({ messages: [{ role: 'user', content }], tools: [], max_tokens: 1800 }, signal, 25_000, 1);
   return parse(body.message?.content ?? '');
 }
 

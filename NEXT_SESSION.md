@@ -87,7 +87,14 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
 - **A stalled download no longer leaves the guide thinking for good** (seen live: no answer in 45 s; even the favicon took
   19 s then). Bus, place, timetable, narration and landmark-model files use `fetchData` (`utils/fetchWithTimeout.ts`: 5 s
   without a byte, then again, 4 times). `stall.mjs` hangs the first request of each: guide answers in 11.5 s, Listen in 5 s.
-  Calls to `/api/sarvam` still have no retry.
+- **Calls to `/api/sarvam` have a time limit and one retry** (`askServer` in `utils/fetchWithTimeout.ts`; limits in `LIMIT`,
+  services/sarvam.ts: guide 12 s, speech-to-text 20 s, translate 15 s, live narration 40 s, transliterate 6 s; trip plan
+  25 s, asked again by makeTripPlan). After that: "The guide is taking too long to answer. Please try again." A streamed
+  voice silent for 7 s (`playClip(url, stallS)`) is fetched whole, once. The guide's live-bus reading stops at 22 s a try.
+  Test: `stallsarvam.mjs <dir> <port> desktop|phone [case,...]` on a production build, own mock server, no credit used:
+  9 cases (hangs once, mid-answer, for good, New conversation, voice, mic, trip, directions Listen). Run `mic` alone.
+- Same day, after it: battery 31/31 (slowest answer 5 s), audit and rail check clean.
+- dir.mjs: `landmark` on a phone fails after `search` (the folded sheet hides the From box the script types in); run it alone.
 - The "Drag to orbit" hint showed through the Directions panel's title: it now goes for good once a panel opens.
 - DEMO_SCRIPT.md retimed from measured speaking times; new order: Telugu bus by voice, "bus back?", Hindi walk, night.
 - Battery: 29/31, the two failures were the test's own patterns (fixed), then both passed. Tests can now run in halves.

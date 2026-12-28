@@ -12,7 +12,7 @@ import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
 import { askedLanguage, halfWritten, ownScript } from './guideText';
-import { SarvamError, type NarrationLang } from './sarvam';
+import { chatTurn, type NarrationLang } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
 import { makeTripPlan, planForModel, type TripPlan } from './tripPlan';
@@ -1080,27 +1080,8 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     .join(' ');
 }
 
-async function chat(messages: ChatMessage[], mustUseTool: boolean, signal?: AbortSignal): Promise<{ message: ChatMessage }> {
-  const res = await fetch('/api/sarvam/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, tools: TOOL_LIST, tool_choice: mustUseTool ? 'required' : 'auto' }),
-    signal,
-  }).catch((e) => {
-    if (signal?.aborted) throw e;
-    throw new SarvamError('Could not reach the guide. Check the connection.', 0);
-  });
-  if (!res.ok) {
-    let msg = `Guide error (${res.status}).`;
-    try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg;
-    } catch {
-      /* not JSON */
-    }
-    throw new SarvamError(msg, res.status);
-  }
-  return res.json();
-}
+const chat = (messages: ChatMessage[], mustUseTool: boolean, signal?: AbortSignal) =>
+  chatTurn<{ message: ChatMessage }>({ messages, tools: TOOL_LIST, tool_choice: mustUseTool ? 'required' : 'auto' }, signal);
 
 /** Keep the conversation inside the proxy's limits: the system prompt plus the most recent turns. */
 function trim(history: ChatMessage[]): ChatMessage[] {

@@ -1,5 +1,5 @@
 import type { Landmark } from '../types';
-import { fetchData } from '../utils/fetchWithTimeout';
+import { askServer, fetchData, NoAnswerError } from '../utils/fetchWithTimeout';
 
 /**
  * Sarvam AI, through the server proxy in api/sarvam.js (the key never reaches the browser):
@@ -25,16 +25,20 @@ export class SarvamError extends Error {
   }
 }
 
-async function call(path: string, init: RequestInit): Promise<Response> {
+/** Longest wait for a whole answer (ms), several times the usual one; then the call is sent once more. */
+const LIMIT = { chat: 12_000, translate: 15_000, tts: 40_000, ttsFast: 20_000, stt: 20_000, translit: 6_000 };
+
+async function call(path: string, init: RequestInit, limitMs: number, attempts = 2, what = 'voice service'): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/${path}`, { method: 'POST', ...init });
+    res = await askServer(`${BASE}/${path}`, { method: 'POST', ...init }, limitMs, attempts);
   } catch (e) {
     if (init.signal?.aborted) throw e;
-    throw new SarvamError('Could not reach the voice service. Check the connection.', 0);
+    if (e instanceof NoAnswerError) throw new SarvamError(`The ${what} is taking too long to answer. Please try again.`, 0);
+    throw new SarvamError(`Could not reach the ${what}. Check the connection.`, 0);
   }
   if (!res.ok) {
-    let message = `Voice service error (${res.status}).`;
+    let message = `The ${what} had an error (${res.status}).`;
     try {
       message = ((await res.json()) as { error?: string }).error ?? message;
     } catch {
@@ -45,22 +49,31 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   return res;
 }
 
-const postJson = (path: string, body: unknown, signal?: AbortSignal) =>
-  call(path, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+const postJson = (path: string, body: unknown, signal: AbortSignal | undefined, limitMs: number, attempts?: number, what?: string) =>
+  call(path, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }, limitMs, attempts, what);
+
+/** One turn of Sarvam 105B. A long answer (a trip plan) needs a longer `limitMs`. */
+export async function chatTurn<T>(body: unknown, signal?: AbortSignal, limitMs = LIMIT.chat, attempts = 2): Promise<T> {
+  return (await postJson('chat', body, signal, limitMs, attempts, 'guide')).json() as Promise<T>;
+}
 
 export async function translate(text: string, to: Exclude<NarrationLang, 'en-IN'>, signal?: AbortSignal): Promise<string> {
-  const res = await postJson('translate', { text, to }, signal);
+  const res = await postJson('translate', { text, to }, signal, LIMIT.translate);
   return ((await res.json()) as { text: string }).text;
 }
 
-/** `fast`: Bulbul v4 Flash, about twice as quick to answer, for the guide's live replies (see api/sarvam.js). */
+/** `fast`: Bulbul v4 Flash, about twice as quick to answer, for the guide's live replies (see api/sarvam.js). It is used
+ *  after the streamed voice failed or stalled, so it is itself the second try and is sent once. */
 export async function speak(text: string, lang: NarrationLang, signal?: AbortSignal, fast = false): Promise<Blob> {
-  const res = await postJson('tts', fast ? { text, lang, fast } : { text, lang }, signal);
+  const res = await postJson('tts', fast ? { text, lang, fast } : { text, lang }, signal, fast ? LIMIT.ttsFast : LIMIT.tts, fast ? 1 : 2);
   return res.blob();
 }
 
 /** A streamed reply for an <audio src> (GET, see api/sarvam.js "say"): it starts playing ~0.3 s after the request. */
 export const sayUrl = (text: string, lang: NarrationLang) => `${BASE}?path=say&lang=${lang}&text=${encodeURIComponent(text)}`;
+
+/** Seconds of silence after which a streamed reply is given up and fetched whole (see playClip). */
+export const SAY_STALL_S = 7;
 
 /** Indic-script text (Telugu, Devanagari, …), which the English place index can't match until it is spelled in Roman. */
 export const hasIndicScript = (text: string) => /[\u0900-\u0DFF]/.test(text);
@@ -70,7 +83,7 @@ const latinCache = new Map<string, Promise<string>>();
 export function toLatin(text: string, signal?: AbortSignal): Promise<string> {
   const hit = latinCache.get(text);
   if (hit) return hit;
-  const job = postJson('translit', { text }, signal).then(async (r) => ((await r.json()) as { text: string }).text.trim());
+  const job = postJson('translit', { text }, signal, LIMIT.translit).then(async (r) => ((await r.json()) as { text: string }).text.trim());
   latinCache.set(text, job);
   job.catch(() => latinCache.delete(text));
   return job;
@@ -91,7 +104,7 @@ export async function transcribe(audio: Blob, keyterms: string[], signal?: Abort
   if (keyterms.length) params.set('keyterms', JSON.stringify(keyterms.slice(0, 50)));
   if (spokenOnly) params.set('only', 'transcribe');
   const qs = params.size ? `?${params}` : '';
-  const res = await call(`stt${qs}`, { headers: { 'Content-Type': audio.type.split(';')[0] || 'audio/webm' }, body: audio, signal });
+  const res = await call(`stt${qs}`, { headers: { 'Content-Type': audio.type.split(';')[0] || 'audio/webm' }, body: audio, signal }, LIMIT.stt);
   return (await res.json()) as Heard;
 }
 

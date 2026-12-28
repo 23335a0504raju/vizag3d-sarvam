@@ -34,6 +34,8 @@ The directions tool is offered to the model only when routing is configured (`OR
 
 How the guide stays honest: its first step on every question must be a tool call (answering from memory, it invented landmark facts in testing), bus numbers and times come only from the planner, and its replies say the timetable is published, not live. Every number in a reply must come from a tool result, the question or the clock ([`groundedNumbers.ts`](src/services/groundedNumbers.ts): digits in Latin, Telugu and Devanagari, number words as a backstop); a reply with any other number is asked for once more, then replaced by "I couldn't get that information" in the user's language. Before this, a Telugu answer gave "15 km, 20 minutes" after the map service failed.
 
+When Sarvam or the connection stalls, nothing waits without end: every call has a time limit (12 s for a guide turn) and one retry, then a plain message asks to try again; a voice stream that stays silent for 7 s is fetched as a whole clip instead ([`fetchWithTimeout.ts`](src/utils/fetchWithTimeout.ts), [`sarvam.ts`](src/services/sarvam.ts)).
+
 Set `SARVAM_API_KEY` in `.env.local` (development) or in Vercel's Environment Variables (production). Without it, the map works as before and the voice buttons say voice is off.
 
 > The earlier hand-built miniature (React Three Fiber) is archived in [`_legacy-miniature/`](_legacy-miniature/README.md). It is not compiled or bundled.
@@ -88,7 +90,7 @@ For a quick look without an account, `VITE_CESIUM_ALLOW_EVAL_TOKEN=true` uses Ce
    - The proxy forwards only directions and place search inside the Vizag area.
    - It enforces daily caps (`ORS_DAILY_LIMIT_DIRECTIONS`, `ORS_DAILY_LIMIT_GEOCODE`) and a per-minute limit.
    - It logs each request with the day's count.
-3. **Production:** the proxy above exists only in `npm run dev`. Deploy [`deploy/ors-proxy.worker.js`](deploy/ors-proxy.worker.js), a Cloudflare Worker with the same allow-list, area check, CORS origin lock and daily caps (setup steps are in the file), and set `VITE_ORS_BASE_URL=https://<your-worker>/` before `npm run build`.
+3. **Production:** on Vercel, [`api/ors.js`](api/ors.js) does the same job (see *Deploying on Vercel*). On any other static host, deploy [`deploy/ors-proxy.worker.js`](deploy/ors-proxy.worker.js), a Cloudflare Worker with the same allow-list, area check, CORS origin lock and daily caps (setup steps are in the file), and set `VITE_ORS_BASE_URL=https://<your-worker>/` before `npm run build`.
    - `VITE_ORS_API_KEY` also works, but it puts the key in the browser, where anyone can copy it and spend the quota. Use it only for private demos.
 
 ### Scripts

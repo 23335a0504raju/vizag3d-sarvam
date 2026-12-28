@@ -74,17 +74,23 @@ if (typeof document !== 'undefined') {
   for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, onGesture, { capture: true, passive: true });
 }
 
-/** Plays a clip (a URL or object URL) on the shared element, stopping whatever was playing. */
-export function playClip(url: string): Clip {
+/**
+ * Plays a clip (a URL or object URL) on the shared element, stopping whatever was playing. `stallS`: for a voice streamed
+ * from the server, end with 'error' when nothing has been heard for that many seconds (a request that never answers
+ * fires no event of its own). Seconds are counted by a timer, so a phone that slept does not count as a stall.
+ */
+export function playClip(url: string, stallS?: number): Clip {
   current?.finish('stopped');
   const a = element();
   const id = ++nextId;
   let settle!: (end: ClipEnd) => void;
   const done = new Promise<ClipEnd>((resolve) => (settle = resolve));
   let over = false;
+  let watch = 0;
   const finish = (end: ClipEnd) => {
     if (over) return;
     over = true;
+    window.clearInterval(watch);
     if (current?.id === id) {
       current = null;
       a.onended = a.onerror = null;
@@ -96,6 +102,15 @@ export function playClip(url: string): Clip {
   a.onended = () => finish('ended');
   a.onerror = () => finish('error');
   a.src = url;
+  if (stallS) {
+    let heard = 0;
+    let still = 0;
+    watch = window.setInterval(() => {
+      if (a.currentTime !== heard || a.paused) still = 0;
+      else if (++still >= stallS) finish('error');
+      heard = a.currentTime;
+    }, 1000);
+  }
   a.play().catch((e: unknown) => finish(e instanceof DOMException && e.name === 'NotAllowedError' ? 'refused' : 'error'));
   return {
     done,

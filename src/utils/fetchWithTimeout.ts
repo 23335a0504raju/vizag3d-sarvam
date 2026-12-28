@@ -35,5 +35,42 @@ export async function fetchWithTimeout(url: string, stallMs = 12_000, attempts =
   throw last;
 }
 
+/** A call that got no complete answer in time, on any of its tries. */
+export class NoAnswerError extends Error {}
+
+/**
+ * fetch() for a call to a server (the guide, the voice): the whole answer, body included, must arrive within `limitMs`,
+ * or the call is dropped and sent again, `attempts` times in all. A lost connection is also tried again; an answer
+ * with an error status is returned as it is. Throws NoAnswerError when time ran out on the last try, and the abort at
+ * once when the caller's own `signal` ends it.
+ */
+export async function askServer(url: string, init: RequestInit, limitMs: number, attempts = 2): Promise<Response> {
+  const outer = init.signal;
+  let last: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    outer?.throwIfAborted();
+    const ctl = new AbortController();
+    const cancel = () => ctl.abort(outer?.reason);
+    outer?.addEventListener('abort', cancel);
+    let late = false;
+    const timer = window.setTimeout(() => {
+      late = true;
+      ctl.abort();
+    }, limitMs);
+    try {
+      const res = await fetch(url, { ...init, signal: ctl.signal });
+      const body = await res.blob();
+      return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+    } catch (e) {
+      if (outer?.aborted) throw e;
+      last = late ? new NoAnswerError(`no answer in ${limitMs} ms: ${url}`) : e;
+    } finally {
+      window.clearTimeout(timer);
+      outer?.removeEventListener('abort', cancel);
+    }
+  }
+  throw last;
+}
+
 /** The same for the small files loaded when first needed (buses, places, narration list): 5 s without a byte is a stall. */
 export const fetchData = (url: string) => fetchWithTimeout(url, 5_000, 4);

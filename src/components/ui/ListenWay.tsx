@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NARRATION_LANGS, SarvamError, sayUrl, speak, type NarrationLang } from '../../services/sarvam';
+import { NARRATION_LANGS, SarvamError, SAY_STALL_S, sayUrl, speak, type NarrationLang } from '../../services/sarvam';
 import { inLanguage } from '../../services/spokenWay';
 import { playClip, unlockAudio, type Clip } from '../../services/voicePlayer';
 
@@ -50,7 +50,7 @@ export function ListenWay({ text, compact }: { text: string; compact?: boolean }
       if (mine !== run.current) return;
       setShown(words);
       setStatus('playing');
-      clip.current = playClip(sayUrl(words, lang));
+      clip.current = playClip(sayUrl(words, lang), SAY_STALL_S);
       let end = await clip.current.done;
       if (mine !== run.current) return;
       if (end === 'error') {
