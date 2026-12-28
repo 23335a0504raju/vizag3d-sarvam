@@ -6,28 +6,53 @@ Updated 2026-12-28 evening (Sarvam hackathon, Dec 25-30; see "Page first, then t
 
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
-Year-End Hackathon (Dec 25-30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
-https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: this prompt,
-"Session 2026-12-28", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
+Year-End Hackathon (ends Dec 30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-28", "Rules to
+keep", "GitHub", "How to test", "Test notes". Then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
-- My sister's phone: iQOO, a new model (if I read "iq" right).
-- My sister's bug: the phone lagged and the map did not show properly. Worked on 2026-12-28 (see that
-  session). After the fix, on her phone: [is it better; which phone]
-- My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
-- Rail buttons that misbehave for me: [which, and what happens]
+- My sister's phone: [iQOO, which model]. After reloading, is the map clear and smooth: [yes / no,
+  and what they were doing when it lagged]
+- My phone: [model; is the map smooth; did a voice question work on it]
+- Side buttons that misbehave: [which, and what happens / none]
+- Submission form: [its fields and the exact deadline]
 
-WHERE IT STANDS (2026-12-28 evening; everything is pushed and live)
-- Stack: Vite, React 19, TypeScript, CesiumJS 1.148, Zustand, Tailwind v4. Sarvam 105B guide with
-  tool calling, through the proxy api/sarvam.js. Vercel deploys on every push.
-- Every demo step works on the live site, and DEMO_SCRIPT.md's numbers hold. The voice step was
-  tested with a synthetic voice through a simulated microphone.
-- Done that day: stalled Sarvam calls get a time limit, one retry and a clear message (410656a);
-  stalled small data files retry; shorter bus answers; guide battery 31/31; UI audit and rail check
-  clean; README and demo script checked.
-- Not checked: a real phone (speed, iPhone Safari), the voices by a Telugu or Hindi speaker.
-- I still have to rehearse and record the video, check Sarvam credit, and submit before the Dec 30
-  deadline (the form's fields and exact time are not in these notes).
+WHERE IT STANDS (2026-12-28 evening; everything is pushed and live, last code commit 89b7023)
+- Every demo step was run on the live site on 2026-12-28. The guide and walk steps were rerun after
+  the last code change; the voice and Listen steps were last run before the phone and live bus changes.
+- Fixed that day: Sarvam calls that stall (time limit, one retry, clear message); the blocky map on
+  slow phones (sharp again at rest, smoother while moving); English words in Telugu/Hindi answers.
+- Added: how late each live bus runs and when it should reach the next stops and my stop (bus card,
+  Live list, A to B list, guide), and the Stree Shakti free travel line.
+- Live buses checked: all on known trips, usually 8 m from their route. 182 arrival predictions, up to
+  9 minutes ahead, were all within 5 minutes. The feed (reclaim.city) is unofficial and can stop.
+- Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
+- Slowest moments left on an emulated slow phone: landmark taps and turning buses on.
+
+DO, IN ORDER
+1. If my sister's phone or mine still has a problem, reproduce it at 390x844 and fix it.
+2. Fix any side button I named.
+3. Rerun the voice and Listen demo steps on the live site (Listen alone). Check that the live bus feed
+   is up and that "NAD to RTC Complex" shows the green "Live bus at NAD about ..." line.
+4. Add that live arrival step to DEMO_SCRIPT.md as an optional step, with what to do if the feed is down.
+5. Help me submit: draft the form text from README.md, true facts only, and list what I must do.
+No new features unless I ask.
+
+HOW TO WORK
+- Work through these without waiting for my approval. For each: build, test desktop 1440x900 and phone
+  390x844, run the UI audit and rail check, commit, push, check the live site, report briefly.
+- Nothing that works may break: guide, directions, Listen, tour, street level, buses, live arrivals,
+  shared links, hiding/showing the bottom landmark names.
+- Keep a speed change only if it is measured faster, back to back in both orders, and looks the same.
+- Push only from 23335a0504raju: switch, verify, `git push hackathon main`, switch back to
+  rajuspotmies. If the switch fails, do not push.
+- Never touch my dev server on 5173. Never read, print or commit .env.local. Use Sarvam sparingly.
+  No Google Maps Platform, no scraping, licensed data only. Do not spawn agents unless I ask.
+- Test server: VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock (stopped
+  now). Scripts are in .data-work/test-scripts; run slow ones in parts side by side, 4 at most.
+```
+
+## Test notes
 
 FILES TO KNOW
 - src/utils/fetchWithTimeout.ts: fetchData (downloads that stall), askServer (server calls: limit and
@@ -38,28 +63,6 @@ FILES TO KNOW
   for its fonts), prefetch.ts (early downloads with retry).
 - src/components/sections/BelowTheMap.tsx: lower page, loaded when scrolled near.
 - scripts/data/split_pads.py: makes buildings-pads-large.json; run it after build_pads.py.
-
-WHAT TO DO, IN ORDER
-1. If my sister's phone is still not right after the 2026-12-28 fix, go on from there (landmark taps
-   and turning buses on are the slowest moments left), then any rail buttons I named.
-2. If my phone still lags: landmark taps first, then the city's download size (terrain core.bin
-   1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is measured faster and looks the same.
-3. After any change: recheck the demo steps on the live site, and README and DEMO_SCRIPT.md if
-   something they describe changed.
-4. Help me with the submission if I ask (form text, video notes).
-No new features unless I ask. If I gave no answers above and asked for nothing else, ask me for them.
-
-HOW TO WORK
-- Work continuously, one piece after another, without waiting for my approval. For each piece:
-  build, test on desktop 1440x900 and a 390x844 phone, fix every bug found, rerun the UI audit and
-  rail check, commit, push, check the live site, then report briefly with before/after numbers.
-- Nothing that works today may break: guide, directions, Listen, tour, street level, buses, shared
-  links, and hiding/showing the bottom landmark names.
-- Push only from the 23335a0504raju account: switch, verify, `git push hackathon main`, switch back
-  to rajuspotmies. Never push while rajuspotmies is active; if the switch fails, do not push.
-- Never touch my dev server on 5173. Never read, print or commit .env.local.
-- No Google Maps Platform, no scraping; licensed data only, with visible attribution. Run Python
-  with `python -I`. Use the real Sarvam guide sparingly. Do not spawn agents unless I ask.
 
 TESTING (scripts in .data-work/test-scripts, git-ignored)
 - Test server: VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock (restart
@@ -82,7 +85,8 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   attribute, not a function name).
 - Puppeteer request interception can lose a worker file and leave the ground black. That is the
   test, not the app.
-```
+- Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
+  phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
 
 ## Session 2026-12-28: demo rehearsed on the live site
 
