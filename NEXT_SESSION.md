@@ -1,35 +1,35 @@
 # Handoff: next session
 
-Updated 2026-12-28 afternoon (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-28 evening (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
 Year-End Hackathon (Dec 25-30, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
-https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Page first, then the map",
-"Session 2026-12-27", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: this prompt,
+"Session 2026-12-28", "Rules to keep", "GitHub", "How to test"; then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
 - Bug my sister found: [what she tapped and what went wrong]
 - My phone: [model; is the map smooth now; was the voice test on the phone or the computer]
 - Rail buttons that misbehave for me: [which, and what happens]
 
-WHERE IT STANDS (2026-12-28 afternoon; everything is pushed. Read "Session 2026-12-28" too)
+WHERE IT STANDS (2026-12-28 evening; everything is pushed and live)
 - Stack: Vite, React 19, TypeScript, CesiumJS 1.148, Zustand, Tailwind v4. Sarvam 105B guide with
   tool calling, through the proxy api/sarvam.js. Vercel deploys on every push.
-- Pushed that day: 5b59bd0 (phone lag), 58b4dd7 (guide fixes and a 31-question test), 3bcb53d
-  (page first), b864c66 (background shaders, ground before buildings), f677540 (smoother while
-  moving, loading hang fixed), c170bd5 (patient worker download), then notes only.
-- 58b4dd7 vs now, production builds. Emulated phone (4x slower CPU, slow 4G): buttons tappable
-  40.0 -> 3.5 s, city 40.0 -> 28.3 s, load freezes 9.0 -> 4.6 s, pan 14 -> 18 fps, buses on 8 -> 17,
-  landmark tap 7 -> 9. Desktop: buttons 6.8 -> 0.9 s, city 6.8 -> 3.9 s.
-- Live site from my computer: city in 7-13 s, once 26 s when the connection stalled.
-- The guide answered my voice through a real microphone.
-- Not checked on a real phone by you: speed, iPhone Safari. No Telugu/Hindi speaker has judged the
-  voices yet. The guide question battery passed on 2026-12-28 (31 questions).
+- Every demo step works on the live site, and DEMO_SCRIPT.md's numbers hold. The voice step was
+  tested with a synthetic voice through a simulated microphone.
+- Done that day: stalled Sarvam calls get a time limit, one retry and a clear message (410656a);
+  stalled small data files retry; shorter bus answers; guide battery 31/31; UI audit and rail check
+  clean; README and demo script checked.
+- Not checked: a real phone (speed, iPhone Safari), the voices by a Telugu or Hindi speaker.
+- I still have to rehearse and record the video, check Sarvam credit, and submit before the Dec 30
+  deadline (the form's fields and exact time are not in these notes).
 
-NEW FILES TO KNOW
+FILES TO KNOW
+- src/utils/fetchWithTimeout.ts: fetchData (downloads that stall), askServer (server calls: limit and
+  one retry). Limits per Sarvam call: LIMIT in src/services/sarvam.ts.
 - src/geo/shaderWarmup.ts: patches Cesium's DrawCommand.execute so shaders compile in the
   background. Trap: every finished shader must be collected, or loading waits 25 s.
 - src/utils/: breathe.ts (long jobs in slices), device.ts (lowPower), fonts.ts (map waits up to 4 s
@@ -39,12 +39,12 @@ NEW FILES TO KNOW
 
 WHAT TO DO, IN ORDER
 1. Reproduce and fix my sister's bug on a 390x844 phone, then any rail buttons I named.
-2. If my phone still lags: landmark taps are the choppiest moment, then the city's download size on
-   slow 4G (terrain core.bin 1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is
-   faster and looks the same.
-3. Done 2026-12-28: guide battery, demo script retimed and every step checked on the live site. I still
-   have to rehearse and record it.
-4. Before Dec 30: a final check of README, demo script and live site for the submission.
+2. If my phone still lags: landmark taps first, then the city's download size (terrain core.bin
+   1.3 MB, Cesium 1.1 MB, roads 0.45 MB). Keep a change only if it is measured faster and looks the same.
+3. After any change: recheck the demo steps on the live site, and README and DEMO_SCRIPT.md if
+   something they describe changed.
+4. Help me with the submission if I ask (form text, video notes).
+No new features unless I ask. If I gave no answers above and asked for nothing else, ask me for them.
 
 HOW TO WORK
 - Work continuously, one piece after another, without waiting for my approval. For each piece:
@@ -61,17 +61,20 @@ HOW TO WORK
 TESTING (scripts in .data-work/test-scripts, git-ignored)
 - Test server: VITE_CESIUM_ION_TOKEN=" " npx vite --port 5195 --strictPort --bypass-lock (restart
   it after editing the store). All test servers from last time are stopped.
+- Run slow scripts in parts side by side, 4 browsers at most.
 - UI: audit2.mjs desk|phone 1/2 and 2/2 (halves side by side), rail.mjs desk|phone, dir.mjs desktop|phone, leaveat.mjs, stopname.mjs,
   early.mjs desktop|phone (things opened before the map is ready).
 - Known and fine: the audit's phone flag "world / A" (Cesium logo), and rail.mjs printing
   "Escape leaves Cinematic tour -> true".
-- Guide: battery.mjs battery.json desktop|phone [ids]; live-guide.mjs for the live site.
+- Guide: battery.mjs battery.json desktop|phone [ids] (31 questions, 4 parts; keep te-return after
+  te-gaj-rk and hi-return after hi-gaj-rk); live-guide.mjs for the live site.
 - Speed: vite build to a scratch folder, `serve.mjs <dir> <port>`, then
   `perf-prod.mjs <url> phone|desktop out.json`. This computer's speed drifts up to 2x, so only
   compare two builds back to back. Look: same.mjs <oldUrl> <newUrl>.
 - Loading hangs: `ground5.mjs <url> <rounds>` on a local build must say "slow 0". On the live site
   use livenet.mjs <url> <rounds>, because ground5's 14 s limit is too short for real downloads.
-- Demo on the live site: demo-live.mjs voice|guide|walk|listen. Stalled small downloads: stall.mjs <dir> <port>.
+- Demo on the live site: demo-live.mjs voice|guide|walk|listen (listen alone). Stalls, on a production
+  build: stall.mjs <dir> <port> (downloads), stallsarvam.mjs <dir> <port> desktop|phone [cases] (no credit used).
 - After a push: `live-check.mjs <text>`, where the text survives minifying (a file name or
   attribute, not a function name).
 - Puppeteer request interception can lose a worker file and leave the ground black. That is the
