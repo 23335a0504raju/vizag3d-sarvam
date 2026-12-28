@@ -46,6 +46,7 @@ import { MyLocationLayer } from './myLocationLayer';
 import { MapLabels } from './mapLabels';
 import { RoadsLayer } from './roadsLayer';
 import { RouteLayer } from './routeLayer';
+import { TripLayer } from './tripLayer';
 import { GroyneLayer } from './groyneLayer';
 import { SurfLayer } from './surfLayer';
 import { TreesLayer } from './treesLayer';
@@ -69,6 +70,10 @@ const PLACE_CARD_PX = 260;
 const DIR_HALF_SHARE = 0.58;
 const dirShare = (st: { dirSheet: string; directions: { open: boolean } }) =>
   st.directions.open && st.dirSheet === 'half' && !window.matchMedia('(min-width: 768px)').matches ? DIR_HALF_SHARE : undefined;
+
+/** The trip day on the map: while its panel is open and no other route, tour or street view has the map. */
+const tripShown = (s: State) =>
+  s.tripOpen && s.isExploring && !s.busPath && s.mappedRoute === null && !s.directions.open && !s.tour && !s.street ? s.tripRoute : null;
 
 /**
  * Rejects if `work` takes longer than `ms`. Cesium's own requests (the Natural Earth backdrop's tilemapresource.xml)
@@ -109,6 +114,7 @@ export class GeoEngine {
   private maxGlobe = 0;
   private readonly routeLayer: RouteLayer;
   private readonly placeMarker: PlaceMarker;
+  private readonly trip: TripLayer;
   private readonly myLocation: MyLocationLayer;
   private readonly mapLabels: MapLabels;
   private readonly lowPower: boolean;
@@ -224,6 +230,8 @@ export class GeoEngine {
       hover: (id) => useCityStore.getState().setHoveredLandmark(id),
       select: (id) => useCityStore.getState().selectLandmark(id),
     });
+    // After the landmarks, so its numbered pins are drawn over theirs.
+    this.trip = new TripLayer(this.widget, (lon, lat) => this.heightAt(lon, lat));
     // Area, road and place names; they keep clear of the landmarks' pins.
     this.mapLabels = new MapLabels(this.widget, (lon, lat) => this.heightAt(lon, lat), () =>
       LANDMARKS.map((l) => Cartesian3.fromDegrees(l.location.lon, l.location.lat, this.landmarks.heightOf(l.id))),
@@ -870,7 +878,8 @@ export class GeoEngine {
 
   private applyCamera(req: CameraRequest, st: State, instant: boolean) {
     // A card covers part of the map; without one, the guide's panel may (its tools move the map while it is open).
-    const cover = (card: boolean) => (card ? true : st.guideOpen ? ('guide' as const) : false);
+    // The trip plan stands on the left, with or without one of those on the right.
+    const cover = (card: boolean) => (st.tripOpen ? (card || st.guideOpen ? ('trip+right' as const) : ('trip' as const)) : card ? true : st.guideOpen ? ('guide' as const) : false);
     if (req.kind === 'landmark') {
       const l = getLandmark(req.id);
       if (!l) return;
@@ -890,7 +899,9 @@ export class GeoEngine {
       const mid = req.points[Math.floor(req.points.length / 2)];
       // Several places the guide named: the last one's card runs along the bottom, so they are framed above it.
       const placeCard = st.place !== null && st.alsoPlaces.length > 0;
-      this.camera.flyToFit(req.points, this.heightAt(mid.lon, mid.lat), { panel: st.tripOpen ? 'trip' : cover(false), minRange: 1500, ...(placeCard && { bottomPx: PLACE_CARD_PX }) });
+      // A day of the trip plan: in what its panel and the guide leave free of the map.
+      if (st.tripOpen && !placeCard) this.camera.frameRoute(req.points, this.heightAt(mid.lon, mid.lat), false, { endPins: true, trip: true, rightFree: !selectSlotTaken(st) });
+      else this.camera.flyToFit(req.points, this.heightAt(mid.lon, mid.lat), { panel: cover(false), minRange: 1500, ...(placeCard && { bottomPx: PLACE_CARD_PX }) });
     } else if (req.kind === 'route') {
       const route = st.routing.route;
       if (!route) return;
@@ -913,13 +924,16 @@ export class GeoEngine {
       s.isExploring !== prev.isExploring ||
       s.categoryFilter !== prev.categoryFilter ||
       s.selectedLandmarkId !== prev.selectedLandmarkId ||
-      s.hoveredLandmarkId !== prev.hoveredLandmarkId
+      s.hoveredLandmarkId !== prev.hoveredLandmarkId ||
+      tripShown(s) !== tripShown(prev)
     ) {
+      const trip = tripShown(s);
       this.landmarks.update({
         isExploring: s.isExploring,
         filter: s.categoryFilter,
         selectedId: s.selectedLandmarkId,
         hoveredId: s.hoveredLandmarkId,
+        trip: trip && new Set(trip.stops.map((x) => x.id)),
       });
     }
     if (!prev) {
@@ -967,6 +981,8 @@ export class GeoEngine {
     }
     if (s.me !== prev.me) this.myLocation.show(s.me);
     if (s.place !== prev.place || s.alsoPlaces !== prev.alsoPlaces) this.placeMarker.show(s.place ? [...s.alsoPlaces, s.place] : []);
+    if (tripShown(s) !== tripShown(prev)) this.trip.show(tripShown(s), s.selectedLandmarkId);
+    else if (s.selectedLandmarkId !== prev.selectedLandmarkId) this.trip.select(s.selectedLandmarkId);
     if (s.abEnds !== prev.abEnds || s.busPath !== prev.busPath) this.showEnds(s.abEnds, s.busPath);
     if (this.initialised && (s.busesOn !== prev.busesOn || s.busOffset !== prev.busOffset || s.busSpeed !== prev.busSpeed || s.busRoute !== prev.busRoute || s.busTrip !== prev.busTrip || s.busPath !== prev.busPath || s.busStop !== prev.busStop || s.busFollow !== prev.busFollow || (s.retry !== prev.retry && s.busesOn))) {
       this.syncBuses();
@@ -1010,6 +1026,7 @@ export class GeoEngine {
     this.surf.destroy();
     this.groynes.destroy();
     this.placeMarker.destroy();
+    this.trip.destroy();
     this.myLocation.destroy();
     this.mapLabels.destroy();
     this.camera.destroy();

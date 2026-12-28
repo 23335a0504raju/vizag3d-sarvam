@@ -526,6 +526,8 @@ function SarvamMark() {
 const cardBox = 'mt-2 rounded-[16px] bg-card p-3 shadow-[0_0_0_1px_rgba(11,31,51,0.09),0_4px_12px_-6px_rgba(16,42,72,0.18)]';
 
 function Card({ card, schedule, onMap }: { card: GuideCard; schedule?: BusSchedule; onMap?: () => void }) {
+  /** The trip plan whose panel is open: its card then shows it on the map again. */
+  const planShown = useCityStore((s) => (s.tripOpen ? s.tripPlan?.id : undefined));
   if (card.kind === 'story') {
     return <GuideStory id={card.id} lang={card.lang} once={card} />;
   }
@@ -628,6 +630,7 @@ function Card({ card, schedule, onMap }: { card: GuideCard; schedule?: BusSchedu
         onClick={() => {
           const st = useCityStore.getState();
           st.setTrip(p, true);
+          st.askTripOnMap();
           // On a phone the plan is a sheet of its own; the guide steps aside (its conversation is kept).
           if (!window.matchMedia('(min-width: 768px)').matches) st.setGuideOpen(false);
         }}
@@ -648,7 +651,7 @@ function Card({ card, schedule, onMap }: { card: GuideCard; schedule?: BusSchedu
           ))}
         </span>
         <span className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] bg-primary/[0.08] text-[13px] font-semibold text-primary group-hover:bg-primary/[0.14]">
-          Open the full plan, with buses
+          {planShown === p.id ? 'Show it on the map' : 'Open the full plan, with buses'}
           <ArrowIcon className="h-4 w-4" />
         </span>
       </button>

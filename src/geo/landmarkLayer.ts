@@ -85,6 +85,8 @@ export interface PinState {
   filter: CategoryFilter;
   selectedId: string | null;
   hoveredId: string | null;
+  /** The stops of the trip day on the map, if any: their numbered pins (tripLayer.ts) stand in for these. */
+  trip: ReadonlySet<string> | null;
 }
 
 export class LandmarkLayer {
@@ -95,7 +97,7 @@ export class LandmarkLayer {
   private readonly handler: ScreenSpaceEventHandler;
   private readonly removePostRender: () => void;
   private heights = new Map<string, number>();
-  private state: PinState = { isExploring: false, filter: 'all', selectedId: null, hoveredId: null };
+  private state: PinState = { isExploring: false, filter: 'all', selectedId: null, hoveredId: null, trip: null };
   private pendingMove: Cartesian2 | null = null;
   private moveRaf = 0;
   private readonly scratch = new Cartesian2();
@@ -179,10 +181,12 @@ export class LandmarkLayer {
     this.state = state;
     for (const entry of this.entries.values()) {
       const { landmark, pin, label } = entry;
-      const filteredOut = state.filter !== 'all' && state.filter !== landmark.category;
+      const onTrip = state.trip?.has(landmark.id) ?? false;
+      const filteredOut = state.trip ? !onTrip : state.filter !== 'all' && state.filter !== landmark.category;
       const active = landmark.id === state.selectedId || landmark.id === state.hoveredId;
-      pin.show = state.isExploring;
-      label.show = state.isExploring && !filteredOut;
+      pin.show = state.isExploring && !onTrip;
+      // On a phone a stop's name would cover the numbers beside it: its panel has the names.
+      label.show = state.isExploring && (state.trip ? active || (onTrip && window.innerWidth >= 768) : !filteredOut);
       if (entry.imageKey !== `${landmark.category}:${active}`) entry.imageKey = this.setPinImage(pin, landmark.category, active);
       pin.color = filteredOut ? Color.WHITE.withAlpha(0.28) : Color.WHITE;
       pin.scale = active ? 1.25 : 1;
@@ -219,7 +223,7 @@ export class LandmarkLayer {
     let bestDist = Infinity;
     for (const [id, entry] of this.entries) {
       const { landmark, pin } = entry;
-      if (this.state.filter !== 'all' && this.state.filter !== landmark.category) continue;
+      if (!this.state.trip && this.state.filter !== 'all' && this.state.filter !== landmark.category) continue;
       const world = Cartesian3.fromDegrees(landmark.location.lon, landmark.location.lat, this.heightOf(id), undefined, this.scratchWorld);
       const toPoint = Cartesian3.subtract(world, camera.positionWC, this.scratchDir);
       const range = Cartesian3.magnitude(toPoint);

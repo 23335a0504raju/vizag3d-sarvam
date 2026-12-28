@@ -76,9 +76,11 @@ const SHEET_SHARE = 0.33;
 const GUIDE_SHARE = 0.68;
 
 /** What covers part of the map while flying: a card (landmark, bus) or the guide's panel, or nothing. */
-export type PanelCover = boolean | 'guide' | 'trip';
+export type PanelCover = boolean | 'guide' | 'trip' | 'trip+right';
 /** The trip plan panel on the left on desktop (TripPanel.tsx, plus margins). */
 const TRIP_PX = 480;
+/** A right-hand panel together with the rail of buttons that stands beside it. */
+const GUIDE_RAIL_PX = 510;
 const NAVBAR_PX = 64;
 
 export class CameraController {
@@ -239,7 +241,7 @@ export class CameraController {
    * Flies to show a whole bus route, north up, in the part of the map its panels leave free: between the route
    * list and the route panel on wide screens, above the bottom sheet on phones (the guide's taller one when it is open).
    */
-  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean; directions?: boolean; rightFree?: boolean; bottomShare?: number } = {}) {
+  frameRoute(points: LonLat[], height: number, guide = false, opts: { endLabels?: boolean; endPins?: boolean; directions?: boolean; trip?: boolean; rightFree?: boolean; bottomShare?: number } = {}) {
     const { canvas, camera } = this.widget.scene;
     const frustum = camera.frustum;
     if (!points.length || !(frustum instanceof PerspectiveFrustum) || frustum.fov === undefined) return;
@@ -256,10 +258,10 @@ export class CameraController {
     // Room for an A -> B stretch's end dots and names.
     // On a phone 72 px a side left the route 174 px of a 390 px screen: zoomed far out.
     const label = opts.endPins ? (desktop ? END_PIN_PX : 30) : opts.endLabels ? END_LABEL_PX : 0;
-    const left = (desktop ? (opts.directions ? DIRECTIONS_PX : width >= 1024 ? LIST_PX : 0) : 0) + label;
+    const left = (desktop ? (opts.trip ? TRIP_PX : opts.directions ? DIRECTIONS_PX : width >= 1024 ? LIST_PX : 0) : 0) + label;
     // On a phone the rail of buttons covers the right edge: the route is framed in what is left.
     // Nothing open on the right (directions alone): only the rail of buttons there.
-    const right = (desktop ? (opts.rightFree ? RAIL_PX + 24 : PANEL_PX) : RAIL_PX) + label;
+    const right = (desktop ? (opts.rightFree ? RAIL_PX + 24 : opts.trip ? GUIDE_RAIL_PX : PANEL_PX) : RAIL_PX) + label;
     const top = 90;
     const bottom = desktop ? 130 : tall * (opts.bottomShare ?? (guide ? GUIDE_SHARE : SHEET_SHARE));
     const aspect = width / Math.max(1, tall);
@@ -299,7 +301,9 @@ export class CameraController {
         const hfov = aspect >= 1 ? frustum.fov : 2 * Math.atan(Math.tan(frustum.fov / 2) * aspect);
         const metresPerPx = (2 * view.range * Math.tan(hfov / 2)) / width;
         // A panel on the right moves the target left of centre; the trip panel, on the left, moves it right.
-        if (panel === 'trip') pose.moveLeft((TRIP_PX / 2) * metresPerPx);
+        // With both open it goes to the middle of what is left between them.
+        if (panel === 'trip+right') pose.moveLeft(((TRIP_PX - GUIDE_RAIL_PX) / 2) * metresPerPx);
+        else if (panel === 'trip') pose.moveLeft((TRIP_PX / 2) * metresPerPx);
         else pose.moveRight((PANEL_PX / 2) * metresPerPx);
       }
     }

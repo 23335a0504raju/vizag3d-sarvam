@@ -4,6 +4,7 @@ import { getLandmark } from '../../data/landmarks';
 import { BUS_TYPE_COLORS } from '../../geo/busColors';
 import { formatClock, loadBuses, type BusSchedule } from '../../services/buses';
 import type { TripPlan, TripStop } from '../../services/tripPlan';
+import { tripRoute } from '../../services/tripRoute';
 import { selectSheetOpen, useCityStore } from '../../store/useCityStore';
 import { usePanelFocus } from '../../hooks/usePanelFocus';
 import { JourneySteps } from './GuideJourney';
@@ -31,12 +32,13 @@ export function TripPanel() {
   const plan = useCityStore((s) => s.tripPlan);
   const open = useCityStore((s) => s.tripOpen && s.isExploring);
   const [schedule, setSchedule] = useState<BusSchedule>();
+  const [noBuses, setNoBuses] = useState(false);
   const [day, setDay] = useState(0);
   const panelRef = useRef<HTMLElement>(null);
   usePanelFocus(panelRef, open);
 
   useEffect(() => {
-    if (open) loadBuses().then(setSchedule, () => undefined);
+    if (open) loadBuses().then(setSchedule, () => setNoBuses(true));
   }, [open]);
   // A card opened from search or the map while the plan is up: on a phone it would open under the plan's sheet.
   const sheetOpen = useCityStore(selectSheetOpen);
@@ -63,14 +65,17 @@ export function TripPanel() {
     if (!open) setSize('peek');
   }, [open]);
   const peek = phone && size === 'peek';
-  // Each day shown is framed on the map: where the day starts and its places.
+  // Each day shown is drawn on the map and framed: where it starts, its numbered places and the buses between them.
+  // Asked for again with a button ("Show day 1 on the map", the guide's card), it is drawn afresh.
+  const asked = useCityStore((s) => s.tripAsked);
+  const answered = useRef(asked);
   useEffect(() => {
-    if (!open || !plan) return;
-    const d = plan.days[day];
-    if (!d) return;
-    const points = [plan.start.location, ...d.stops.map((s) => getLandmark(s.landmark)?.location).filter((p) => p !== undefined)];
-    useCityStore.getState().fitPoints(points);
-  }, [open, plan, day]);
+    if (!open || !plan || (!schedule && !noBuses)) return;
+    const route = tripRoute(plan, day, schedule);
+    if (!route) return;
+    useCityStore.getState().showTripRoute(route, asked !== answered.current);
+    answered.current = asked;
+  }, [open, plan, day, schedule, noBuses, asked]);
 
   const close = () => useCityStore.getState().setTrip(plan, false);
   const d = plan?.days[day];
@@ -166,7 +171,10 @@ export function TripPanel() {
               onClick={() => {
                 if (!d) return;
                 toMap();
-                useCityStore.getState().fitPoints([plan.start.location, ...d.stops.map((s) => getLandmark(s.landmark)!.location)]);
+                const st = useCityStore.getState();
+                // Between the plan and the guide a small laptop has hardly any map left: the guide folds away.
+                if (window.innerWidth < 1280) st.setGuideOpen(false);
+                st.askTripOnMap();
               }}
               className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-deep"
             >

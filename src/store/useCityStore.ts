@@ -10,6 +10,7 @@ import { busClock, realClock, setPlayback, type BusPath } from '../services/buse
 import type { LiveBus, LiveStatus } from '../services/liveBuses';
 import type { AbEnd } from '../services/abBuses';
 import type { TripPlan } from '../services/tripPlan';
+import { tripPoints, type TripRoute } from '../services/tripRoute';
 import type { Place, Route, TravelMode } from '../services/types';
 import type { CategoryId, LonLat, TimeOfDay } from '../types';
 
@@ -203,8 +204,13 @@ interface CityState {
   tripPlan: TripPlan | null;
   tripOpen: boolean;
   setTrip: (plan: TripPlan | null, open: boolean) => void;
-  /** Frames several points (the stops of a day). */
-  fitPoints: (points: LonLat[]) => void;
+  /** The day of the plan drawn on the map (geo/tripLayer.ts) while its panel is open. */
+  tripRoute: TripRoute | null;
+  /** Draws a day and frames it. `clear`: asked for with a button, so a card or another route gives way to it. */
+  showTripRoute: (route: TripRoute, clear: boolean) => void;
+  /** Counts the presses of the buttons that ask for the plan on the map (TripPanel.tsx answers them). */
+  tripAsked: number;
+  askTripOnMap: () => void;
   setGuideOpen: (open: boolean) => void;
   viewCentre: LonLat | null;
   toggleDiscover: () => void;
@@ -477,7 +483,17 @@ export const useCityStore = create<CityState>((set, get) => ({
   tripPlan: null,
   tripOpen: false,
   setTrip: (tripPlan, tripOpen) => set({ tripPlan, tripOpen: Boolean(tripPlan) && tripOpen }),
-  fitPoints: (points) => set((s) => ({ isExploring: true, autoRotate: false, cameraRequest: { kind: 'fit', points, key: s.cameraRequest.key + 1 } })),
+  tripRoute: null,
+  showTripRoute: (tripRoute, clear) =>
+    set((s) => ({
+      ...(clear && { ...NO_ROUTE, isDrawerOpen: false, selectedLandmarkId: null, place: null, alsoPlaces: [], abEnds: null, directions: { ...s.directions, open: false } }),
+      tripRoute,
+      isExploring: true,
+      autoRotate: false,
+      cameraRequest: { kind: 'fit', points: tripPoints(tripRoute), key: s.cameraRequest.key + 1 },
+    })),
+  tripAsked: 0,
+  askTripOnMap: () => set((s) => ({ tripAsked: s.tripAsked + 1 })),
   viewCentre: null,
   toggleDiscover: () => set((s) => ({ discoverOpen: !s.discoverOpen })),
   setViewCentre: (viewCentre) => set({ viewCentre }),
