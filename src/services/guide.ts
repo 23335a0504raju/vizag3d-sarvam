@@ -266,8 +266,8 @@ const describeAb = (o: AbOption) => ({
   towards: o.destination,
   board_at: o.board,
   get_off_at: o.alight,
-  ...(o.near ? { walk_after_m: o.walkOut } : {}),
-  ...(o.walkIn > 60 ? { walk_to_board_m: o.walkIn } : {}),
+  ...(o.near ? { walk_after: metresText(o.walkOut) } : {}),
+  ...(o.walkIn > 60 ? { walk_to_board: metresText(o.walkIn) } : {}),
   ride_min: o.rideMin,
   // Tomorrow's times marked: a 3-a-day bus at 15:02 listed 19:40, 08:00, 12:50, and the answer said "next around 12:50".
   // Only today's while there are any: "next at 10:15" was read out at 19:00 for tomorrow's bus.
@@ -411,6 +411,7 @@ const NEARBY: Record<string, string[]> = {
 };
 /** The area find_nearby looks in (west, south, east, north): the place index's box. */
 const NEARBY_BOX = [83.0, 17.5, 83.6, 18.0] as const;
+/** Distances rounded for speech: 1494 m was read out as "1494 metres". */
 const metresText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
 const TOOLS: Record<string, Tool> = {
@@ -490,6 +491,9 @@ const TOOLS: Record<string, Tool> = {
         return { ...describeJourney(j, schedule), ...(l ? { live_bus_coming: `${l.number} is ${forModel(l).towards_your_place}, now ${forModel(l).where_now} (GPS ${forModel(l).reported})` } : {}) };
       };
       const abDirect = ab.filter((o) => !o.near);
+      // Asked in general to mention walks, the model left out 1 km after 111V in two answers of three: said outright here.
+      const lead = ab.length ? forTheModel(ab)[0] : undefined;
+      const firstWalk = lead?.near ? ` You must also say this: bus ${lead.number || lead.code} does not go all the way, there is a ${metresText(lead.walkOut)} walk at the end.` : '';
       return {
         // The stop's own name where one was matched ("Urvasi", not the place index's "Urvasi Theater").
         from: ab.length ? abFrom.label : a.label,
@@ -507,7 +511,7 @@ const TOOLS: Record<string, Tool> = {
                   return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
                 })(),
                 on_the_map: 'The map draws the first of these buses your answer names, so never say which bus is drawn.',
-                note: 'Every timetabled route whose road path passes the start and then the end, the first to arrive first. Name the first bus, then at most one other, not the whole list; mention a walk_after_m walk. Times at the boarding point are about (worked out between timing points). The panel lists them all.',
+                note: `Every timetabled route whose road path passes the start and then the end, the first to arrive first. The panel shows every bus with its times, so speak only two short sentences, 25 words at most in all: the first bus with where to board, its next time (one time only) and the ride in minutes; then the number of one other bus from the list without walk_after (skip this if there is none), nothing more about it. Times at the boarding point are about (worked out between timing points).${firstWalk}`,
               },
             }
           : {}),
@@ -643,9 +647,9 @@ const TOOLS: Record<string, Tool> = {
       return {
         area: area?.name,
         nearest_landmark: landmark.name,
-        landmark_metres: Math.round(metresBetween(landmark.location, me)),
+        landmark_distance: metresText(metresBetween(landmark.location, me)),
         nearest_bus_stop: stop?.name,
-        bus_stop_metres: stop && Math.round(metresBetween(stop, me)),
+        bus_stop_distance: stop && metresText(metresBetween(stop, me)),
         location_accuracy_metres: Math.round(me.accuracy),
         shown_on_map: true,
       };

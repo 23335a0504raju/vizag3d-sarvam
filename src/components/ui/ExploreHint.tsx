@@ -7,11 +7,14 @@ import { ArrowIcon } from './icons';
 export function ExploreHint() {
   const isExploring = useCityStore((s) => s.isExploring);
   const isDrawerOpen = useCityStore((s) => s.isDrawerOpen);
+  // These open where the hint is, or show the visitor already knows the way around: it goes for good.
+  const covered = useCityStore((s) => s.directions.open || s.busesOn || s.discoverOpen || s.control || s.guideOpen);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     if (!isExploring || dismissed) return;
     const dismiss = () => setDismissed(true);
+    if (covered) return dismiss();
     const timer = window.setTimeout(dismiss, 9000);
     const canvas = document.querySelector('#world canvas');
     canvas?.addEventListener('pointerdown', dismiss, { once: true });
@@ -19,9 +22,9 @@ export function ExploreHint() {
       window.clearTimeout(timer);
       canvas?.removeEventListener('pointerdown', dismiss);
     };
-  }, [isExploring, dismissed]);
+  }, [isExploring, dismissed, covered]);
 
-  const visible = isExploring && !dismissed && !isDrawerOpen;
+  const visible = isExploring && !dismissed && !covered && !isDrawerOpen;
   return (
     <div
       aria-hidden={!visible}
