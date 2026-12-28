@@ -148,6 +148,18 @@ export class LocalPlaces {
     return best;
   }
 
+  /** The nearest named place that is not an area (a college, hospital, temple, shop...), within `max` metres. */
+  nearest(p: { lon: number; lat: number }, max = 400): { name: string; kind: string; metres: number } | undefined {
+    const kx = Math.cos((p.lat * Math.PI) / 180);
+    let best: { name: string; kind: string; metres: number } | undefined;
+    for (const e of this.entries) {
+      if (AREA_KINDS.has(e.kind)) continue;
+      const metres = Math.hypot((e.lon - p.lon) * kx, e.lat - p.lat) * 111_320;
+      if (metres <= max && (!best || metres < best.metres)) best = { name: e.name, kind: e.kind, metres };
+    }
+    return best;
+  }
+
   /** Places matching the typed text, best first. Settlements and institutions come before small features. */
   search(text: string, limit = 5): Place[] {
     const q = norm(text);

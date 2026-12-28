@@ -2,7 +2,8 @@ import { getLandmark, LANDMARKS } from '../data/landmarks';
 import { useCityStore, withGuideKept, type DirEnd } from '../store/useCityStore';
 import { resolveEnd, roadEnd } from './dirEnds';
 import type { Landmark, LonLat } from '../types';
-import { inVizag, locateMe } from './myLocation';
+import { loadRoads } from '../geo/sources/roadsData';
+import { askLocation, inVizag } from './myLocation';
 import { busNumber, formatClock, loadBuses, metresBetween, realClock, type BusSchedule, type StopPlace } from './buses';
 import { loadLocalPlaces, sound } from './localPlaces';
 import { hasIndicScript, toLatin } from './translit';
@@ -137,13 +138,34 @@ const notFound = (name: unknown) =>
     ? `${name} is outside Visakhapatnam. This app has only the city's own buses (the APSRTC city timetable) and places in and around Vizag, so it cannot plan that trip. Say so, and suggest a long-distance bus or train from RTC Complex or the Railway Station.`
     : `Could not find ${name} in Visakhapatnam.`;
 
+const MY_PLACE = /^(my (current )?location|me|here|current location|where i am|my place)$/;
+
+/** The named road a point is on: the nearest within 40 m. */
+function roadAt(index: Awaited<ReturnType<typeof loadRoads>>, p: { lon: number; lat: number }): string | undefined {
+  const kx = 111_320 * Math.cos((p.lat * Math.PI) / 180);
+  const ky = 110_650;
+  let best = 40;
+  let name: string | undefined;
+  for (const road of index.roads) {
+    if (!road.name) continue;
+    const c = road.coords;
+    for (let i = 0; i + 3 < c.length; i += 2) {
+      const [ax, ay, bx, by] = [(c[i] - p.lon) * kx, (c[i + 1] - p.lat) * ky, (c[i + 2] - p.lon) * kx, (c[i + 3] - p.lat) * ky];
+      const t = Math.min(1, Math.max(0, -(ax * (bx - ax) + ay * (by - ay)) / Math.max(1e-6, (bx - ax) ** 2 + (by - ay) ** 2)));
+      const d = Math.hypot(ax + (bx - ax) * t, ay + (by - ay) * t);
+      if (d < best) [best, name] = [d, road.name.split(/\s*[,;]\s*/)[0].trim()];
+    }
+  }
+  return name;
+}
+
 export async function resolvePlace(name: string, schedule?: BusSchedule): Promise<Resolved | undefined> {
   // A name passed in Telugu or Hindi letters ("కంచరపాలెం"): looked up in English letters.
   if (hasIndicScript(name)) name = toLatin(name);
   const asked = norm(name);
   if (!asked || OUTSIDE_LOOSE.has(loose(asked))) return undefined;
   // "Near me", "from here": the blue dot, once the person has shown their location on the map.
-  if (/^(my (current )?location|me|here|current location|where i am|my place)$/.test(asked)) {
+  if (MY_PLACE.test(asked)) {
     const me = useCityStore.getState().me;
     if (!me) return undefined;
     const area = await loadLocalPlaces()
@@ -634,25 +656,37 @@ const TOOLS: Record<string, Tool> = {
   },
 
   where_am_i: {
-    description: 'Where the user is now, from the location they shared on the map (the blue dot): the area, the nearest landmark and bus stop. Use for "where am I", "what is near me".',
+    description: 'Finds where the user is now with the device\'s location (the browser asks them to allow it) and shows it on the map: the area, road, nearest known place, landmark and bus stop. Use for "where am I", "locate me", "show my location", "tell me exactly where I am".',
     parameters: { type: 'object', properties: {} },
-    run: async () => {
-      const me = useCityStore.getState().me;
-      if (!me) return failed('The user has not shared their location. Ask them to tap "Show my location" (the target button on the map) and ask again.');
+    run: async (_args, _cards, ctx) => {
+      const me = await askLocation(ctx.signal);
       if (!inVizag(me.lon, me.lat)) return { outside_visakhapatnam: true, note: 'The user is outside Visakhapatnam; this map and its data cover Vizag only.' };
-      const [schedule, places] = await Promise.all([loadBuses().catch(() => undefined), loadLocalPlaces().catch(() => undefined)]);
+      const [schedule, places, roads] = await Promise.all([loadBuses().catch(() => undefined), loadLocalPlaces().catch(() => undefined), loadRoads().catch(() => undefined)]);
       const area = places?.area(me);
+      const place = places?.nearest(me);
       const landmark = [...LANDMARKS].sort((a, b) => metresBetween(a.location, me) - metresBetween(b.location, me))[0];
       const stop = schedule?.places().reduce((best, p) => (metresBetween(p, me) < metresBetween(best, me) ? p : best));
       useCityStore.getState().flyToMe();
+      // A computer without GPS is placed by its network, often a kilometre or more off: no road or shop is named then.
+      if (me.accuracy > 150)
+        return {
+          probably_near: area?.name,
+          possible_error: metresText(me.accuracy),
+          shown_on_map: true,
+          how_to_answer: 'This device gave only a rough position. Say the user is probably in or near that area, that the real spot can be up to possible_error away, and that a phone with GPS on gives the exact place. Name no road, shop or bus stop.',
+        };
       return {
         area: area?.name,
+        road: roads && roadAt(roads, me),
+        nearest_place: place && `${place.name} (${place.kind})`,
+        nearest_place_distance: place && metresText(place.metres),
         nearest_landmark: landmark.name,
         landmark_distance: metresText(metresBetween(landmark.location, me)),
         nearest_bus_stop: stop?.name,
         bus_stop_distance: stop && metresText(metresBetween(stop, me)),
-        location_accuracy_metres: Math.round(me.accuracy),
+        location_accuracy: metresText(me.accuracy),
         shown_on_map: true,
+        how_to_answer: 'Say the area, the road and the nearest place if given, then the nearest bus stop with its distance. The blue dot on the map shows the spot.',
       };
     },
   },
@@ -713,7 +747,7 @@ const TOOLS: Record<string, Tool> = {
       },
       required: ['action'],
     },
-    run: async (args) => {
+    run: async (args, cards, ctx) => {
       const s = useCityStore.getState();
       const on = args.on !== false;
       const action = str(args.action);
@@ -784,8 +818,7 @@ const TOOLS: Record<string, Tool> = {
           s.zoom(action === 'zoom_in' ? 0.6 : 1.6);
           return { done: true };
         case 'my_location':
-          locateMe();
-          return { done: true, note: 'The browser asks the user to allow it; the blue dot shows where they are.' };
+          return TOOLS.where_am_i.run({}, cards, ctx);
         case 'directions': {
           const [from, to] = await Promise.all([str(args.from) ? resolveEnd(str(args.from)) : undefined, str(args.to) ? resolveEnd(str(args.to)) : undefined]);
           const mode = args.mode === 'walk' || args.mode === 'cycle' || args.mode === 'drive' ? args.mode : 'bus';
@@ -1074,8 +1107,9 @@ function systemPrompt(lang: keyof typeof LANG_NAMES): string {
     'Women, girls and transgender persons of Andhra Pradesh travel free on City Ordinary and Metro Express buses with an original photo ID that shows it (the Stree Shakti scheme); mention it only when asked about fares, tickets or free travel. You have no other fares: say so.',
     'The map moves when tools run, so you can say "I have shown it on the map". Timetables are published schedules, not live tracking.',
     useCityStore.getState().me
-      ? 'The user has shared their location (the blue dot). For "near me", "from here" or "to here", pass "my location" as the place to the tools; for "where am I", call where_am_i.'
-      : 'If the user asks "near me", "from here" or "where am I", their location is not shared yet: ask them to tap "Show my location" (the target button on the map), or to name a place.',
+      ? 'The user has shared their location (the blue dot).'
+      : 'The user\'s location is not known yet, but the tools find it themselves: never ask the user to share it or to press a button before you have called the tool, even if you said so earlier.',
+    'For "near me", "from here" or "to here", pass "my location" as the place to the tools. For "where am I", "locate me" or "show my location" (నేను ఎక్కడ ఉన్నాను, मैं कहाँ हूँ), always call where_am_i.',
     liveNote(),
   ]
     .filter(Boolean)
@@ -1162,6 +1196,8 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
       let result: unknown;
       try {
         const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
+        // "Near me", "from here": the device is asked where it is before the tool looks the place up.
+        if (Object.values(args).some((v) => typeof v === 'string' && MY_PLACE.test(norm(v)))) await askLocation(signal);
         result = tool ? await tool.run(args, cards, ctx) : { error: `Unknown tool ${call.function.name}` };
       } catch (e) {
         result = { error: e instanceof Error ? e.message : String(e) };

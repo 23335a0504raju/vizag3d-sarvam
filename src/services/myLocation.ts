@@ -44,6 +44,48 @@ export function locateMe() {
   );
 }
 
+/** A first fix worse than this (m) is given a few seconds to get better: a phone starts from the mobile mast. */
+const GOOD_M = 60;
+const BETTER_MS = 4000;
+/** The browser's own question may stand unanswered: the guide does not wait for it for good. */
+const ASK_MS = 30_000;
+
+/**
+ * Where the person is, for the guide: asks the browser (which asks them, the first time) and waits for the answer.
+ * Rejects with what to tell them when there is none.
+ */
+export async function askLocation(signal?: AbortSignal): Promise<{ lon: number; lat: number; accuracy: number }> {
+  const get = useCityStore.getState;
+  const until = (ok: () => boolean, ms: number) =>
+    new Promise<void>((resolve) => {
+      if (ok() || signal?.aborted) return resolve();
+      const end = () => {
+        window.clearTimeout(timer);
+        off();
+        signal?.removeEventListener('abort', end);
+        resolve();
+      };
+      const timer = window.setTimeout(end, ms);
+      const off = useCityStore.subscribe(() => ok() && end());
+      signal?.addEventListener('abort', end);
+    });
+  if (!get().me) {
+    locateMe();
+    await until(() => get().me !== null || get().meStatus === 'off', ASK_MS);
+    if (get().me) await until(() => !get().me || get().me!.accuracy <= GOOD_M, BETTER_MS);
+  }
+  const me = get().me;
+  if (me) return me;
+  const state = await navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state, () => undefined);
+  throw new Error(
+    state === 'denied'
+      ? 'Location is blocked for this site in the browser. Ask the user to allow location in the browser settings for this site, then ask again.'
+      : state === 'prompt'
+        ? 'The browser is asking the user to allow location and they have not allowed it yet. Ask them to tap Allow, then ask again.'
+        : 'The device could not find its location. Ask the user to turn location on, or try outdoors, then ask again.',
+  );
+}
+
 export function stopLocating() {
   if (watch !== undefined) navigator.geolocation.clearWatch(watch);
   watch = undefined;

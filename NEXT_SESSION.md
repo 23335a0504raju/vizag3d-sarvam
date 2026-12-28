@@ -32,7 +32,13 @@ HOW TO PRESENT IT
 - The point: a person in Vizag asks by voice in Telugu, Hindi or English and hears the answer in that
   language, and the guide moves the map. Lead the video with the Telugu voice question.
 
+NEXT TARGET (I reported it on Dec 28, late evening; not looked into yet)
+- Walk shows a blank, sea-coloured screen on the live site. On screen then: Directions open (Kancharapalem to
+  Siripuram Junction, Walk tab, 1h 11m), my location on, the guide open, and the "Street level - W A S D" hint
+  at the bottom, so street level was on too. Reproduce: guide bus question, then the target button, then Walk.
+
 DO, IN ORDER
+0. Fix the NEXT TARGET above.
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
 2. Fit .data-work/SUBMISSION.md to the real form's fields. True facts only.
 3. On Dec 29 avoid risky pushes: a visitor who opens the site during a deploy can get a page that never loads.
@@ -88,6 +94,12 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   test, not the app.
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
+
+## Session 2026-12-28 night: trip on the map, "where am I"
+
+- Trip plan days are drawn on the map (`tripRoute.ts`, `tripLayer.ts`). Tests: `tripmap.mjs <w> <h> [phone]`, `trip-live.mjs`.
+- The guide finds the person itself (`askLocation` in myLocation.ts, tool `where_am_i`): area, road, nearest place, bus stop.
+  Worse than 150 m (a computer without GPS): the area only, said to be approximate. Test: `whereami.mjs exact|rough|denied|near|outside [url]`.
 
 ## Session 2026-12-28 evening: ready to submit
 
