@@ -11,38 +11,46 @@ https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12
 keep", "GitHub", "How to test", "Test notes". Then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
-- My sister's phone: [iQOO, which model]. After reloading, is the map clear and smooth: [yes / no,
+- Live buses after the fix: [look right / bus number or place that looks wrong, and what is wrong]
+- My sister's phone: [iQOO? which model]. After reloading, is the map clear and smooth: [yes / no,
   and what they were doing when it lagged]
 - My phone: [model; is the map smooth; did a voice question work on it]
 - Side buttons that misbehave: [which, and what happens / none]
 - Submission form: [its fields and the exact deadline]
 
-WHERE IT STANDS (2026-12-28 evening; everything is pushed and live, last code commit 89b7023)
-- Every demo step was run on the live site on 2026-12-28. The guide and walk steps were rerun after
-  the last code change; the voice and Listen steps were last run before the phone and live bus changes.
-- Fixed that day: Sarvam calls that stall (time limit, one retry, clear message); the blocky map on
-  slow phones (sharp again at rest, smoother while moving); English words in Telugu/Hindi answers.
-- Added: how late each live bus runs and when it should reach the next stops and my stop (bus card,
-  Live list, A to B list, guide), and the Stree Shakti free travel line.
-- Live buses checked: all on known trips, usually 8 m from their route. 182 arrival predictions, up to
-  9 minutes ahead, were all within 5 minutes. The feed (reclaim.city) is unofficial and can stop.
-- While live GPS is up the map draws only live buses; "Show timetable buses" adds the estimates (test: liveonly.mjs
-  desktop|phone). The feed has few fresh buses in the city centre; that is the feed, not a drawing fault.
+WHERE IT STANDS (2026-12-28, 16:40 IST; everything is pushed and live, last code commit d772e44)
+- Newest change: while live GPS is up the map draws only real GPS buses. "Show timetable buses" in the
+  bus panel adds the timetable's estimates, smaller and fainter. They return by themselves if GPS is
+  down or the clock is moved; a picked route still shows its own. Test: liveonly.mjs desktop|phone.
+- The city centre looks emptier now. That is the feed (reclaim.city, unofficial, can stop): at 16:19 it
+  had 25 buses there, 6 of them seen in the last 2 minutes. It is not a drawing fault.
+- Also done that day: stalled Sarvam calls recover, the map is sharp at rest on slow phones, live buses
+  show how late they are and when they should reach the next stops and my stop.
+- Demo steps on the live site: guide rerun after the newest change, walk before it; voice and Listen
+  last run before the phone and live bus changes.
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
-- Slowest moments left on an emulated slow phone: landmark taps and turning buses on.
+- Slow moments left on an emulated slow phone: landmark taps, and turning buses on (not measured again
+  since the newest change).
+
+HOW TO PRESENT IT
+- Do not claim it beats Google Maps, or that it is the only app with live buses (APSRTC has its own
+  Live Track app). Whether Google Maps shows live city buses in Vizag is not known.
+- The point: a person in Vizag asks by voice in Telugu, Hindi or English and hears the answer in that
+  language, and the guide moves the map. Lead the video with the Telugu voice question.
 
 DO, IN ORDER
-1. If my sister's phone or mine still has a problem, reproduce it at 390x844 and fix it.
-2. Fix any side button I named.
-3. Rerun the voice and Listen demo steps on the live site (Listen alone). Check that the live bus feed
-   is up and that "NAD to RTC Complex" shows the green "Live bus at NAD about ..." line.
-4. Add that live arrival step to DEMO_SCRIPT.md as an optional step, with what to do if the feed is down.
-5. Help me submit: draft the form text from README.md, true facts only, and list what I must do.
+1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
+2. Rerun the voice, walk and Listen demo steps on the live site (Listen alone). Check that the live bus
+   feed is up and that "NAD to RTC Complex" shows the green "Live bus at NAD about ..." line.
+3. Add that live arrival step to DEMO_SCRIPT.md as an optional step, with what to do if the feed is
+   down. Check that the script's opening fits HOW TO PRESENT IT.
+4. Help me submit: draft the form text from README.md, true facts only, and list what I must do.
 No new features unless I ask.
 
 HOW TO WORK
-- Work through these without waiting for my approval. For each: build, test desktop 1440x900 and phone
-  390x844, run the UI audit and rail check, commit, push, check the live site, report briefly.
+- Work through these without waiting for my approval. For each code change: build, test desktop
+  1440x900 and phone 390x844, run the UI audit and rail check, commit, push, check the live site,
+  report briefly in simple words.
 - Nothing that works may break: guide, directions, Listen, tour, street level, buses, live arrivals,
   shared links, hiding/showing the bottom landmark names.
 - Keep a speed change only if it is measured faster, back to back in both orders, and looks the same.
