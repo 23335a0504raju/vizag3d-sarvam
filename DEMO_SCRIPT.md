@@ -108,6 +108,7 @@ its follow-up: together they show Saaras, 105B's tool calling and memory, and Bu
 
 ## Honest wording, if the judges ask
 
-- Bus times are the **published APSRTC timetable**, not live tracking (the app says so in the panel).
+- Bus times are the **published APSRTC timetable**. Live GPS is separate: green-ringed buses on the map and the green
+  "Live bus at … about" lines, from an unofficial feed that covers only some buses. Do not say every bus is live.
 - Walking and driving times are openrouteservice's typical speeds, **no live traffic**.
 - The 3D city predates the hackathon (disclosed in the README); everything Sarvam was built from 2026-12-25.

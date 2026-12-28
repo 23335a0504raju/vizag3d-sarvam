@@ -318,11 +318,14 @@ function sinceText(since: number): string {
 
 /**
  * The words for the live state. short: a badge-sized line. note: one sentence saying what the buses on the map are.
+ * timetableShown: whether timetable buses are drawn beside the live ones.
  * With no live bus, every bus drawn is where the published timetable puts it, and the words say so.
  */
-export function liveStatusText(status: LiveStatus, live: number): { short: string; note: string } {
+export function liveStatusText(status: LiveStatus, live: number, timetableShown = true): { short: string; note: string } {
   const timetable = 'Buses shown are where the timetable puts them, not GPS.';
-  if (live > 0) return { short: `● ${live} live by GPS`, note: 'Green-ringed buses are live GPS from an unofficial feed. The rest are where the timetable puts them.' };
+  if (live > 0) return { short: `● ${live} live by GPS`, note: timetableShown
+        ? 'Green-ringed buses are live GPS from an unofficial feed. The small faint ones are where the timetable puts them.'
+        : 'Only buses sending live GPS now are shown (unofficial feed). Other buses are running too, but send no fresh position.' };
   switch (status.state) {
     case 'offline':
       return { short: 'Live GPS offline', note: `Live GPS is offline${status.since ? ` (no positions since ${sinceText(status.since)} IST)` : ''}. ${timetable}` };

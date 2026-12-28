@@ -27,7 +27,7 @@ export function ControlRoom() {
   const street = useCityStore((s) => s.street);
   const live = useCityStore((s) => s.liveBuses);
   const liveStatus = useCityStore((s) => s.liveStatus);
-  const liveWords = liveStatusText(liveStatus, live.length);
+  const liveWords = liveStatusText(liveStatus, live.length, useCityStore((s) => s.timetableBuses));
   const liveOff = !live.length && (liveStatus.state === 'offline' || liveStatus.state === 'error');
   const centre = useCityStore((s) => s.viewCentre);
   const byPop = useCityStore((s) => s.controlPop);

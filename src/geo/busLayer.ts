@@ -31,6 +31,7 @@ import { clear, coverBoxes, labelBox, liveLabelBoxes } from './labelRoom';
 import { loadTimetable, type Timetable } from '../services/timetable';
 import type { LonLat } from '../types';
 import { busCardAnchor } from '../store/labelAnchor';
+import { useCityStore } from '../store/useCityStore';
 import { BUS_TYPE_COLORS } from './busColors';
 import { setPointer } from './cursor';
 import { BusRouteLine } from './busRouteLine';
@@ -38,7 +39,8 @@ import { BusStopsLayer } from './busStopsLayer';
 import { LiveBusLayer } from './liveBusLayer';
 
 /**
- * Buses on the map. Live GPS buses are drawn by liveBusLayer.ts and stand in for their timetable bus. Every other bus on the road is a dot coloured by service type; near the camera it is
+ * Buses on the map. Live GPS buses are drawn by liveBusLayer.ts and stand in for their timetable bus. While any is live the
+ * others are drawn only when asked for (the store's timetableBuses) or on the picked route. Each is a dot coloured by service type; near the camera it is
  * also a 3D bus (busGeometry.ts), turned and tilted to the road, and close up the dot goes. Positions come from
  * the timetable (services/buses.ts), at the time of day in India shifted by the panel's offset.
  */
@@ -79,6 +81,10 @@ const tickFar = (speed: number) => (speed === 1 ? 300 : speed >= 60 ? 66 : speed
 const DOT_COLORS = BUS_TYPE_COLORS.map((c) => Color.fromCssColorString(c));
 const FADED_COLORS = DOT_COLORS.map((c) => c.withAlpha(0.25));
 const INK = Color.fromCssColorString('#0b1f33');
+/** Timetable buses beside live ones: fainter and smaller, so an estimate is not taken for a real bus. */
+const GUESS_COLORS = DOT_COLORS.map((c) => c.withAlpha(0.45));
+/** Turned on, the map waits this long (ms) for live GPS before it falls back to the timetable's buses. */
+const LIVE_WAIT_MS = 6000;
 const FADED_OUTLINE = Color.WHITE.withAlpha(0.3);
 
 export interface BusId {
@@ -116,6 +122,8 @@ export class BusLayer {
   /** Timetable trips that live buses stand in for, worked out once a second. */
   private replaced = { at: 0, trips: new Set<number>() };
   private on = false;
+  /** When the buses were turned on or the clock came back to the present. */
+  private presentSince = 0;
   private offset = 0;
   private route: number | null = null;
   private trip: number | null = null;
@@ -234,6 +242,7 @@ export class BusLayer {
 
   async setState(next: { on: boolean; offset: number; route: number | null; trip: number | null; path: BusPath | null; stop: number | null; follow: boolean }) {
     const toggled = next.on !== this.on;
+    if (toggled || (next.offset === 0 && this.offset !== 0)) this.presentSince = performance.now();
     ({ on: this.on, offset: this.offset, route: this.route, trip: this.trip, path: this.path, stop: this.stop, follow: this.follow } = next);
     if (!this.follow) this.chase = undefined;
     if (toggled) {
@@ -299,6 +308,11 @@ export class BusLayer {
     if (performance.now() - this.replaced.at > 1000) {
       this.replaced = { at: performance.now(), trips: replacedTrips(this.live.fresh(), this.live.routes, running, minute, schedule, this.timetable) };
     }
+    // While live GPS is up the timetable's buses stay off the map unless asked for, or their route is picked.
+    const present = this.offset === 0 && playbackSpeed() === 1;
+    const liveUp = present && this.live.fresh().length > 0;
+    const waiting = present && useCityStore.getState().liveStatus.state === 'waiting' && performance.now() - this.presentSince < LIVE_WAIT_MS;
+    const liveOnly = (liveUp || waiting) && !useCityStore.getState().timetableBuses;
     for (const trip of running) {
       // The bus the person picked stays, so that its panel and the camera keep their subject.
       if (this.replaced.trips.has(trip) && trip !== this.trip) continue;
@@ -308,6 +322,7 @@ export class BusLayer {
       const chosen = trip === this.trip;
       const focus = this.focus();
       const faded = focus !== null && route !== focus;
+      if (liveOnly && !chosen && (focus === null || faded)) continue;
       seen.add(trip);
 
       let spot = this.spot(at.shape, at.metres);
@@ -332,8 +347,8 @@ export class BusLayer {
       }
       // Lifted clear of the roof, so the selected bus's marker doesn't cover it.
       dot.position = Cartesian3.fromDegrees(spot.lon, spot.lat, spot.height + (chosen ? 9 : 4));
-      dot.color = faded ? FADED_COLORS[type] : DOT_COLORS[type];
-      dot.pixelSize = chosen ? 15 : faded ? 6 : 9;
+      dot.color = faded ? FADED_COLORS[type] : liveUp && !chosen ? GUESS_COLORS[type] : DOT_COLORS[type];
+      dot.pixelSize = chosen ? 15 : faded ? 6 : liveUp ? 7 : 9;
       dot.outlineColor = chosen ? INK : faded ? FADED_OUTLINE : Color.WHITE;
       dot.outlineWidth = chosen ? 3 : 1.5;
       // The camera riding with a bus needs no marker on it.

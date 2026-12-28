@@ -104,6 +104,8 @@ interface CityState {
   /** Live GPS buses now on the map, how the live feed is doing, and the one whose card is up. */
   liveBuses: LiveBus[];
   liveStatus: LiveStatus;
+  /** Also draw the timetable's buses while live GPS is up. Off at first: they are estimates, and were taken for real buses. */
+  timetableBuses: boolean;
   liveCard: string | null;
   /** The card stays (tapped, or picked from the list); the live bus whose route is drawn. */
   livePinned: boolean;
@@ -366,6 +368,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   hoveredBus: null,
   liveBuses: [],
   liveStatus: { state: 'waiting' },
+  timetableBuses: false,
   liveCard: null,
   livePinned: false,
   liveRoute: null,

@@ -34,7 +34,11 @@ export function BusPanel() {
   const live = useCityStore((s) => s.liveBuses.length);
   const liveStatus = useCityStore((s) => s.liveStatus);
   // With no live bus the panel says so plainly: every bus drawn is then a timetable position (never "0 live").
-  const liveWords = liveStatusText(liveStatus, live);
+  const withTimetable = useCityStore((s) => s.timetableBuses);
+  const present = offset === 0 && speed === 1;
+  // While live GPS is up the map draws only live buses, until the timetable's are asked for (geo/busLayer.ts).
+  const liveOnly = present && live > 0 && !withTimetable;
+  const liveWords = liveStatusText(liveStatus, live, !liveOnly);
   const { closeBusSheet, setBusOffset, setBusSpeed, busNow, selectBusRoute } = useCityStore.getState();
 
   const [schedule, setSchedule] = useState<BusSchedule>();
@@ -129,7 +133,7 @@ export function BusPanel() {
       {phone && <SheetGrip3 size={size} onSize={setSize} />}
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-display text-[18px] font-medium max-md:text-[17px]">
-          City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{live ? 'Live + timetable' : 'Timetable'}</span>
+          City buses <span className="ml-1 rounded-full bg-turmeric/20 px-2 py-0.5 align-middle font-sans text-[10.5px] font-bold tracking-[0.05em] uppercase">{liveOnly ? 'Live GPS' : live ? 'Live + timetable' : 'Timetable'}</span>
         </h3>
         <button type="button" onClick={closeBusSheet} aria-label="Close the bus panel (buses stay on the map)" title="Close (buses stay on)" className="max-md:tap max-md:relative grid h-7 w-7 flex-none place-items-center rounded-full text-ink/65 hover:bg-ink/[0.06] hover:text-ink">
           <CloseIcon className="h-3.5 w-3.5" />
@@ -143,7 +147,21 @@ export function BusPanel() {
         </span>
         <span className="text-right text-[12px] leading-tight text-ink/65 tabular-nums">
           {offset === 0 && speed === 1 && <b className={`block font-semibold ${live ? 'text-[#166534]' : 'text-ink/75'}`}>{liveWords.short}</b>}
-          {schedule ? `${total} timetabled` : failed ? '' : 'Loading…'}
+          {!schedule ? (
+            failed ? '' : 'Loading…'
+          ) : present && live > 0 ? (
+            <button
+              type="button"
+              aria-pressed={withTimetable}
+              onClick={() => useCityStore.setState({ timetableBuses: !withTimetable })}
+              title="Timetable buses are estimates: where the timetable puts them, not GPS"
+              className="max-md:tap max-md:relative font-semibold text-primary hover:underline"
+            >
+              {withTimetable ? 'Hide timetable buses' : '+ Show timetable buses'}
+            </button>
+          ) : (
+            `${total} timetabled`
+          )}
         </span>
       </div>
       <div className="mt-1 flex items-center gap-1 max-md:group-data-[sheet=peek]/sheet:hidden md:group-data-[mini=true]/sheet:hidden" role="group" aria-label="Playback speed">

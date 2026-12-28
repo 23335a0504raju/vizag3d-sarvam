@@ -26,6 +26,8 @@ WHERE IT STANDS (2026-12-28 evening; everything is pushed and live, last code co
   Live list, A to B list, guide), and the Stree Shakti free travel line.
 - Live buses checked: all on known trips, usually 8 m from their route. 182 arrival predictions, up to
   9 minutes ahead, were all within 5 minutes. The feed (reclaim.city) is unofficial and can stop.
+- While live GPS is up the map draws only live buses; "Show timetable buses" adds the estimates (test: liveonly.mjs
+  desktop|phone). The feed has few fresh buses in the city centre; that is the feed, not a drawing fault.
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
 - Slowest moments left on an emulated slow phone: landmark taps and turning buses on.
 
