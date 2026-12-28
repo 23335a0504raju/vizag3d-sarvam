@@ -11,7 +11,7 @@ import { runRoute } from './routeRunner';
 import type { Place, TravelMode } from './types';
 import { plan, pointEndpoint, stopEndpoint, walkMinutes, type Endpoint, type Journey } from './planner';
 import { unbackedNumbers } from './groundedNumbers';
-import { askedLanguage, englishWords, halfWritten, ownScript } from './guideText';
+import { askedLanguage, englishWords, halfWritten, ownScript, tidyAnswer } from './guideText';
 import { chatTurn, type NarrationLang } from './sarvam';
 import { loadTimetable } from './timetable';
 import { loadMappedBuses } from './osmBuses';
@@ -1111,7 +1111,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
     const { message } = await chat([{ role: 'system', content: system }, ...history], round === 0, signal);
     history.push({ role: 'assistant', content: message.content ?? null, ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}) });
     if (!message.tool_calls?.length) {
-      const answer = ownScript((message.content ?? '').trim(), lang);
+      const answer = tidyAnswer(ownScript((message.content ?? '').trim(), lang));
       history[history.length - 1].content = answer;
       // Now and then the model writes a tool call as text ('[{"name": ...'); ask once more for a spoken answer.
       if ((/^[[{]/.test(answer) || !answer) && !nudged) {

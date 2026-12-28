@@ -41,3 +41,13 @@ export function ownScript(answer: string, lang: GuideLang): string {
   const base = lang === 'te-IN' ? 0x0c00 : 0x0900;
   return answer.replace(/[\u0900-\u0963\u0966-\u0d7f]/g, (ch) => String.fromCharCode(base + (ch.charCodeAt(0) & 0x7f)));
 }
+
+/**
+ * Slips that would be heard in a spoken answer: a remark on the answer itself ("I am saying this in a short sentence",
+ * our own instruction read back, 2026-12-28), dropped when something is left without it; and Gajuwaka misspelt in
+ * Telugu ("గజువక", "గజవాక": about one answer in five).
+ */
+export function tidyAnswer(answer: string): string {
+  const said = answer.split(/(?<=[.!?।])\s+/).filter((s) => !/(చిన్న|ఒక|ఒకే)\s+వాక్య|(छोटे|एक|संक्षिप्त)\s+वाक्य|\b(one|short) sentence/i.test(s));
+  return (said.length ? said.join(' ') : answer).replace(/గా?జ[ుూ]?వా?కా?/g, 'గాజువాక');
+}

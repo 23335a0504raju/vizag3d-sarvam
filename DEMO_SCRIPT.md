@@ -1,6 +1,6 @@
 # Demo video script: Vizag 3D + Sarvam AI (2 minutes)
 
-For the final submission of the Sarvam AI Year-End Hackathon. The steps in "Live demo" were run in this order on the
+For the final submission of the Sarvam AI Year-End Hackathon. The demo steps were run on the
 live site and on the local build on 2026-12-28; the waits and speaking times below are measured. Bus numbers and times
 on screen will differ from the ones here (they come from the timetable at the moment you record).
 
@@ -23,36 +23,35 @@ on screen will differ from the ones here (they come from the timetable at the mo
 
 ---
 
-## 0:00-0:12 · The problem
+## 0:00-0:35 · Open with the Telugu question
 
-**Screen:** the landing page, the 3D city slowly turning behind the title.
+No title and no introduction: the first thing the judges hear is a question in Telugu.
 
-**Say:**
-> Vizag is my city. Most people here think and talk in Telugu, but maps and bus apps expect you to type in English.
+**Before you press record:** click **Explore the city**, wait for the buildings, then click **Ask Vizag** so the panel is
+open and empty.
 
-## 0:12-0:25 · The one-liner
+**1. A bus question in Telugu, by voice**
 
-**Screen:** click **Explore the city**; the camera flies over the coast and the buildings.
-
-**Say:**
-> This is Vizag 3D: the real city in 3D, 242,709 buildings and its city buses. For this hackathon I gave it a voice
-> with Sarvam AI. So let me just ask it.
-
-## 0:25-1:35 · Live demo
-
-The guide's spoken answers are longer than a video needs: a bus answer about 20 s, the walk about 15 s, night mode
-about 6 s. Let the first sentence be heard, then tap **Stop** (next to "Speaking…") and talk.
-
-**1. A bus question in Telugu, by voice (0:25-0:55)**
-
-- **Do:** click **Ask Vizag**, tap the orb and say:
+- **Do:** tap the orb and say:
   **గాజువాక నుండి ఆర్కే బీచ్‌కు బస్సు ఉందా?**
   (*Gājuvāka nunḍi R-K Beach-ku bassu undā?* "Is there a bus from Gajuwaka to RK Beach?")
-- **Show:** the mic stops by itself; about 4 s later the answer is there in Telugu and spoken; A and B pins, the best
-  bus (99 when tested) drawn between them, and every bus with its times in the card.
-- **Say (while it thinks, then after Stop):**
-> It heard Telugu, looked up the real timetable, and answered in Telugu. The bus numbers and times come from the
-> app's data. Any number the data doesn't have is not allowed into the answer.
+- **Show:** the mic stops by itself; a few seconds later the answer is there in Telugu and spoken; A and B pins, the
+  best bus (99 when tested) drawn between them, and every bus with its times in the card.
+- **Let the first sentence of the answer be heard**, then tap **Stop** (next to "Speaking…").
+
+## 0:35-0:55 · What you just saw
+
+**Screen:** the map with the bus drawn on it.
+
+**Say:**
+> I asked in Telugu, and it answered in Telugu and moved the map. This is Vizag 3D: my city in 3D, 242,709 buildings
+> and its city buses. For this hackathon I gave it a voice with Sarvam AI. The bus times come from the published
+> timetable, and a number the data doesn't have is not allowed into the answer.
+
+## 0:55-1:35 · More of the demo
+
+The guide's spoken answers are longer than a video needs: the walk about 15 s, night mode a few seconds. Let the first
+sentence be heard, then tap **Stop** and talk.
 
 **2. A follow-up (0:55-1:10)**
 
@@ -79,6 +78,13 @@ about 6 s. Let the first sentence be heard, then tap **Stop** (next to "Speaking
 
 - **Listen to a landmark:** close the guide, click **Kailasagiri** in the landmark bar, then **Listen** (తెలుగు). The
   sentence being read is highlighted.
+- **A live bus on its way:** close the guide, type **NAD to RTC Complex** in the top search box and press Enter. Within
+  about 3 s some buses in the list show a green line, like **"Live bus at NAD about 17:48"**: a real bus, from its GPS,
+  and about when it should reach your stop (5 lines at 17:37 on 2026-12-28). On a phone, tap the bus number in the
+  Directions card to open the list.
+  - *Say:* "When a bus shares its GPS, I also see about when it will reach my stop."
+  - *Check just before recording:* the feed is unofficial and can stop. If no green line shows within 10 s, wait a
+    minute and search again. Still none: skip this step. The list then shows timetable times only; don't call them live.
 - **Directions you can hear:** type **Kancharapalem to RTC Complex** in the top search box, pick **తెలుగు** and tap
   **Listen**: it reads the way from the timetable, not from a model.
 
@@ -110,5 +116,7 @@ its follow-up: together they show Saaras, 105B's tool calling and memory, and Bu
 
 - Bus times are the **published APSRTC timetable**. Live GPS is separate: green-ringed buses on the map and the green
   "Live bus at … about" lines, from an unofficial feed that covers only some buses. Do not say every bus is live.
+- Don't say it is better than Google Maps, or the only app with live buses: APSRTC has its own Live Track app. The point
+  is asking by voice in Telugu, Hindi or English, hearing the answer in that language, and the guide moving the map.
 - Walking and driving times are openrouteservice's typical speeds, **no live traffic**.
 - The 3D city predates the hackathon (disclosed in the README); everything Sarvam was built from 2026-12-25.
