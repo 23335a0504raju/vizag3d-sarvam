@@ -1,5 +1,5 @@
 import { breather } from '../../utils/breathe';
-import { fetchWithTimeout } from '../../utils/prefetch';
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 /**
  * Building pads: the terrain is levelled under buildings on uneven ground, the way a real site is cut into a
  * slope. The data (scripts/data/build_pads.py) gives each pad's footprint and its ground height, the same

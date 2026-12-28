@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../../utils/prefetch';
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 /**
  * Land cover for ground the OpenStreetMap land use leaves blank: ESA WorldCover 2021 (CC BY 4.0), cut down and
  * cleared of everything OSM already paints by scripts/data/build_cover.py into an 8-bit PNG

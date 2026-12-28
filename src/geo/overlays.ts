@@ -1,5 +1,6 @@
 import { ClassificationType, Color, Credit, Entity, Cartesian3, PolygonHierarchy, type CesiumWidget } from 'cesium';
 import { CATEGORIES } from '../data/categories';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * Real outlines from OpenStreetMap (extracted once to public/data, ODbL):
@@ -24,7 +25,7 @@ export class OverlayLayer {
   constructor(private readonly widget: CesiumWidget) {}
 
   async load(): Promise<void> {
-    const res = await fetch(URL);
+    const res = await fetchData(URL);
     if (!res.ok) throw new Error(`Could not load ${URL} (${res.status})`);
     const data = (await res.json()) as { features: Feature[] };
     if (this.widget.isDestroyed()) return;

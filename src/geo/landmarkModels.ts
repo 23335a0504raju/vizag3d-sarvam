@@ -27,6 +27,7 @@ import { breather, nextFrame } from '../utils/breathe';
 import { stadiumParts, type StadiumDoc } from './stadiumModel';
 import { stationParts, type StationDoc } from './stationModel';
 import { apartmentParts, type ApartmentsDoc } from './apartmentModel';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * Simple 3D models of the landmark objects, built in code (no third-party models). Positions, headings
@@ -840,7 +841,7 @@ export class LandmarkModels {
   constructor(private readonly widget: CesiumWidget) {}
 
   async load(): Promise<void> {
-    const res = await fetch(URL);
+    const res = await fetchData(URL);
     if (!res.ok) throw new Error(`landmark models: HTTP ${res.status}`);
     const doc = (await res.json()) as Doc;
     for (const o of doc.objects) {
@@ -873,7 +874,7 @@ export class LandmarkModels {
       this.anchors.push({ lon: o.lon, lat: o.lat, heading: o.kind === 'memorial' || o.kind === 'temple' || o.kind === 'lighthouse' ? 0 : o.heading, parts: o.kind === 'temple' ? [] : parts, landmark: LANDMARK_OF[o.kind], slab, probes, build });
     }
     try {
-      const res = await fetch(STATUES_URL);
+      const res = await fetchData(STATUES_URL);
       if (res.ok) {
         const { statues } = (await res.json()) as { statues: { osm: string; lon: number; lat: number; heading: number }[] };
         for (const s of statues) this.anchors.push({ lon: s.lon, lat: s.lat, heading: s.heading, parts: beachStatue(), landmark: `statue:${s.osm}` });
@@ -882,13 +883,13 @@ export class LandmarkModels {
       console.warn('[vizag] beach statues unavailable', e);
     }
     try {
-      const res = await fetch(ATTRACTIONS_URL);
+      const res = await fetchData(ATTRACTIONS_URL);
       if (res.ok) this.addAttractions((await res.json()) as AttractionsDoc);
     } catch (e) {
       console.warn('[vizag] hill attractions unavailable', e);
     }
     try {
-      const res = await fetch(STADIUM_URL);
+      const res = await fetchData(STADIUM_URL);
       if (res.ok) {
         const stadium = (await res.json()) as StadiumDoc;
         this.anchors.push({ lon: stadium.lon, lat: stadium.lat, heading: 0, parts: stadiumParts(stadium), landmark: 'stadium', ground: stadium.ground });
@@ -897,7 +898,7 @@ export class LandmarkModels {
       console.warn('[vizag] stadium unavailable', e);
     }
     try {
-      const res = await fetch(STATION_URL);
+      const res = await fetchData(STATION_URL);
       if (res.ok) {
         const station = (await res.json()) as StationDoc;
         const { parts, slab } = stationParts(station);
@@ -907,7 +908,7 @@ export class LandmarkModels {
       console.warn('[vizag] station unavailable', e);
     }
     try {
-      const res = await fetch(APARTMENTS_URL);
+      const res = await fetchData(APARTMENTS_URL);
       if (res.ok) {
         const apartments = (await res.json()) as ApartmentsDoc;
         for (const c of apartments.complexes) {

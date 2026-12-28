@@ -1,5 +1,5 @@
 import type { LonLat } from '../../types';
-import { fetchWithTimeout } from '../../utils/prefetch';
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 
 /**
  * Copernicus GLO-30 terrain for Vizag, pre-processed by scripts/data/build_terrain.py

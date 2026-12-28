@@ -1,3 +1,4 @@
+import { fetchData } from '../utils/fetchWithTimeout';
 /**
  * Scheduled city buses (public/data/buses, built by scripts/data/build_buses.py from reclaim.city's APSRTC
  * feed, ODbL). Positions are worked out from the timetable: there is no GPS here. The paths are already snapped to
@@ -369,7 +370,7 @@ let loading: Promise<BusSchedule> | undefined;
 
 export function loadBuses(): Promise<BusSchedule> {
   loading ??= (async () => {
-    const res = await fetch(URL);
+    const res = await fetchData(URL);
     if (!res.ok) throw new Error(`buses: HTTP ${res.status}`);
     return new BusSchedule((await res.json()) as BusDoc);
   })();

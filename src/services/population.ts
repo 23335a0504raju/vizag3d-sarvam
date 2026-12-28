@@ -1,3 +1,4 @@
+import { fetchData } from '../utils/fetchWithTimeout';
 /**
  * Population density from Meta's High Resolution Population Density Maps (HRSL, CC BY 4.0), bundled at
  * public/data/population/ by scripts/data/build_population.py: people per 30 m cell over the 3D study area, modelled
@@ -93,7 +94,7 @@ export class Population {
 
   static async load(): Promise<Population> {
     const base = `${import.meta.env.BASE_URL}data/population/`;
-    const [metaRes, binRes] = await Promise.all([fetch(`${base}vizag-pop.json`), fetch(`${base}vizag-pop.bin`)]);
+    const [metaRes, binRes] = await Promise.all([fetchData(`${base}vizag-pop.json`), fetchData(`${base}vizag-pop.bin`)]);
     if (!metaRes.ok || !binRes.ok) throw new Error(`population ${metaRes.status}/${binRes.status}`);
     const meta = (await metaRes.json()) as PopulationMeta;
     const raw = new Uint16Array(await binRes.arrayBuffer());

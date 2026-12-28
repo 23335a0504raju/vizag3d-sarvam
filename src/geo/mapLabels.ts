@@ -16,6 +16,7 @@ import {
 import { slowFrames } from './frameCost';
 import { drawAfterPostProcess } from './overlayPass';
 import { loadRoads } from './sources/roadsData';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * Names on the map, as a street map shows them: areas (suburbs, neighbourhoods, villages) from the city view, road
@@ -254,7 +255,7 @@ export class MapLabels {
 
   private async load() {
     const [places, roads] = await Promise.all([
-      fetch(`${import.meta.env.BASE_URL}data/places/vizag-places.json`).then((r) => (r.ok ? (r.json() as Promise<PlacesFile>) : Promise.reject(new Error(`places: HTTP ${r.status}`)))),
+      fetchData(`${import.meta.env.BASE_URL}data/places/vizag-places.json`).then((r) => (r.ok ? (r.json() as Promise<PlacesFile>) : Promise.reject(new Error(`places: HTTP ${r.status}`)))),
       loadRoads(),
     ]);
     if (this.widget.isDestroyed()) return;

@@ -1,4 +1,5 @@
 import type { Landmark } from '../types';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * Sarvam AI, through the server proxy in api/sarvam.js (the key never reaches the browser):
@@ -141,7 +142,7 @@ interface NarrationIndex {
 let indexLoad: Promise<NarrationIndex | undefined> | undefined;
 const NARRATION_BASE = `${import.meta.env.BASE_URL}data/narration/`;
 const loadIndex = () =>
-  (indexLoad ??= fetch(`${NARRATION_BASE}index.json`)
+  (indexLoad ??= fetchData(`${NARRATION_BASE}index.json`)
     .then((r) => (r.ok ? (r.json() as Promise<NarrationIndex>) : undefined))
     .catch(() => undefined));
 

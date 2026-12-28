@@ -1,4 +1,5 @@
 import { metresBetween } from './buses';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * The published timetable of the map's bus routes (public/data/buses/vizag-timetable.json, built by
@@ -166,7 +167,7 @@ let loading: Promise<Timetable> | undefined;
 
 export function loadTimetable(): Promise<Timetable> {
   loading ??= (async () => {
-    const res = await fetch(URL);
+    const res = await fetchData(URL);
     if (!res.ok) throw new Error(`timetable: HTTP ${res.status}`);
     return new Timetable((await res.json()) as TimetableDoc);
   })();

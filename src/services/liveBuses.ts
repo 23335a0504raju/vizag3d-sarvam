@@ -4,6 +4,7 @@
  */
 import { metresBetween, type BusSchedule } from './buses';
 import type { Timetable } from './timetable';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 export interface LiveBus {
   /** The feed's trip id. */
@@ -204,7 +205,7 @@ let routes: Promise<LiveRoutes> | undefined;
 
 export function loadLiveRoutes(): Promise<LiveRoutes> {
   routes ??= (async () => {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/buses/vizag-live-routes.json`);
+    const res = await fetchData(`${import.meta.env.BASE_URL}data/buses/vizag-live-routes.json`);
     if (!res.ok) throw new Error(`live routes: HTTP ${res.status}`);
     return new LiveRoutes(await res.json());
   })();

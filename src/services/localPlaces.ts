@@ -1,4 +1,5 @@
 import type { Place } from './types';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /**
  * Named places from OpenStreetMap (settlements, colleges, hospitals, stations, temples, parks...),
@@ -58,7 +59,7 @@ export class LocalPlaces {
   private constructor(private readonly entries: Entry[]) {}
 
   static async load(): Promise<LocalPlaces> {
-    const res = await fetch('/data/places/vizag-places.json');
+    const res = await fetchData('/data/places/vizag-places.json');
     if (!res.ok) throw new Error(`places ${res.status}`);
     const f = (await res.json()) as PlacesFile;
     return new LocalPlaces(

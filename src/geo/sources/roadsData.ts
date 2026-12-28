@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../../utils/prefetch';
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 /**
  * The OpenStreetMap road network (public/data/roads, built by scripts/data/build_roads.py), decoded once and
  * indexed on a grid so a map tile can find the roads that cross it. Used by the drawn map, which paints the

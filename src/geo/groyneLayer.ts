@@ -10,6 +10,7 @@ import {
 } from 'cesium';
 import type { LocalDem } from '../services/elevation/localDem';
 import type { GroyneInput } from './groyneGeometry';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 /** The groyne is built when the camera comes this close (m), and drawn within this distance. */
 const RANGE = 3000;
@@ -62,7 +63,7 @@ export class GroyneLayer {
   private async load() {
     this.loading = true;
     try {
-      const res = await fetch(DATA_URL);
+      const res = await fetchData(DATA_URL);
       if (!res.ok) throw new Error(String(res.status));
       const file = (await res.json()) as GroyneFile;
       this.groynes = file.groynes.map((input) => {

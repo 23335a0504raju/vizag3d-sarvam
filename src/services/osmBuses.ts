@@ -5,6 +5,7 @@
  * No Cesium here, so the search box, the sheet and the map layer can all use it.
  */
 import { metresBetween } from './buses';
+import { fetchData } from '../utils/fetchWithTimeout';
 
 const URL = `${import.meta.env.BASE_URL}data/buses/vizag-osm-routes.json`;
 
@@ -122,7 +123,7 @@ let loading: Promise<MappedBuses> | undefined;
 
 export function loadMappedBuses(): Promise<MappedBuses> {
   loading ??= (async () => {
-    const res = await fetch(URL);
+    const res = await fetchData(URL);
     if (!res.ok) throw new Error(`mapped buses: HTTP ${res.status}`);
     return new MappedBuses((await res.json()) as Doc);
   })();

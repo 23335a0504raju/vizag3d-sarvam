@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../../utils/prefetch';
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 /**
  * OpenStreetMap land use for Vizag (public/data/landuse, built by scripts/data/build_landuse.py): the sea
  * from the OSM coastline and 17 land-use classes, in drawing order. Used by the drawn map (fills) and the
