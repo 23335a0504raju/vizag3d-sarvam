@@ -7,7 +7,7 @@ Updated 2026-12-28 evening (Sarvam hackathon, Dec 25-30; see "Page first, then t
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
 Year-End Hackathon (CLOSES 12 AM IST Dec 30, 2026 = the night of Dec 29; repo github.com/23335a0504raju/vizag3d-sarvam, live at
-https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-28", "Rules to
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-28 night", "Rules to
 keep", "GitHub", "How to test", "Test notes". Then README.md and DEMO_SCRIPT.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
@@ -18,11 +18,14 @@ MY ANSWERS (skip any still in brackets and ask me again at the end)
 - Side buttons that misbehave: [which, and what happens / none]
 - Submission form (Discord): [its fields; submitted yes / no]
 
-WHERE IT STANDS (2026-12-28, 18:00 IST; everything is pushed and live, last code commit 5f43662)
-- All demo steps pass on the live site: voice, Listen, guide, walk, and the live arrival step (NAD to
-  RTC Complex, desktop and phone).
-- Fixed: the guide sometimes read its own instruction back, and misspelt Gajuwaka in Telugu.
-- DEMO_SCRIPT.md now opens with the Telugu voice question. Form text: .data-work/SUBMISSION.md.
+WHERE IT STANDS (2026-12-28, 22:50 IST; everything is pushed, last code commit bd78993)
+- FIRST CHECK: at 22:47 IST Vercel was still deploying bd78993 (pending since 22:38). Read its state with
+  `gh api repos/23335a0504raju/vizag3d-sarvam/commits/main/status`, not by loading the site again and again: that set
+  off Vercel's bot check (HTTP 403, "Security Checkpoint") on my connection. If the deploy failed, tell me.
+- Then test it live, once each: `node whereami.mjs exact|near|denied https://vizag3d-sarvam.vercel.app`.
+  "Where am I" passed on this computer only; it is not checked on the live site.
+- Live and checked: trip plan days drawn on the map (route, numbered stops, all three map buttons).
+- DEMO_SCRIPT.md opens with the Telugu voice question. Form text: .data-work/SUBMISSION.md.
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
 - The live bus feed (reclaim.city) is unofficial and can stop.
 
@@ -41,7 +44,7 @@ DO, IN ORDER
 0. Fix the NEXT TARGET above.
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
 2. Fit .data-work/SUBMISSION.md to the real form's fields. True facts only.
-3. On Dec 29 avoid risky pushes: a visitor who opens the site during a deploy can get a page that never loads.
+3. On Dec 29 push only what is needed, tested first: a visitor who opens the site during a deploy can get a page that never loads.
 No new features unless I ask.
 
 HOW TO WORK
