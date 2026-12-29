@@ -33,7 +33,7 @@ open and empty.
 
 **1. A bus question in Telugu, by voice**
 
-- **Do:** tap the orb and say:
+- **Do:** tap the orange microphone (**Tap to speak**) and say:
   **గాజువాక నుండి ఆర్కే బీచ్‌కు బస్సు ఉందా?**
   (*Gājuvāka nunḍi R-K Beach-ku bassu undā?* "Is there a bus from Gajuwaka to RK Beach?")
 - **Show:** the mic stops by itself; a few seconds later the answer is there in Telugu and spoken; A and B pins, the

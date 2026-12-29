@@ -168,3 +168,13 @@ export const PhotosIcon = icon(
     <circle cx="13.5" cy="9" r="1.3" />
   </>,
 );
+
+/** A solid microphone, to read as one at a glance. */
+export function MicIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" stroke="none" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7" />
+    </svg>
+  );
+}

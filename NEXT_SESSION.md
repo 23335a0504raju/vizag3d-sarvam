@@ -102,6 +102,14 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
 - "Where am I" passed on the live site (`whereami.mjs exact`). Test: `walkstreet.mjs desk|phone streetfirst,walkfirst,dirfromstreet,mefromstreet,tourfromstreet,busfollow,stay,esc`.
 - dir.mjs `swap` on a phone fails right after `search`: the button is inside the folded sheet (the test, not the app).
 
+- **The guide is a robot now (the user could not recognise it or its mic).** GuideBot.tsx: on the opening screen it pops up large,
+  waves and greets, then flies to its corner (after about 4 s, or at once on Explore; a tap opens the guide; skipped by links into the
+  map and reduced motion). There it floats with an "Ask me" tag, and a ring pulses until the guide is first opened. In the chat a solid
+  coral microphone ("Tap to speak" / "Tap to stop", `MicButton` in GuidePanel.tsx) replaced the liquid orb (VoiceOrb.tsx removed).
+  Test: `bot.mjs desk|phone [url]` (no Sarvam credit).
+- The floating took about 7 % of a slow phone's frames while the map turned, so there it holds still while the view moves
+  (`holdStill`, frameCost.ts). Measured in one page, on and off in turn: `botcost.mjs <url>`; now no difference.
+
 ## Session 2026-12-28 night: trip on the map, "where am I"
 
 - Trip plan days are drawn on the map (`tripRoute.ts`, `tripLayer.ts`). Tests: `tripmap.mjs <w> <h> [phone]`, `trip-live.mjs`.

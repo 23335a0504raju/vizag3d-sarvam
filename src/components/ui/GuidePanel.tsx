@@ -8,12 +8,12 @@ import { chunkText, SarvamError, SAY_STALL_S, sayUrl, speak } from '../../servic
 import { routing } from '../../services/registry';
 import { playClip, type Clip } from '../../services/voicePlayer';
 import { selectSheetOpen, useCityStore, withGuideKept } from '../../store/useCityStore';
-import { ArrowIcon, BusIcon, CloseIcon, PinIcon, WalkIcon } from './icons';
+import { ArrowIcon, BusIcon, CloseIcon, MicIcon, PinIcon, WalkIcon } from './icons';
+import { BotGreeting, GuideBot } from './GuideBot';
 import { JourneyGuide } from './GuideJourney';
 import { AbList } from './AbList';
 import { GuideStory } from './GuideStory';
 import { LONG, useVoiceCapture } from './VoiceSearch';
-import { ORB_CORAL, ORB_SEA, VoiceOrb } from './VoiceOrb';
 import { SheetGrip3, useIsPhone, type Sheet3 } from './PhoneSheet';
 
 interface Bubble {
@@ -103,12 +103,20 @@ export function GuidePanel() {
   const phone = useIsPhone();
   const [size, setSize] = useState<Sheet3>('peek');
   const peek = phone && size === 'peek';
+  // The robot greets on the opening screen, then flies to the launcher. A link straight into the map skips that.
+  const exploring = useCityStore((s) => s.isExploring);
+  const [home, setHome] = useState(() => useCityStore.getState().isExploring || open || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const botRef = useRef<HTMLSpanElement>(null);
+  // The ring round the launcher calls for attention until the guide has been opened once.
+  const [used, setUsed] = useState(false);
 
   useEffect(() => {
     if (!open) {
       voice.stop();
       return;
     }
+    setHome(true);
+    setUsed(true);
     setSize('peek');
     loadBuses().then(setSchedule, () => undefined);
     // Not on a phone: its keyboard would cover the map before anything is asked.
@@ -167,7 +175,7 @@ export function GuidePanel() {
     onError: (m) => setBubbles((b) => [...b, { who: 'guide', text: m, error: true }]),
   });
 
-  // What the agent is doing, for the orb and the status line.
+  // What the agent is doing, for the mic button and the status line.
   const phase: Phase =
     mic.state === 'recording' ? 'listening' : mic.state === 'asking' ? 'asking' : mic.state === 'working' ? 'hearing' : busy ? 'thinking' : voice.speaking ? 'speaking' : 'idle';
   const phaseRef = useRef(phase);
@@ -191,7 +199,6 @@ export function GuidePanel() {
         return 0;
     }
   };
-  const orbColors = phase === 'listening' || phase === 'asking' ? ORB_CORAL : ORB_SEA;
   const talk = () => {
     voice.stop();
     mic.toggle();
@@ -200,12 +207,13 @@ export function GuidePanel() {
 
   return (
     <>
+      {!home && <BotGreeting target={() => botRef.current} leave={exploring} onOpen={() => setOpen(true)} onHome={() => setHome(true)} />}
       {/* A round floating launcher in the corner, as chat widgets are on most sites. With a conversation the latest
           reply (or "thinking") shows in a small bubble beside it, so the guide can fold away beside a card and still be
           read at a glance; its × hides the bubble until the next reply. On desktop the launcher stays while the panel is
           open and closes it; on phones the panel is a sheet over it. */}
       <div
-        className={`pointer-events-none absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all *:pointer-events-auto md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-6 ${
+        className={`pointer-events-none absolute right-3 bottom-[72px] z-[24] flex items-end gap-2.5 transition-all *:pointer-events-auto md:flex-col md:gap-3 duration-500 ease-[var(--ease-out-soft)] md:bottom-7 ${
           // The box is as wide as the reply bubble and as tall as bubble and button: only they take clicks, not the gaps
           // (on a wide screen its empty corner sat over the landmark strip's last names).
           // One right-hand class at a time: with both, md:right-6 won and the launcher sat on the card's corner.
@@ -243,14 +251,26 @@ export function GuidePanel() {
           aria-controls="guide-panel"
           aria-label={open ? 'Close Ask Vizag' : empty ? 'Open Ask Vizag, the voice guide' : `Open Ask Vizag: ${lastReply?.text.slice(0, 80) ?? ''}`}
           title={open ? 'Close Ask Vizag' : 'Ask Vizag · voice guide, powered by Sarvam AI'}
-          className="glass relative grid h-[60px] w-[60px] flex-none place-items-center rounded-full shadow-[0_16px_36px_-12px_rgba(16,42,72,0.55)] transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgba(14,107,168,0.35),0_16px_36px_-10px_rgba(16,42,72,0.5)] active:scale-95"
+          className={`group relative grid h-[60px] w-[60px] flex-none place-items-center rounded-full transition-[opacity,scale] duration-300 active:scale-95 md:h-16 md:w-16 ${home ? '' : 'scale-75 opacity-0'}`}
         >
           {open ? (
-            <CloseIcon className="h-5 w-5 text-ink/70" />
+            <span className="glass grid h-[60px] w-[60px] place-items-center rounded-full shadow-[0_16px_36px_-12px_rgba(16,42,72,0.55)]">
+              <CloseIcon className="h-5 w-5 text-ink/70" />
+            </span>
           ) : (
-            <VoiceOrb getActivity={busy ? activity : undefined} calm={0.35} className="w-[52px]" />
+            <>
+              {home && !used && <span aria-hidden className="bot-ring absolute inset-0 rounded-full bg-accent/60" />}
+              {/* Solid, not glass: a floating glass disc would blur the map behind it again on every frame. */}
+              <span className={`absolute inset-0 rounded-full ${home ? 'bot-float' : ''}`}>
+                <span className="absolute inset-0 rounded-full bg-[linear-gradient(160deg,#2a9be0,#0a4a80)] shadow-[0_14px_30px_-10px_rgba(16,42,72,0.7)] ring-[3px] ring-white transition-shadow group-hover:ring-accent" />
+                <span ref={botRef} className="absolute inset-[7px] md:inset-2">
+                  <GuideBot className="h-full w-full" />
+                </span>
+                <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-accent-deep px-2 py-[3px] text-[10.5px] leading-none font-bold whitespace-nowrap text-white shadow-[0_2px_6px_rgba(16,42,72,0.35)]">Ask me</span>
+                {busy && <span className="absolute top-0 right-0 h-3.5 w-3.5 animate-pulse rounded-full border-2 border-white bg-accent" />}
+              </span>
+            </>
           )}
-          {!open && busy && <span className="absolute top-0.5 right-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-primary" />}
         </button>
       </div>
 
@@ -267,7 +287,7 @@ export function GuidePanel() {
       >
         {phone && <SheetGrip3 size={size} onSize={setSize} />}
         <header className="flex flex-none items-center gap-2.5 py-3 pr-3 pl-4 max-md:gap-2 max-md:pt-3.5 max-md:pb-0.5 max-md:pl-3.5 max-md:pr-1.5">
-          <MiniOrb className="h-9 w-9 max-md:h-7 max-md:w-7" />
+          <BotMark className="h-9 w-9 max-md:h-7 max-md:w-7" />
           <div className="min-w-0 flex-1">
             <h2 className="text-[16px] leading-tight font-bold max-md:inline max-md:text-[15px]">Ask Vizag</h2>
             <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink/60 max-md:mt-0 max-md:ml-2 max-md:text-[11px]">
@@ -312,18 +332,11 @@ export function GuidePanel() {
           {empty ? (
             <div className="flex min-h-full flex-col items-center pt-2 text-center">
               {open && mic.supported && (
-                <button type="button" onClick={talk} aria-label={PHASE[phase].action} className="group relative rounded-full outline-offset-4">
-                  <VoiceOrb getActivity={activity} colors={orbColors} className="w-[min(120px,30vw)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[0.98]" />
-                  <span className="absolute inset-0 grid place-items-center">
-                    <span className={`grid h-11 w-11 place-items-center rounded-full bg-white/25 text-white backdrop-blur-sm transition-opacity ${phase === 'idle' ? 'opacity-100' : 'opacity-0'}`}>
-                      <MicIcon className="h-5 w-5" />
-                    </span>
-                  </span>
-                </button>
+                <MicButton big phase={phase} getActivity={activity} onClick={talk} />
               )}
-              <p className="mt-1 text-[17px] font-bold tracking-tight">{phase === 'idle' ? 'Namaskaram! Ask me about Vizag' : PHASE[phase].title}</p>
+              <p className="mt-3 text-[17px] font-bold tracking-tight">{phase === 'idle' ? 'Namaskaram! Ask me about Vizag' : PHASE[phase].title}</p>
               <p className="mt-1 max-w-[300px] text-[13px] leading-snug text-ink/60">
-                {phase === 'idle' ? 'Tap the orb and speak in తెలుగు, हिन्दी or English: buses, the way somewhere, or a landmark\u2019s story.' : PHASE[phase].detail}
+                {phase === 'idle' ? 'Tap the microphone and speak in తెలుగు, हिन्दी or English: buses, the way somewhere, or a landmark\u2019s story.' : PHASE[phase].detail}
               </p>
               <p className="mt-4 mb-2 self-start text-[11px] font-semibold tracking-wider text-ink/50 uppercase">Or try</p>
               <div className="flex w-full flex-col gap-1.5">
@@ -354,7 +367,7 @@ export function GuidePanel() {
                 ) : (
                   <div key={i} data-msg="guide">
                     <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
-                      <MiniOrb className="h-[18px] w-[18px]" />
+                      <BotMark className="h-[18px] w-[18px]" />
                       Ask Vizag
                     </p>
                     <p lang={replyLanguage(b.text).slice(0, 2)} className={`text-[14.5px] leading-relaxed ${b.error ? 'rounded-[14px] bg-danger/[0.07] px-3 py-2 text-danger' : 'text-ink'}`}>
@@ -373,7 +386,7 @@ export function GuidePanel() {
               {busy && (
                 <div role="status">
                   <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink/55">
-                    <MiniOrb className="h-[18px] w-[18px]" />
+                    <BotMark className="h-[18px] w-[18px]" />
                     Ask Vizag
                   </p>
                   <span className="inline-flex items-center gap-1 py-1" aria-label="Thinking">
@@ -409,9 +422,7 @@ export function GuidePanel() {
           )}
           <div className="flex items-center gap-1.5 rounded-[22px] bg-paper p-1 shadow-[inset_0_0_0_1px_rgba(11,31,51,0.1)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_rgba(14,107,168,0.55)]">
             {(!empty || peek) && mic.supported && (
-              <button type="button" onClick={talk} aria-label={PHASE[phase].action} title={PHASE[phase].action} className="relative flex-none rounded-full">
-                {open && <VoiceOrb getActivity={activity} colors={orbColors} calm={0.45} className="w-11" />}
-              </button>
+              <MicButton phase={phase} getActivity={activity} onClick={talk} />
             )}
             <input
               ref={inputRef}
@@ -488,17 +499,67 @@ function PeekLine({ empty, phase, busy, reply, onAsk, onMore, onStop }: { empty:
 
 type Phase = 'idle' | 'asking' | 'listening' | 'hearing' | 'thinking' | 'speaking';
 const PHASE: Record<Phase, { title: string; detail: string; action: string }> = {
-  idle: { title: 'Tap the orb and speak', detail: '', action: 'Tap and speak your question' },
+  idle: { title: 'Tap the microphone and speak', detail: '', action: 'Tap and speak your question' },
   asking: { title: 'Allow the microphone', detail: 'The browser asks once; the recording goes only to Sarvam to be transcribed.', action: 'Waiting for the microphone' },
-  listening: { title: 'Listening…', detail: 'Speak now. It stops by itself when you pause, or tap the orb.', action: 'Stop listening' },
+  listening: { title: 'Listening…', detail: 'Speak now. It stops by itself when you pause, or tap the button.', action: 'Stop listening' },
   hearing: { title: 'Understanding you…', detail: 'Sarvam Saaras is writing down what you said.', action: 'Understanding' },
   thinking: { title: 'Thinking…', detail: 'Sarvam 105B is looking it up in the timetable, the map and the landmark pages.', action: 'Thinking' },
   speaking: { title: 'Speaking…', detail: 'Bulbul is reading the answer aloud.', action: 'Stop speaking and ask again' },
 };
 
-/** A small still orb (CSS), for avatars and the header: one live WebGL orb on screen is enough. */
-/** Ask Vizag's mark: a speech bubble with a voice in it, on the sea-blue tile. Drawn here, sharp at 16-32 px. */
-function MiniOrb({ className = '' }: { className?: string }) {
+/**
+ * The microphone: a solid coral button that says what it does. Listening, it turns to a stop square and a ring round it
+ * follows the voice; while the guide works it shows that, and a tap while it speaks stops it and listens again.
+ */
+function MicButton({ big = false, phase, getActivity, onClick }: { big?: boolean; phase: Phase; getActivity: () => number; onClick: () => void }) {
+  const ring = useRef<HTMLSpanElement>(null);
+  const read = useRef(getActivity);
+  read.current = getActivity;
+  const live = phase === 'listening' || phase === 'speaking';
+  useEffect(() => {
+    if (!live || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    let level = 0;
+    const frame = () => {
+      level += (read.current() - level) * 0.25;
+      if (ring.current) ring.current.style.transform = `scale(${1 + level * 0.42})`;
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [live]);
+  const working = phase === 'hearing' || phase === 'thinking' || phase === 'asking';
+  const icon = big ? 'h-9 w-9' : 'h-[22px] w-[22px]';
+  return (
+    <button type="button" onClick={onClick} aria-label={PHASE[phase].action} title={PHASE[phase].action} className={`group flex flex-none flex-col items-center rounded-[22px] ${big ? 'px-4 pt-2.5' : ''}`}>
+      <span className={`relative grid place-items-center ${big ? 'h-20 w-20' : 'h-11 w-11'}`}>
+        {live && <span ref={ring} aria-hidden className={`absolute inset-0 rounded-full ${phase === 'listening' ? 'bg-accent/35' : 'bg-primary/30'}`} />}
+        {big && phase === 'idle' && <span aria-hidden className="bot-ring absolute inset-0 rounded-full bg-accent/45" />}
+        <span
+          className={`relative grid h-full w-full place-items-center rounded-full text-white shadow-[0_10px_22px_-8px_rgba(217,84,31,0.75)] transition-[scale,background-color] duration-200 group-hover:scale-105 group-active:scale-95 ${
+            working || phase === 'speaking' ? 'bg-primary shadow-none' : 'bg-accent group-hover:bg-accent-deep'
+          }`}
+        >
+          {phase === 'listening' ? (
+            <span className={`rounded-[5px] bg-white ${big ? 'h-7 w-7' : 'h-4 w-4'}`} />
+          ) : working ? (
+            <span className={`animate-spin rounded-full border-white/35 border-t-white ${big ? 'h-8 w-8 border-4' : 'h-5 w-5 border-[3px]'}`} />
+          ) : (
+            <MicIcon className={icon} />
+          )}
+        </span>
+      </span>
+      {big && (
+        <span className={`mt-3 rounded-full px-3.5 py-1.5 text-[13.5px] leading-none font-bold ${phase === 'idle' ? 'bg-accent/10 text-[#b23c0e]' : 'bg-primary/10 text-primary'}`}>
+          {phase === 'idle' ? 'Tap to speak' : phase === 'listening' ? 'Tap to stop' : phase === 'speaking' ? 'Tap to ask again' : 'One moment…'}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Ask Vizag's mark: the robot's face on the sea-blue tile. Drawn here, simple enough to stay sharp at 18 px. */
+function BotMark({ className = '' }: { className?: string }) {
   const id = useId();
   return (
     <svg aria-hidden viewBox="0 0 32 32" className={`inline-block flex-none drop-shadow-[0_3px_6px_rgba(14,107,168,0.35)] ${className}`}>
@@ -509,11 +570,16 @@ function MiniOrb({ className = '' }: { className?: string }) {
         </linearGradient>
       </defs>
       <rect width="32" height="32" rx="10" fill={`url(#${id})`} />
-      <path d="M9 9.5h14a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-7.5L11 25v-3.5H9A2.5 2.5 0 0 1 6.5 19v-7A2.5 2.5 0 0 1 9 9.5Z" fill="#fff" />
-      <g stroke="#0e6ba8" strokeWidth="1.9" strokeLinecap="round">
-        <path d="M11.5 14.2v2.6M14.5 12.6v5.8M17.5 13.6v3.8M20.5 14.6v1.8" />
+      <path d="M16 10V6.5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="16" cy="5.6" r="2.3" fill="#f26b3a" />
+      <rect x="3.8" y="14.5" width="4" height="6.5" rx="2" fill="#f26b3a" />
+      <rect x="24.2" y="14.5" width="4" height="6.5" rx="2" fill="#f26b3a" />
+      <rect x="6" y="9.5" width="20" height="16.5" rx="7" fill="#fff" />
+      <rect x="8.8" y="12.5" width="14.4" height="10" rx="4.6" fill="#0b2c4a" />
+      <g fill="#7fe3ff">
+        <circle cx="13" cy="17.3" r="1.8" />
+        <circle cx="19" cy="17.3" r="1.8" />
       </g>
-      <circle cx="25.5" cy="6.5" r="3" fill="#f26b3a" stroke="#fff" strokeWidth="1.4" />
     </svg>
   );
 }
@@ -823,12 +889,6 @@ const svg = (children: ReactNode, width = 1.9) => {
   );
   return Icon;
 };
-const MicIcon = svg(
-  <>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
-  </>,
-);
 const SendIcon = svg(<path d="M12 19V5M6 11l6-6 6 6" />, 2.2);
 const NewChatIcon = svg(<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />);
 function SpeakerIcon({ off = false, className }: IconProps & { off?: boolean }) {
