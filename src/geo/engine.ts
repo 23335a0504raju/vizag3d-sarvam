@@ -716,10 +716,6 @@ export class GeoEngine {
     scene.requestRender();
   }
 
-  /**
-   * Street level starts on the nearest mapped road within 250 m of the point in view (so it is not inside a building),
-   * facing along the road in the direction the camera already looks; with no road that close, on the spot itself.
-   */
   /** Centres the Control Room's hologram circle on the point in view, with a radius of about 45 % of the distance to it. */
   private fitHolo(force = false) {
     if (!useCityStore.getState().control) return;
@@ -728,28 +724,37 @@ export class GeoEngine {
     this.holo.update(c, Math.min(6000, Math.max(180, d * 0.45)), force);
   }
 
+  /**
+   * Street level starts on the nearest mapped road within 250 m of the point in view (so it is not inside a building),
+   * facing along the road in the direction the camera already looks. With no road that close it looks up to 4 km
+   * away (the middle of the screen may be the harbour or the sea); near a place asked for by name, it stays there.
+   */
   private async startStreet(on: boolean, move = false) {
     if (!on) return this.camera.setStreet(false);
-    const here = useCityStore.getState().streetAt ?? this.camera.lookingAt();
+    const asked = useCityStore.getState().streetAt;
+    const here = asked ?? this.camera.lookingAt();
     if (!here) return this.camera.setStreet(true);
     const look = this.widget.camera.heading;
     try {
       const index = await loadRoads();
       const kx = 111_320 * Math.cos((here.lat * Math.PI) / 180);
-      const pad = 250 / 110_574;
       let best: { lon: number; lat: number; heading: number } | undefined;
-      let bestD = Infinity;
-      for (const r of index.query(here.lon - pad, here.lat - pad, here.lon + pad, here.lat + pad)) {
-        if (r.cls > 3) continue;
-        const c = r.coords;
-        for (let k = 0; k + 3 < c.length; k += 2) {
-          const d = Math.hypot((c[k] - here.lon) * kx, (c[k + 1] - here.lat) * 110_574);
-          if (d >= bestD) continue;
-          bestD = d;
-          let heading = Math.atan2((c[k + 2] - c[k]) * kx, (c[k + 3] - c[k + 1]) * 110_574);
-          if (Math.cos(heading - look) < 0) heading += Math.PI;
-          best = { lon: c[k], lat: c[k + 1], heading };
+      for (const reach of asked ? [250] : [250, 1000, 4000]) {
+        const pad = reach / 110_574;
+        let bestD = Infinity;
+        for (const r of index.query(here.lon - pad, here.lat - pad, here.lon + pad, here.lat + pad)) {
+          if (r.cls > 3) continue;
+          const c = r.coords;
+          for (let k = 0; k + 3 < c.length; k += 2) {
+            const d = Math.hypot((c[k] - here.lon) * kx, (c[k + 1] - here.lat) * 110_574);
+            if (d >= bestD) continue;
+            bestD = d;
+            let heading = Math.atan2((c[k + 2] - c[k]) * kx, (c[k + 3] - c[k + 1]) * 110_574);
+            if (Math.cos(heading - look) < 0) heading += Math.PI;
+            best = { lon: c[k], lat: c[k + 1], heading };
+          }
         }
+        if (best) break;
       }
       if (useCityStore.getState().street) this.camera.setStreet(true, best, move);
     } catch {
@@ -961,6 +966,7 @@ export class GeoEngine {
     if (this.initialised && (s.isExploring !== prev.isExploring || s.mapLabels !== prev.mapLabels || s.street !== prev.street)) this.syncMapLabels();
     if (s.timeOfDay !== prev.timeOfDay) this.mapLabels.setNight(s.timeOfDay === 'night');
     if (s.guideOpen !== prev.guideOpen || s.busesOn !== prev.busesOn || s.isDrawerOpen !== prev.isDrawerOpen || s.place !== prev.place || s.busRoute !== prev.busRoute || s.busStop !== prev.busStop || s.dataPanelOpen !== prev.dataPanelOpen) this.mapLabels.refresh();
+    if (s.busFollow && !prev.busFollow) this.camera.dropStreet();
     if (s.tour !== prev.tour) this.syncTour(s.tour);
     if (s.street !== prev.street || (s.street && s.streetAt !== prev.streetAt)) {
       void this.startStreet(s.street, s.street && prev.street);

@@ -512,8 +512,8 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleTour: () =>
     set((s) => (s.tour ? { tour: false, tourStop: null } : { tour: true, street: false, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null, dataPanelOpen: false })),
   setTourStop: (tourStop) => set({ tourStop }),
-  toggleStreet: () => set((s) => (s.street ? { street: false, streetAt: null, walkPad: null } : { street: true, streetAt: null, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null })),
-  enterStreetAt: (at) => set({ street: true, streetAt: { ...at }, tour: false, tourStop: null, autoRotate: false, isDrawerOpen: false, selectedLandmarkId: null }),
+  toggleStreet: () => set((s) => (s.street ? { street: false, streetAt: null, walkPad: null } : { street: true, streetAt: null, tour: false, tourStop: null, autoRotate: false, busFollow: false, isDrawerOpen: false, selectedLandmarkId: null })),
+  enterStreetAt: (at) => set({ street: true, streetAt: { ...at }, tour: false, tourStop: null, autoRotate: false, busFollow: false, isDrawerOpen: false, selectedLandmarkId: null }),
   toggleControl: () =>
     set((s) =>
       s.control

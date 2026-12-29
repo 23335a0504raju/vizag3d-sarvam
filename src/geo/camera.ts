@@ -201,6 +201,7 @@ export class CameraController {
 
   private flyPose(pose: Camera, duration = 2.4) {
     const { scene } = this.widget;
+    this.dropStreet();
     scene.camera.cancelFlight();
     // Set before the flight: one of no length (reduced motion) completes inside flyTo.
     this.flying = true;
@@ -552,6 +553,7 @@ export class CameraController {
     /** Optional: resolves when the stop may end (its narration finished); the camera circles until then. */
     hold?: (index: number) => Promise<void>,
   ) {
+    this.dropStreet();
     const token = ++this.tourToken;
     this.setAutoRotate(false);
     for (let i = 0; token === this.tourToken; i = (i + 1) % stops.length) {
@@ -615,12 +617,8 @@ export class CameraController {
       this.lastTick = performance.now();
       scene.camera.frustum.near = 0.3;
     } else {
-      this.street = false;
-      this.keys.clear();
-      ctl.enableTranslate = ctl.enableZoom = ctl.enableTilt = ctl.enableRotate = true;
-      ctl.enableLook = false;
-      scene.camera.frustum.near = 1;
       const back = this.streetReturn;
+      this.dropStreet();
       if (back) {
         scene.camera.flyTo({
           destination: back.position,
@@ -631,6 +629,25 @@ export class CameraController {
       }
     }
     scene.requestRender();
+  }
+
+  /**
+   * Leaves street level where the camera is, because something else takes it (a route or place to show, the tour, a
+   * followed bus). Without this the walker's feet pulled the camera down to eye height wherever the flight ended:
+   * a route framed from over the bay left nothing but sea on the screen.
+   */
+  dropStreet() {
+    if (!this.street) return;
+    const { scene } = this.widget;
+    const ctl = scene.screenSpaceCameraController;
+    this.street = false;
+    this.streetReturn = undefined;
+    this.keys.clear();
+    this.pad = null;
+    ctl.enableTranslate = ctl.enableZoom = ctl.enableTilt = ctl.enableRotate = true;
+    ctl.enableLook = false;
+    scene.camera.frustum.near = 1;
+    if (useCityStore.getState().street) useCityStore.setState({ street: false, streetAt: null, walkPad: null });
   }
 
   /** One frame of walking: move along the heading, stay at eye height above the ground. */

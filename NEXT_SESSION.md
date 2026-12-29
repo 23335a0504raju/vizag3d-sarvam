@@ -35,13 +35,7 @@ HOW TO PRESENT IT
 - The point: a person in Vizag asks by voice in Telugu, Hindi or English and hears the answer in that
   language, and the guide moves the map. Lead the video with the Telugu voice question.
 
-NEXT TARGET (I reported it on Dec 28, late evening; not looked into yet)
-- Walk shows a blank, sea-coloured screen on the live site. On screen then: Directions open (Kancharapalem to
-  Siripuram Junction, Walk tab, 1h 11m), my location on, the guide open, and the "Street level - W A S D" hint
-  at the bottom, so street level was on too. Reproduce: guide bus question, then the target button, then Walk.
-
 DO, IN ORDER
-0. Fix the NEXT TARGET above.
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
 2. Fit .data-work/SUBMISSION.md to the real form's fields. True facts only.
 3. On Dec 29 push only what is needed, tested first: a visitor who opens the site during a deploy can get a page that never loads.
@@ -97,6 +91,16 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   test, not the app.
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
+
+## Session 2026-12-29: Walk's blank, sea-coloured screen fixed
+
+- Cause: with street level on, anything that flew the camera (Directions, Walk, my location, a landmark) was pulled down to
+  eye height where the flight ended. The route from Kancharapalem to Siripuram is framed from over the bay: only sea.
+  Now every flight, the tour and a followed bus leave street level first (`dropStreet`, camera.ts).
+- The same cause stopped the tour at once when it was started from street level.
+- Street level looks up to 4 km for a road when there is none within 250 m (on a phone the middle of the screen was the harbour).
+- "Where am I" passed on the live site (`whereami.mjs exact`). Test: `walkstreet.mjs desk|phone streetfirst,walkfirst,dirfromstreet,mefromstreet,tourfromstreet,busfollow,stay,esc`.
+- dir.mjs `swap` on a phone fails right after `search`: the button is inside the folded sheet (the test, not the app).
 
 ## Session 2026-12-28 night: trip on the map, "where am I"
 
