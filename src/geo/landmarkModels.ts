@@ -16,6 +16,7 @@ import {
   Matrix3,
   Matrix4,
   PerInstanceColorAppearance,
+  ShadowMode,
   PolygonGeometry,
   PolygonHierarchy,
   Primitive,
@@ -924,6 +925,7 @@ export class LandmarkModels {
     for (const g of STEEL_GAS_HOLDERS) this.anchors.push({ lon: g.lon, lat: g.lat, heading: 0, parts: gasHolder(g.d, g.h), landmark: 'industry' });
     for (const t of doc.tanks) this.anchors.push({ lon: t.lon, lat: t.lat, heading: 0, parts: tank(t.diameter, t.height), landmark: industryOf(t.lon, t.lat) });
     for (const c of doc.cranes) this.anchors.push({ lon: c.lon, lat: c.lat, heading: c.heading, parts: crane(), landmark: industryOf(c.lon, c.lat) });
+    this.chimneys = doc.chimneys ?? [];
     for (const c of doc.chimneys ?? []) this.anchors.push({ lon: c.lon, lat: c.lat, heading: 0, parts: chimney(c.height, c.diameter), landmark: industryOf(c.lon, c.lat) });
     for (const c of doc.conveyors ?? []) {
       const [lon0, lat0] = c.line[0];
@@ -982,7 +984,8 @@ export class LandmarkModels {
     const lit: GeometryInstance[] = [];
     const add = (list: GeometryInstance[], look: { closed: boolean; translucent: boolean; flat?: boolean }) => {
       if (!list.length) return undefined;
-      const p = scene.primitives.add(new Primitive({ geometryInstances: list.splice(0), appearance: new PerInstanceColorAppearance(look), asynchronous: false })) as Primitive;
+      const p = scene.primitives.add(new Primitive({ geometryInstances: list.splice(0), appearance: new PerInstanceColorAppearance(look), asynchronous: false, shadows: this.shadows && !look.flat && !look.translucent ? ShadowMode.ENABLED : ShadowMode.DISABLED })) as Primitive;
+      if (!look.flat && !look.translucent) this.casters.add(p);
       this.primitives.push(p);
       return p;
     };
@@ -1055,6 +1058,17 @@ export class LandmarkModels {
     for (const p of primitives) this.widget.scene.primitives.remove(p);
     this.widget.scene.requestRender();
   }
+
+  private shadows = false;
+  /** Solid parts: these cast and catch shadows in the realistic look. */
+  private readonly casters = new WeakSet<Primitive>();
+  setShadows(on: boolean) {
+    this.shadows = on;
+    for (const p of this.primitives) if (this.casters.has(p)) p.shadows = on ? ShadowMode.ENABLED : ShadowMode.DISABLED;
+  }
+
+  /** The mapped chimneys, once loaded. */
+  chimneys: { lon: number; lat: number; height: number }[] = [];
 
   /** Lit windows show at Night only. */
   setNight(night: boolean) {

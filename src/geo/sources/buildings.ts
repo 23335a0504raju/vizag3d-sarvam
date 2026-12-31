@@ -1,6 +1,7 @@
 import { Cartesian3, Cartesian4, Cesium3DTileset, Cesium3DTileStyle, createOsmBuildingsAsync, Credit, CustomShader, CustomShaderMode, TextureUniform, UniformType } from 'cesium';
 import { APARTMENT_HIDDEN } from '../apartmentModel';
 import { HEIGHT_DATA_COLORS, type BuildingSourceId } from '../config';
+import { plasterNormals, TURN_NORMAL } from '../realMaterials';
 
 /**
  * 3D building sources. Both are 3D Tiles, so the engine treats them the same.
@@ -85,9 +86,7 @@ export function buildingStyle(id: BuildingSourceId, dataView: boolean): Cesium3D
  * The style's colour multiplies the result afterwards, so the use colours still apply.
  * Tiles built before the facade grid have no _FACADE attribute; Cesium then reads it as (0, 0): plain walls.
  */
-export const FACADE_SHADER = new CustomShader({
-  mode: CustomShaderMode.MODIFY_MATERIAL,
-  uniforms: {
+const facadeUniforms = () => ({
     u_night: { type: UniformType.FLOAT, value: 0 },
     /** Control Room: 1 draws the city outside a circle (u_holoCentre, Earth-fixed metres; u_holoRadius, m) as a glowing hologram. */
     u_holo: { type: UniformType.FLOAT, value: 0 },
@@ -99,8 +98,10 @@ export const FACADE_SHADER = new CustomShader({
     u_pop: { type: UniformType.SAMPLER_2D, value: new TextureUniform({ typedArray: new Uint8Array(4), width: 1, height: 1 }) },
     /** Warm bounce light on every surface (share of its colour), so walls in shade read as warm stucco, not slate. */
     u_fill: { type: UniformType.VEC3, value: new Cartesian3(0.3, 0.27, 0.22) },
-  },
-  fragmentShaderText: /* glsl */ `
+});
+
+/** `//REAL` lines are the "Realistic look"'s own (facadeShader). */
+const FACADE_FRAGMENT = /* glsl */ `
     float facadeHash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
     }
@@ -132,6 +133,14 @@ export const FACADE_SHADER = new CustomShader({
         material.diffuse *= vec3(tone, tone * 0.985, tone * 0.96);
         // Industrial roofs (marked 65400 by build_tiles.py): sheet metal, cooler and a little darker.
         if (f.x < 65500.0) material.diffuse *= mix(vec3(0.90, 0.94, 1.0), vec3(1.0, 0.86, 0.80), step(0.85, facadeHash(vec2(id, 23.0))));
+        //REAL vec2 ruv = fsInput.attributes.positionMC.xy * 0.22;
+        //REAL vec4 rp = texture(u_plaster, ruv);
+        //REAL float rnear = 1.0 - smoothstep(150.0, 900.0, length(fsInput.attributes.positionEC));
+        //REAL vec3 rts = vec3((rp.xy * 2.0 - 1.0) * 0.8 * rnear, 1.0);
+        //REAL material.normalEC = turnNormal(material.normalEC, fsInput.attributes.positionEC, ruv, rts);
+        //REAL material.diffuse *= mix(1.0, mix(0.80, 1.06, rp.a), rnear);
+        //REAL material.roughness = f.x < 65500.0 ? 0.42 : 0.88;
+        //REAL material.specular = f.x < 65500.0 ? vec3(0.22) : vec3(0.035);
         material.emissive += material.diffuse * u_fill * 0.6;
         material.emissive += ht * 0.03 * ha;
         return;
@@ -165,6 +174,10 @@ export const FACADE_SHADER = new CustomShader({
         float footI = mix(0.74, 1.0, smoothstep(-0.15, 0.85, gi.y));
         material.diffuse = mix(body, vec3(0.20, 0.26, 0.31), winI * 0.80) * footI;
         material.roughness = mix(material.roughness, 0.4, winI);
+        //REAL float slopeI = cos(gi.x * 37.699) * 0.55 * ribD * (1.0 - winI);
+        //REAL material.normalEC = turnNormal(material.normalEC, fsInput.attributes.positionEC, gi, vec3(slopeI, 0.0, 1.0));
+        //REAL material.roughness = mix(0.45, 0.1, winI);
+        //REAL material.specular = mix(vec3(0.16), vec3(0.06), winI);
         material.emissive += material.diffuse * u_fill;
         if (ha > 0.0) {
           material.emissive += (ht * 0.01 + mix(ht, vec3(1.0), 0.3) * (winI * dI * 1.0 + (1.0 - rib) * ribD * 0.25)) * ha;
@@ -192,6 +205,19 @@ export const FACADE_SHADER = new CustomShader({
       vec3 glass = vec3(0.36, 0.42, 0.48);
       material.diffuse = mix(material.diffuse, glass, win * 0.78) * foot * (1.0 - 0.10 * slab);
       material.roughness = mix(material.roughness, 0.35, win);
+      //REAL vec2 puv = g * vec2(1.0, 0.9);
+      //REAL vec4 pl = texture(u_plaster, puv);
+      // Window reveals: the wall leans in at each side of the opening; the glass itself is a touch uneven, pane by pane.
+      //REAL float rx = smoothstep(0.17, 0.24, r.x) * (1.0 - smoothstep(0.24, 0.29, r.x)) - smoothstep(0.71, 0.76, r.x) * (1.0 - smoothstep(0.76, 0.83, r.x));
+      //REAL float ry = smoothstep(0.23, 0.30, r.y) * (1.0 - smoothstep(0.30, 0.36, r.y)) - smoothstep(0.70, 0.76, r.y) * (1.0 - smoothstep(0.76, 0.83, r.y));
+      //REAL float inX = step(0.2, r.x) * step(r.x, 0.8), inY = step(0.26, r.y) * step(r.y, 0.8);
+      //REAL vec2 reveal = vec2(rx * inY, ry * inX) * 0.9 * detail * step(0.0, g.y) * step(0.5, f.x);
+      //REAL vec2 pane = (vec2(facadeHash(floor(g) + id), facadeHash(floor(g) * 1.7 + id)) - 0.5) * 0.05 * detail;
+      //REAL vec2 grain = (pl.xy * 2.0 - 1.0) * 0.7 * detail;
+      //REAL material.normalEC = turnNormal(material.normalEC, fsInput.attributes.positionEC, g, vec3(mix(grain, pane, win) + reveal, 1.0));
+      //REAL material.diffuse *= mix(mix(1.0, mix(0.86, 1.04, pl.a), detail), 0.55, win);
+      //REAL material.specular = mix(vec3(0.035), vec3(0.09), win);
+      //REAL material.roughness = mix(0.86, 0.07, win);
       material.emissive += material.diffuse * u_fill;
       if (ha > 0.0) {
         // Window grid and floor lines glow in the hologram colour (lighter where they cross), over a dim body.
@@ -241,8 +267,34 @@ export const FACADE_SHADER = new CustomShader({
         material.emissive += vec3(0.5, 0.9, 1.0) * band * 2.2;
       }
     }
-  `,
-});
+  `;
+
+export const FACADE_SHADER = new CustomShader({ mode: CustomShaderMode.MODIFY_MATERIAL, uniforms: facadeUniforms(), fragmentShaderText: FACADE_FRAGMENT });
+
+/** The realistic facade, made when first asked for: phones and the plain look never compile it. */
+let realFacade: CustomShader | undefined;
+/** What the plain shader was last given, so the realistic one starts the same; later changes go to both. */
+const given = new Map<string, unknown>();
+{
+  const own = FACADE_SHADER.setUniform.bind(FACADE_SHADER);
+  FACADE_SHADER.setUniform = (name: string, value: Parameters<CustomShader['setUniform']>[1]) => {
+    own(name, value);
+    given.set(name, value);
+    realFacade?.setUniform(name, value);
+  };
+}
+export function facadeShader(real: boolean): CustomShader {
+  if (!real) return FACADE_SHADER;
+  if (!realFacade) {
+    realFacade = new CustomShader({
+      mode: CustomShaderMode.MODIFY_MATERIAL,
+      uniforms: { ...facadeUniforms(), u_plaster: { type: UniformType.SAMPLER_2D, value: plasterNormals() } },
+      fragmentShaderText: TURN_NORMAL + FACADE_FRAGMENT.replaceAll('//REAL', ''),
+    });
+    for (const [name, value] of given) realFacade.setUniform(name, value as Parameters<CustomShader['setUniform']>[1]);
+  }
+  return realFacade;
+}
 
 export async function createBuildings(id: Exclude<BuildingSourceId, 'none'>, lowPower: boolean): Promise<Cesium3DTileset> {
   let tileset: Cesium3DTileset;

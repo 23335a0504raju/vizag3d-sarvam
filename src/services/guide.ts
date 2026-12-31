@@ -746,14 +746,14 @@ const TOOLS: Record<string, Tool> = {
 
   control_app: {
     description:
-      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level (optionally at a named place), the bus clock (bus_time: see the buses as at another time today), the card of a landmark (open_card), the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels. Only when the user asks for one of these changes: never for a question the app cannot answer (weather, news, prices).',
+      'Change the app itself, not to look something up: the light (morning, sunset, night), the cinematic tour, street level (optionally at a named place), the bus clock (bus_time: see the buses as at another time today), the card of a landmark (open_card), the Control Room, the Discover panel, city buses on the map, map layers (map_names, roads, trees, height_data, lens, realistic, outlines), reset the view, zoom, show my location, open the directions panel for two places, or close the open panels. Only when the user asks for one of these changes: never for a question the app cannot answer (weather, news, prices).',
     parameters: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'bus_time', 'open_card', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
-          description: 'morning, sunset, night: the light. map_names: the names written on the map. trees: the 3D trees (చెట్లు, पेड़). roads: the road lines. The others: what to turn on, off, open or do.',
+          enum: ['morning', 'sunset', 'night', 'tour', 'street_level', 'bus_time', 'open_card', 'control_room', 'discover', 'buses', 'map_names', 'roads', 'trees', 'height_data', 'lens', 'realistic', 'outlines', 'reset_view', 'zoom_in', 'zoom_out', 'my_location', 'directions', 'close_panels'],
+          description: 'morning, sunset, night: the light. map_names: the names written on the map. trees: the 3D trees (చెట్లు, पेड़). roads: the road lines. realistic: the realistic look (shadows, reflections, glow). The others: what to turn on, off, open or do.',
         },
         on: { type: 'boolean', description: 'true to turn on or open, false to turn off, hide or close. Default true.' },
         from: { type: 'string', description: 'directions only: start, in English' },
@@ -771,7 +771,7 @@ const TOOLS: Record<string, Tool> = {
       // Toggles only when the state differs, so "turn it on" twice keeps it on.
       const set = (now: boolean, toggle: () => void) => now !== on && toggle();
       // Says what changed: asked in Hindi to remove the trees, the model hid the names and answered that the trees were gone.
-      const WHAT: Record<string, string> = { map_names: 'the names written on the map', trees: 'the 3D trees', roads: 'the road lines', height_data: 'the building height colours', lens: 'the miniature lens blur', outlines: 'the area outlines' };
+      const WHAT: Record<string, string> = { map_names: 'the names written on the map', trees: 'the 3D trees', roads: 'the road lines', height_data: 'the building height colours', lens: 'the miniature lens blur', realistic: 'the realistic look (shadows, water reflections, glow)', outlines: 'the area outlines' };
       const state = (now: boolean) => ({ done: true, changed: WHAT[action] ?? action, now: now ? 'on' : 'off', note: 'If this is not what the user asked to change, call control_app again: put this one back and change the right one.' });
       s.startExploring();
       const layers: Record<string, [boolean, () => void]> = {
@@ -780,6 +780,7 @@ const TOOLS: Record<string, Tool> = {
         trees: [s.trees, s.toggleTrees],
         height_data: [s.buildingData, s.toggleBuildingData],
         lens: [s.lens, s.toggleLens],
+        realistic: [s.realistic, s.toggleRealistic],
         outlines: [s.outlines, s.toggleOutlines],
         tour: [s.tour, s.toggleTour],
         street_level: [s.street, s.toggleStreet],

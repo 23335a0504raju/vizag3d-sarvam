@@ -15,7 +15,7 @@ buttons work, the live buses look right, the Telugu and Hindi voices sound natur
 
 WHERE IT STANDS (2026-12-31)
 - The contest is behind us (my words, Dec 31): work and push normally.
-- Last work: "Session 2026-12-31" (ATM answers, shorter bus answers, pages opened during a deploy).
+- Last work: "Session 2026-12-31": the Realistic look (View menu, off by default), street level at night no longer black.
 - Not known to be checked: iPhone Safari (the phone models were not given).
 - Watch: one live voice answer took 20 s on Dec 31 (speech-to-text 11 s of it), right after a deploy; 11 s earlier that day.
 - The live bus feed (reclaim.city) is unofficial and can stop.
@@ -80,6 +80,23 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   test, not the app.
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
+
+## Session 2026-12-31, later: the Realistic look (asked for: PBR materials and a list of 11 effects)
+
+- View menu > Realistic look, or ask the guide. Off by default: it costs speed. `src/geo/realistic.ts` turns it on and off.
+- Normal maps (walls), PBR glass and walls: `facadeShader(true)` in sources/buildings.ts, textures in realMaterials.ts.
+  Alpha maps: tree crown edges (within 250-500 m) and steam. Shadows: 1.6 km, none at night. Image-based light: Cesium's sky map.
+  Emissive windows with HDR bloom (own bright pass, sky left out). Water reflections, sun shafts, motion blur: one pass, screenLight.ts.
+  GPU particles: steamLayer.ts, on the 4 mapped chimneys; decoration, not data. Clear coat: the buses, in both looks.
+- Limits: reflections mirror only what is on screen; landmark models get shadows but no new materials; no motion blur with reduced motion.
+- Traps: `czm_windowToEyeCoordinates` wants the raw depth, not czm_readDepth. In HDR a negative brightnessShift gives pure black
+  (lighting.ts lowers the light instead). MSAA is swapped for FXAA while it is on, or the speed halves.
+- **Street level's ground was black at night, in the plain look too:** the ground haze must be off below the ellipsoid, and that check
+  did not run at street level (`matchAtmosphere`, camera.ts).
+- Speed on this computer, morning, off then on (fps, two readings each): desktop towers 34/34 and 31/25, harbour 49/39 and 35/37, city
+  69/77 and 67/69; phone size towers 115/142 and 74/101, harbour 158/137 and 98/77, city 129/161 and 61/110. Not tried on a real phone.
+- Tests: `real.mjs shots|fps <views> <times> desk|phone`, `realstreet.mjs plain|real <time>`, `realoff.mjs desk|phone [time]` (nothing left
+  behind after switching off), `realbus2.mjs plain|real [time]`, `blur.mjs`.
 
 ## Session 2026-12-31: live site checked, then leftovers fixed
 

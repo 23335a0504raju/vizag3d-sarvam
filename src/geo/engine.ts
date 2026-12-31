@@ -49,6 +49,7 @@ import { RouteLayer } from './routeLayer';
 import { TripLayer } from './tripLayer';
 import { GroyneLayer } from './groyneLayer';
 import { SurfLayer } from './surfLayer';
+import { RealisticLook } from './realistic';
 import { TreesLayer } from './treesLayer';
 import { buildingStyle, createBuildings, FACADE_SHADER, OPEN_BUILDINGS_CREDIT } from './sources/buildings';
 import { createTerrain } from './sources/terrain';
@@ -133,6 +134,7 @@ export class GeoEngine {
   private dem: LocalDem | undefined;
   private active: DataSources;
   private tiltShift: TiltShift | undefined;
+  private readonly realistic: RealisticLook;
   /** Whether the drawn map's tiles include the roads (undefined when the drawn map isn't the base). */
   private drawnRoads: boolean | undefined;
   /** The drawn map's water tone (MapTone), rebuilt when the time of day moves to or from Sunset. */
@@ -209,7 +211,23 @@ export class GeoEngine {
     this.overlays = new OverlayLayer(this.widget);
     this.roads = new RoadsLayer(this.widget);
     this.models = new LandmarkModels(this.widget);
-    this.trees = new TreesLayer(this.widget, this.lowPower, (tileset) => this.lighting.setTrees(tileset));
+    this.realistic = new RealisticLook(
+      this.widget,
+      {
+        buildings: () => this.buildings,
+        trees: () => this.trees?.primitive,
+        setModelShadows: (on) => this.models.setShadows(on),
+        chimneys: () => (this.modelsLoaded ? this.models.chimneys.map((c) => ({ ...c, top: this.heightAt(c.lon, c.lat) + c.height })) : []),
+        relight: () => this.lighting.refreshImagery(),
+        // The sea is flat at sea level only on our own terrain.
+        seaLevel: (lon, lat) => (this.active.terrain === 'copernicus' ? this.dem?.undulation(lon, lat) : undefined),
+      },
+      reducedMotion(),
+    );
+    this.trees = new TreesLayer(this.widget, this.lowPower, (tileset) => {
+      this.lighting.setTrees(tileset);
+      this.realistic.refresh();
+    });
     // Walking stops at walls but passes through trees (most are a decorative scatter, not real trunks).
     this.camera.walkExclude = () => (this.trees.primitive ? [this.trees.primitive] : []);
     this.routeLayer = new RouteLayer(this.widget);
@@ -255,6 +273,7 @@ export class GeoEngine {
     this.active = { ...st.sources };
     this.lighting.apply(st.timeOfDay, false);
     this.models.setNight(st.timeOfDay === 'night');
+    this.realistic.setTime(st.timeOfDay);
     this.applyCamera(st.cameraRequest, st, true);
     this.sync(st, undefined);
     this.disposers.push(useCityStore.subscribe((s, prev) => this.initialised && this.sync(s, prev)));
@@ -507,6 +526,7 @@ export class GeoEngine {
         this.widget.scene.primitives.add(tileset);
         this.buildings = tileset;
         this.lighting.setBuildings(tileset);
+        this.realistic.refresh();
         this.buildingsId = candidate;
         this.active.buildings = candidate;
         if (candidate === 'vizag-open') this.widget.creditDisplay.addStaticCredit(OPEN_BUILDINGS_CREDIT);
@@ -546,6 +566,7 @@ export class GeoEngine {
     if (!this.modelsLoaded) return;
     const hs = await this.groundHeights(this.models.points());
     if (!this.destroyed) await this.models.place(hs, this.active.terrain === 'copernicus');
+    if (!this.destroyed) this.realistic.refresh();
   }
 
   /**
@@ -950,6 +971,7 @@ export class GeoEngine {
       this.lighting.apply(s.timeOfDay, true);
       this.models.setNight(s.timeOfDay === 'night');
       this.surf.setTime(s.timeOfDay);
+      this.realistic.setTime(s.timeOfDay);
       // Re-tone the water when the light changes colour, at the end of the transition, not before it.
       window.clearTimeout(this.retoneTimer);
       this.retoneTimer = window.setTimeout(() => {
@@ -978,6 +1000,7 @@ export class GeoEngine {
       this.tiltShift.enabled = s.lens && !s.street;
       this.widget.scene.requestRender();
     }
+    if (s.realistic !== prev.realistic) this.realistic.setEnabled(s.realistic);
     if (s.outlines !== prev.outlines) this.overlays.setVisible(s.outlines);
     if (s.roads !== prev.roads) this.syncRoads();
     if (s.trees !== prev.trees) void this.trees.setVisible(s.trees);
@@ -1025,6 +1048,7 @@ export class GeoEngine {
     this.roads.destroy();
     this.holo.destroy();
     this.trees.destroy();
+    this.realistic.destroy();
     this.models.destroy();
     this.routeLayer.destroy();
     this.buses.destroy();

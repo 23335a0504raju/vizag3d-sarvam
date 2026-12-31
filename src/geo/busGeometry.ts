@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Shape } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -101,7 +101,8 @@ export async function buildBus(paint: string): Promise<Blob> {
   }
 
   const group = new Group();
-  group.add(new Mesh(mergeGeometries(solid), new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 })));
+  // Painted bodywork under a clear coat (KHR_materials_clearcoat), which mirrors the sky.
+  group.add(new Mesh(mergeGeometries(solid), new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.12 })));
   // Lamps and the route board keep some glow in shade and at night.
   group.add(new Mesh(mergeGeometries(lights), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: '#5a4020' })));
   // Light beams on the road: a headlight wedge ahead (about 17 m long, 10 m wide at the far end) and a short red glow

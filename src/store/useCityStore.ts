@@ -167,6 +167,8 @@ interface CityState {
   autoRotate: boolean;
   /** Tilt-shift "miniature" lens for close views (visual only). */
   lens: boolean;
+  /** Realistic look: shadows, reflections, bloom and PBR materials (realistic.ts). */
+  realistic: boolean;
   /** Show the OpenStreetMap outlines (sanctuary boundary, parks). */
   outlines: boolean;
   /** Colour buildings by where their height comes from (recorded, levels, estimated). */
@@ -234,6 +236,7 @@ interface CityState {
   setCategoryFilter: (filter: CategoryFilter) => void;
   toggleAutoRotate: () => void;
   toggleLens: () => void;
+  toggleRealistic: () => void;
   toggleOutlines: () => void;
   toggleBuildingData: () => void;
   zoom: (factor: number) => void;
@@ -420,6 +423,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   categoryFilter: 'all',
   autoRotate: false,
   lens: true,
+  realistic: false,
   outlines: true,
   buildingData: false,
   retry: 0,
@@ -476,6 +480,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),
 
   toggleLens: () => set((s) => ({ lens: !s.lens })),
+  toggleRealistic: () => set((s) => ({ realistic: !s.realistic })),
 
   discoverOpen: false,
   guideOpen: false,

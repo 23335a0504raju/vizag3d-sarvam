@@ -457,6 +457,7 @@ export class CameraController {
 
   /** Auto-rotate: orbit slowly around the point in the centre of the view. */
   private tick() {
+    this.matchAtmosphere();
     if (this.street) return this.walk();
     this.keepAboveGround();
     if (!this.rotating) return;
@@ -475,20 +476,24 @@ export class CameraController {
     scene.requestRender();
   }
 
+  /** Ground atmosphere off while the camera is below the ellipsoid (see ATMOSPHERE_MIN_HEIGHT), at street level too. */
+  private matchAtmosphere() {
+    const { scene } = this.widget;
+    const atmosphere = scene.camera.positionCartographic.height > ATMOSPHERE_MIN_HEIGHT;
+    if (scene.globe.showGroundAtmosphere !== atmosphere) {
+      scene.globe.showGroundAtmosphere = atmosphere;
+      scene.requestRender();
+    }
+  }
+
   /**
    * Lifts the camera back above the terrain if it ends up below it (the zoom buttons move it directly, and
-   * finer terrain tiles can load in higher than the coarse ones it was placed on), and switches the ground
-   * atmosphere off while the camera is below the ellipsoid (see ATMOSPHERE_MIN_HEIGHT).
+   * finer terrain tiles can load in higher than the coarse ones it was placed on).
    */
   private keepAboveGround() {
     const { scene } = this.widget;
     const camera = scene.camera;
     const carto = camera.positionCartographic;
-    const atmosphere = carto.height > ATMOSPHERE_MIN_HEIGHT;
-    if (scene.globe.showGroundAtmosphere !== atmosphere) {
-      scene.globe.showGroundAtmosphere = atmosphere;
-      scene.requestRender();
-    }
     const ground = scene.globe.getHeight(carto);
     if (ground === undefined) return;
     const floor = ground + GROUND_CLEARANCE;

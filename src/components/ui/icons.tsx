@@ -51,6 +51,7 @@ export const OrbitIcon = icon(
     <circle cx="12" cy="12" r="2.2" />
   </>,
 );
+export const SparkleIcon = icon(<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />);
 export const LensIcon = icon(
   <>
     <circle cx="12" cy="12" r="8" />

@@ -12,6 +12,7 @@ import {
   DiscoverIcon,
   LayersIcon,
   LensIcon,
+  SparkleIcon,
   LocateIcon,
   OrbitIcon,
   ResetIcon,
@@ -55,6 +56,7 @@ export function ControlRail() {
     useShallow((st) => ({
       autoRotate: st.autoRotate,
       lens: st.lens,
+      realistic: st.realistic,
       discoverOpen: st.discoverOpen,
       tour: st.tour,
       street: st.street,
@@ -103,6 +105,7 @@ export function ControlRail() {
         { label: 'Reset view', desc: 'Back to the bay and Beach Road', Icon: ResetIcon, onClick: s.resetView },
         { label: 'Auto-rotate', desc: 'Slowly circle the middle of the screen', Icon: OrbitIcon, onClick: s.toggleAutoRotate, active: s.autoRotate },
         { label: 'Miniature lens', desc: 'Tilt-shift blur: the city as a scale model', Icon: LensIcon, onClick: s.toggleLens, active: s.lens, quiet: true },
+        { label: 'Realistic look', desc: 'Shadows, reflections and glow; needs a fast computer', Icon: SparkleIcon, onClick: s.toggleRealistic, active: s.realistic, quiet: true },
       ],
     },
     {

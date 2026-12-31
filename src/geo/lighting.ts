@@ -246,10 +246,14 @@ export class LightingController {
     const { scene } = this.widget;
     globe.dynamicAtmosphereLightingFromSun = !night;
     if (scene.skyAtmosphere) {
-      scene.skyAtmosphere.brightnessShift = night ? -0.82 : 0;
+      // In HDR (realistic.ts) the shift is taken off before the picture is toned, which left pure black: that look dims
+      // the sky's own light instead.
+      scene.skyAtmosphere.brightnessShift = night && !scene.highDynamicRange ? -0.82 : 0;
       scene.skyAtmosphere.saturationShift = night ? -0.3 : 0;
     }
-    scene.atmosphere.brightnessShift = night ? -0.7 : 0;
+    // The haze over the ground, the same way (Cesium's own light is 10): shifted in HDR, streets and hills went black.
+    scene.atmosphere.brightnessShift = night && !scene.highDynamicRange ? -0.7 : 0;
+    scene.atmosphere.lightIntensity = night && scene.highDynamicRange ? 0.5 : 10;
     this.widget.scene.requestRender();
   }
 
