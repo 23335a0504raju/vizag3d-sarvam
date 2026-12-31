@@ -10,17 +10,14 @@ Year-End Hackathon (closed on the night of Dec 29, 2026; repo github.com/23335a0
 https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-31", "Rules to
 keep", "GitHub", "How to test", "Test notes". Then README.md.
 
-MY ANSWERS (skip any still in brackets and ask me again at the end)
-- Live buses after the fix: [look right / bus number or place that looks wrong, and what is wrong]
-- My sister's phone: [iQOO? which model]. After reloading, is the map clear and smooth: [yes / no,
-  and what they were doing when it lagged]
-- My phone: [model; is the map smooth; did a voice question work on it]
-- Side buttons that misbehave: [which, and what happens / none]
+CONFIRMED BY ME (Dec 31; don't ask again): the map and voice questions work on my phone and my sister's, the side
+buttons work, the live buses look right, the Telugu and Hindi voices sound natural.
 
 WHERE IT STANDS (2026-12-31)
 - The contest is behind us (my words, Dec 31): work and push normally.
 - Last work: "Session 2026-12-31" (ATM answers, shorter bus answers, pages opened during a deploy).
-- Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
+- Not known to be checked: iPhone Safari (the phone models were not given).
+- Watch: one live voice answer took 20 s on Dec 31 (speech-to-text 11 s of it), right after a deploy; 11 s earlier that day.
 - The live bus feed (reclaim.city) is unofficial and can stop.
 
 HOW TO PRESENT IT
@@ -30,8 +27,7 @@ HOW TO PRESENT IT
   language, and the guide moves the map. Lead the video with the Telugu voice question.
 
 DO, IN ORDER
-1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
-2. Then the open items at the end of NEXT_SESSION.md that I pick.
+1. Nothing is reported broken. Ask me what I want next; the open items further down are optional.
 No new features unless I ask.
 
 HOW TO WORK
