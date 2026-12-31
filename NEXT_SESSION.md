@@ -1,14 +1,14 @@
 # Handoff: next session
 
-Updated 2026-12-28 evening (Sarvam hackathon, Dec 25-30; see "Page first, then the map" below first). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
+Updated 2026-12-31 (the Sarvam hackathon closed on the night of Dec 29). Read this first, then `README.md` (architecture, data, services, Vercel) and `scripts/data/README.md` (data pipeline).
 
 ## Prompt for the next chat (paste this)
 
 ```
 Continue Vizag 3D (c:\New projects\personal projects\VizagCity), my solo entry in the Sarvam AI
-Year-End Hackathon (CLOSES 12 AM IST Dec 30, 2026 = the night of Dec 29; repo github.com/23335a0504raju/vizag3d-sarvam, live at
-https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-28 night", "Rules to
-keep", "GitHub", "How to test", "Test notes". Then README.md and DEMO_SCRIPT.md.
+Year-End Hackathon (closed on the night of Dec 29, 2026; repo github.com/23335a0504raju/vizag3d-sarvam, live at
+https://vizag3d-sarvam.vercel.app). Read NEXT_SESSION.md first: "Session 2026-12-31", "Rules to
+keep", "GitHub", "How to test", "Test notes". Then README.md.
 
 MY ANSWERS (skip any still in brackets and ask me again at the end)
 - Live buses after the fix: [look right / bus number or place that looks wrong, and what is wrong]
@@ -16,16 +16,11 @@ MY ANSWERS (skip any still in brackets and ask me again at the end)
   and what they were doing when it lagged]
 - My phone: [model; is the map smooth; did a voice question work on it]
 - Side buttons that misbehave: [which, and what happens / none]
-- Submission form (Discord): [its fields; submitted yes / no]
+- Submitted: [yes / no]. Judging over, so pushing is fine again: [yes / no]
 
-WHERE IT STANDS (2026-12-28, 22:50 IST; everything is pushed, last code commit bd78993)
-- FIRST CHECK: at 22:47 IST Vercel was still deploying bd78993 (pending since 22:38). Read its state with
-  `gh api repos/23335a0504raju/vizag3d-sarvam/commits/main/status`, not by loading the site again and again: that set
-  off Vercel's bot check (HTTP 403, "Security Checkpoint") on my connection. If the deploy failed, tell me.
-- Then test it live, once each: `node whereami.mjs exact|near|denied https://vizag3d-sarvam.vercel.app`.
-  "Where am I" passed on this computer only; it is not checked on the live site.
-- Live and checked: trip plan days drawn on the map (route, numbered stops, all three map buttons).
-- DEMO_SCRIPT.md opens with the Telugu voice question. Form text: .data-work/SUBMISSION.md.
+WHERE IT STANDS (2026-12-31)
+- Live = 6622715, the last code commit, deployed Dec 29 12:10 IST and checked on Dec 31 (see that session).
+- Do not push until I say judging is over: every push deploys, and a visitor during a deploy can get a page that never loads.
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
 - The live bus feed (reclaim.city) is unofficial and can stop.
 
@@ -37,8 +32,8 @@ HOW TO PRESENT IT
 
 DO, IN ORDER
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
-2. Fit .data-work/SUBMISSION.md to the real form's fields. True facts only.
-3. On Dec 29 push only what is needed, tested first: a visitor who opens the site during a deploy can get a page that never loads.
+2. "Nearest ATM" can name a bank (see "Session 2026-12-31").
+3. Then the open items at the end of NEXT_SESSION.md that I pick.
 No new features unless I ask.
 
 HOW TO WORK
@@ -91,6 +86,15 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
   test, not the app.
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
+
+## Session 2026-12-31: live site checked after the deadline (no code changed, nothing pushed)
+
+- Passed on the live site: page load on a phone size, no failed requests; `bot.mjs` desk and phone; one Telugu question by
+  voice (heard right, bus 99 with bus 1T after it; the answer came 11 s after the mic tap and was spoken in about 26 s);
+  `whereami.mjs` near and denied; `walkstreet-live.mjs` at desktop size (Walk shows the whole route). The bus feed was live.
+- Found, not fixed: "Is there an ATM near me?" said "The nearest ATM is HSBC BPO". `NEARBY.atm` in guide.ts searches ATMs and
+  banks together and the reply calls either one an ATM. Fix: tell the model which results are banks.
+- `walkstreet-live.mjs` needs `desk|phone` as its first argument; without it, it runs at desktop size.
 
 ## Session 2026-12-29: Walk's blank, sea-coloured screen fixed
 
