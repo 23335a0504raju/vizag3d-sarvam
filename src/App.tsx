@@ -70,7 +70,26 @@ const CesiumCityViewer = lazy(() =>
 );
 
 const loadBelow = () => import('./components/sections/BelowTheMap');
-const BelowTheMap = lazy(loadBelow);
+/** A failed download here would otherwise take the whole page down (the map too): tried again, then a line in its place. */
+const BelowTheMap = lazy(() =>
+  loadBelow()
+    .catch(() => new Promise((r) => setTimeout(r, 1500)).then(loadBelow))
+    .catch((e: unknown) => {
+      console.error('[vizag] the sections below the map did not load', e);
+      return { default: BelowMissing };
+    }),
+);
+
+function BelowMissing() {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-4 px-6 py-24 text-center text-ink">
+      <p>This part of the page could not be downloaded.</p>
+      <button type="button" onClick={() => window.location.reload()} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
+        Reload the page
+      </button>
+    </div>
+  );
+}
 
 export default function App() {
   const worldRef = useRef<HTMLElement>(null);

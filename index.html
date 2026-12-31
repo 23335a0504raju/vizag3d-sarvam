@@ -14,6 +14,39 @@
       media="print"
       onload="this.media = 'all'"
     />
+    <script>
+      // While a new version is going out, the page can be the old one with its script already gone: it would stay blank.
+      // Reloaded up to 3 times, a little later each time; then a message. Runs before the app's own script tag.
+      (function () {
+        var KEY = 'vizag:page-reload', failed = false;
+        addEventListener('error', function (e) {
+          var t = e.target, url = t && (t.src || t.href);
+          if (failed || !url || !/^(SCRIPT|LINK)$/.test(t.tagName) || t.rel === 'modulepreload') return;
+          if (new URL(url, location.href).origin !== location.origin || !/\.(js|css|tsx)(\?|$)/.test(url)) return;
+          // The app is up: its own code handles parts that fail later.
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length) return;
+          failed = true;
+          var n = 3;
+          try {
+            var last = JSON.parse(sessionStorage.getItem(KEY) || '[0,0]');
+            n = Date.now() - last[1] > 120000 ? 0 : last[0];
+            sessionStorage.setItem(KEY, JSON.stringify([n + 1, Date.now()]));
+          } catch (x) {
+            n = 3; // storage blocked: no reloads, or they might never end
+          }
+          if (n < 3) return setTimeout(function () { location.reload(); }, [500, 3000, 8000][n]);
+          var show = function () {
+            var p = document.createElement('p');
+            p.setAttribute('role', 'alert');
+            p.style.cssText = 'font:500 17px/1.5 system-ui,sans-serif;max-width:26em;margin:30vh auto 0;padding:0 24px;text-align:center';
+            p.textContent = 'Vizag 3D could not be downloaded. Check the connection and reload the page.';
+            document.body.appendChild(p);
+          };
+          document.body ? show() : addEventListener('DOMContentLoaded', show);
+        }, true);
+      })();
+    </script>
     <title>Vizag 3D — Visakhapatnam, City of Destiny</title>
   </head>
   <body>

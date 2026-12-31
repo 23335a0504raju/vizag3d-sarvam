@@ -432,6 +432,8 @@ const NEARBY: Record<string, string[]> = {
   cinema: ['Cinema'],
   bus_station: ['Bus station'],
 };
+/** Mapped as banks, but offices no customer goes to ("HSBC BPO" was given as the nearest ATM). */
+const BANK_OFFICE = /\b(BPO|(zonal|regional|head|circle) office)\b/i;
 /** The area find_nearby looks in (west, south, east, north): the place index's box. */
 const NEARBY_BOX = [83.0, 17.5, 83.6, 18.0] as const;
 /** Distances rounded for speech: 1494 m was read out as "1494 metres". */
@@ -447,6 +449,7 @@ const TOOLS: Record<string, Tool> = {
         from: { type: 'string', description: 'Start: a place, area, landmark or bus stop name in English, e.g. "Gajuwaka"' },
         to: { type: 'string', description: 'Destination in English, e.g. "Rushikonda". In Vizag "Complex" means RTC Complex, the main bus station. "Railway station" or "station" is Visakhapatnam Railway Station, which is not RTC Complex. Pass the places the user named; never swap one for another.' },
         leave_at: { type: 'string', description: 'Optional departure time, 24-hour "HH:MM" IST; omit for now' },
+        bus: { type: 'string', description: 'Optional: one bus number the user asks about between these places, e.g. "1T", to get its times' },
       },
       required: ['from', 'to'],
     },
@@ -515,7 +518,10 @@ const TOOLS: Record<string, Tool> = {
       };
       const abDirect = ab.filter((o) => !o.near);
       // Asked in general to mention walks, the model left out 1 km after 111V in two answers of three: said outright here.
-      const lead = ab.length ? forTheModel(ab)[0] : undefined;
+      const wanted = str(args.bus).replace(/[\s-]/g, '').toUpperCase();
+      const named = wanted ? ab.find((o) => o.number.toUpperCase().split('/').includes(wanted) || o.code.toUpperCase() === wanted) : undefined;
+      const list = named ? [named, ...forTheModel(ab).filter((o) => o !== named)] : forTheModel(ab);
+      const lead = list[0] as AbOption | undefined;
       const firstWalk = lead?.near ? ` You must also say this: bus ${lead.number || lead.code} does not go all the way, there is a ${metresText(lead.walkOut)} walk at the end.` : '';
       return {
         // The stop's own name where one was matched ("Urvasi", not the place index's "Urvasi Theater").
@@ -530,11 +536,13 @@ const TOOLS: Record<string, Tool> = {
                 // The numbers on the bus are what people look for at the stop: with three or more of them, only those
                 // (a Hindi answer once read out a dozen route codes such as AB01 and KM02, which no bus shows).
                 ...(() => {
-                  const list = forTheModel(ab);
-                  return { buses: list.map(describeAb), ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
+                  // Only the first bus has its times: given all of them, the second's were read out too, whatever the note said.
+                  // For another bus the model calls again with that bus.
+                  const rest = list.slice(1).map((o) => ({ bus: o.number || o.code, ...(o.near ? { walk_after: metresText(o.walkOut) } : {}) }));
+                  return { first_bus: describeAb(list[0]), other_buses: rest, ...(ab.length > list.length ? { more_in_the_panel: ab.length - list.length } : {}) };
                 })(),
                 on_the_map: 'The map draws the first of these buses your answer names, so never say which bus is drawn.',
-                note: `Every timetabled route whose road path passes the start and then the end, the first to arrive first. The panel shows every bus with its times, so speak only two short sentences, 25 words at most in all: the first bus with where to board, its next time (one time only) and the ride in minutes; then the number of one other bus from the list without walk_after (skip this if there is none), nothing more about it. Times at the boarding point are about (worked out between timing points).${firstWalk}`,
+                note: `Every timetabled route whose road path passes the start and then the end, the first to arrive first. The panel shows every bus with its times, so speak only two short sentences, 25 words at most in all: the first bus with where to board, its next time (one time only) and the ride in minutes; then only the number of one of other_buses without walk_after, which also goes to the end place, not back; its road may differ (skip this if there is none). Times of another bus, if asked: call again with bus. Times at the boarding point are about (worked out between timing points).${firstWalk}`,
               },
             }
           : {}),
@@ -640,7 +648,16 @@ const TOOLS: Record<string, Tool> = {
       const from = await resolvePlace(str(args.near), schedule);
       if (!from) return { error: notFound(args.near) };
       // Within about 5 km: a straight-line nearest further away is not "near".
-      const found = places.nearby(kinds, from.location, NEARBY_BOX, 5).filter((p) => (p.distance ?? 0) <= 5000);
+      const found = places
+        .nearby(kinds, from.location, NEARBY_BOX, 8)
+        .filter((p) => (p.distance ?? 0) <= 5000 && !(p.kind === 'Bank' && BANK_OFFICE.test(p.name)))
+        .slice(0, 5);
+      // OpenStreetMap has 10 ATMs here and about 300 banks, so banks are offered too, but never called ATMs.
+      const banksForAtm = str(args.what) === 'atm' && found.some((p) => p.kind === 'Bank');
+      const atms = found.filter((p) => p.kind === 'ATM').map((p) => p.name);
+      const bankNote = atms.length
+        ? ` The only mapped ATMs here: ${atms.join(', ')}. The others are bank branches, not mapped ATMs.`
+        : ' None of these is a mapped ATM: all are bank branches. Say in two sentences that no ATM is mapped near here, and that the nearest bank (name, distance) may have one.';
       if (!found.length) return { error: `No ${str(args.what).replace(/_/g, ' ')} within 5 km of ${from.label} in OpenStreetMap.` };
       ctx.shown = [];
       for (const p of [...found].reverse()) markPlace(ctx, { label: p.name, location: p.location, kind: p.kind ?? 'place' });
@@ -650,7 +667,7 @@ const TOOLS: Record<string, Tool> = {
         count: found.length,
         found: found.map((p) => ({ name: p.name, kind: p.kind, straight_line: metresText(p.distance ?? 0), area: p.label.split(' near ')[1] ?? '' })),
         shown_on_map: true,
-        note: 'Straight-line distances from OpenStreetMap; opening hours are not known.',
+        note: `Straight-line distances from OpenStreetMap; opening hours are not known.${banksForAtm ? bankNote : ''}`,
       };
     },
   },
@@ -1178,7 +1195,7 @@ export async function askGuide(previous: ChatMessage[], text: string, signal?: A
       if (!shortened && answer.length > 430 && cards.some((c) => c.kind === 'ab')) {
         shortened = true;
         history.pop();
-        history.push({ role: 'system', content: `Too long to speak: the panel lists every bus. Answer again in ${LANG_NAMES[lang]} in at most three short sentences: the first bus with where to board, its next time and the ride, then one other bus.` });
+        history.push({ role: 'system', content: `Too long to speak: the panel lists every bus. Answer again in ${LANG_NAMES[lang]} in two short sentences: the first bus with where to board, its next time and the ride (and the walk at the end, if you said one), then only the number of one other bus.` });
         continue;
       }
       // A trip plan is read in its panel; spoken, the whole list ran past a minute (Telugu, 5 days). Asked once to cut it.

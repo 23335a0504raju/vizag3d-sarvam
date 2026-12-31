@@ -16,11 +16,10 @@ MY ANSWERS (skip any still in brackets and ask me again at the end)
   and what they were doing when it lagged]
 - My phone: [model; is the map smooth; did a voice question work on it]
 - Side buttons that misbehave: [which, and what happens / none]
-- Submitted: [yes / no]. Judging over, so pushing is fine again: [yes / no]
 
 WHERE IT STANDS (2026-12-31)
-- Live = 6622715, the last code commit, deployed Dec 29 12:10 IST and checked on Dec 31 (see that session).
-- Do not push until I say judging is over: every push deploys, and a visitor during a deploy can get a page that never loads.
+- The contest is behind us (my words, Dec 31): work and push normally.
+- Last work: "Session 2026-12-31" (ATM answers, shorter bus answers, pages opened during a deploy).
 - Not checked: any real phone, iPhone Safari, the voices by a Telugu or Hindi speaker.
 - The live bus feed (reclaim.city) is unofficial and can stop.
 
@@ -32,8 +31,7 @@ HOW TO PRESENT IT
 
 DO, IN ORDER
 1. Fix anything I reported above: buses, then phones (reproduce at 390x844), then side buttons.
-2. "Nearest ATM" can name a bank (see "Session 2026-12-31").
-3. Then the open items at the end of NEXT_SESSION.md that I pick.
+2. Then the open items at the end of NEXT_SESSION.md that I pick.
 No new features unless I ask.
 
 HOW TO WORK
@@ -87,13 +85,20 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
 - Two builds compared: `ab.sh <dirA> <dirB> [phone|desktop]`, then again the other way round. Picture at rest on a slow
   phone: `restlook.mjs <url> <name>`. Tree tiles: `trees.mjs`. Live arrivals: `live-eta.mjs desktop|phone [ask]`.
 
-## Session 2026-12-31: live site checked after the deadline (no code changed, nothing pushed)
+## Session 2026-12-31: live site checked, then leftovers fixed
 
-- Passed on the live site: page load on a phone size, no failed requests; `bot.mjs` desk and phone; one Telugu question by
+- Passed on the live site before the changes: page load on a phone size, no failed requests; `bot.mjs` desk and phone; one Telugu question by
   voice (heard right, bus 99 with bus 1T after it; the answer came 11 s after the mic tap and was spoken in about 26 s);
   `whereami.mjs` near and denied; `walkstreet-live.mjs` at desktop size (Walk shows the whole route). The bus feed was live.
-- Found, not fixed: "Is there an ATM near me?" said "The nearest ATM is HSBC BPO". `NEARBY.atm` in guide.ts searches ATMs and
-  banks together and the reply calls either one an ATM. Fix: tell the model which results are banks.
+- **ATM answers:** banks were called ATMs ("The nearest ATM is HSBC BPO"). OSM has 10 ATMs and 298 banks here: banks are still
+  listed, but called banks, and offices (`BANK_OFFICE` in guide.ts) are left out.
+- **Bus answers shorter:** `plan_bus_trip` gives the model times for the first bus only (`first_bus`, `other_buses`); asked about
+  another, it calls again with `bus` ("1T ...?"). Telling it to be brief did not work while it had the times. The other bus is
+  no longer said to be "for the way back".
+- **A page opened during a deploy** (its script or stylesheet gone) reloads itself up to 3 times, then says so (inline script in
+  index.html). The sections below the map failing to download no longer blank the whole page (App.tsx).
+  Test: `stale.mjs <build dir> <port> [case,...]`, 8 cases.
+- Battery has 35 questions now (`te-1t` after te-gaj-rk, `en-atm`, `te-atm`).
 - `walkstreet-live.mjs` needs `desk|phone` as its first argument; without it, it runs at desktop size.
 
 ## Session 2026-12-29: Walk's blank, sea-coloured screen fixed
@@ -128,7 +133,7 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
 - `tidyAnswer` (guideText.ts) drops a sentence about the answer itself and spells Gajuwaka right in Telugu.
 - New test: `nad-live.mjs desktop|phone` (the live arrival step on the live site); battery has `te-night`.
 - During a deploy the CDN can serve the old page while its script is already gone (404): that visit never loads; a
-  reload fixes it. Seen once by live-check.mjs, which passed when run again. Do not push while judges may be looking.
+  reload fixes it. Seen once by live-check.mjs, which passed when run again. (Since 2026-12-31 the page reloads itself.)
 
 ## Session 2026-12-28: demo rehearsed on the live site
 
