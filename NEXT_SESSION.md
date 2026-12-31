@@ -15,7 +15,7 @@ buttons work, the live buses look right, the Telugu and Hindi voices sound natur
 
 WHERE IT STANDS (2026-12-31)
 - The contest is behind us (my words, Dec 31): work and push normally.
-- Last work: "Session 2026-12-31": the Realistic look (View menu, off by default), street level at night no longer black.
+- Last work: "Session 2026-12-31": the Realistic look (View menu; on by default on computers, off on phones), street level at night no longer black.
 - Not known to be checked: iPhone Safari (the phone models were not given).
 - Watch: one live voice answer took 20 s on Dec 31 (speech-to-text 11 s of it), right after a deploy; 11 s earlier that day.
 - The live bus feed (reclaim.city) is unofficial and can stop.
@@ -83,7 +83,10 @@ TESTING (scripts in .data-work/test-scripts, git-ignored)
 
 ## Session 2026-12-31, later: the Realistic look (asked for: PBR materials and a list of 11 effects)
 
-- View menu > Realistic look, or ask the guide. Off by default: it costs speed. `src/geo/realistic.ts` turns it on and off.
+- View menu > Realistic look, or ask the guide. `src/geo/realistic.ts` turns it on and off.
+- **On by default on computers, off on phones (the user asked, Dec 31).** `realisticAtStart` in utils/device.ts: also off on tablets and on
+  computers with 4 cores or 4 GB or less. Not remembered between visits. Test: `default.mjs desk weak phone sideways tablet`.
+  Old build against new, back to back in both orders, desktop: city shown after 6.5/7.1 s and 7.5/7.4 s; frame rates within drift.
 - Normal maps (walls), PBR glass and walls: `facadeShader(true)` in sources/buildings.ts, textures in realMaterials.ts.
   Alpha maps: tree crown edges (within 250-500 m) and steam. Shadows: 1.6 km, none at night. Image-based light: Cesium's sky map.
   Emissive windows with HDR bloom (own bright pass, sky left out). Water reflections, sun shafts, motion blur: one pass, screenLight.ts.

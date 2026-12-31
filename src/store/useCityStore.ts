@@ -13,6 +13,7 @@ import type { TripPlan } from '../services/tripPlan';
 import { tripPoints, type TripRoute } from '../services/tripRoute';
 import type { Place, Route, TravelMode } from '../services/types';
 import type { CategoryId, LonLat, TimeOfDay } from '../types';
+import { realisticAtStart } from '../utils/device';
 
 export type CategoryFilter = CategoryId | 'all';
 
@@ -167,7 +168,7 @@ interface CityState {
   autoRotate: boolean;
   /** Tilt-shift "miniature" lens for close views (visual only). */
   lens: boolean;
-  /** Realistic look: shadows, reflections, bloom and PBR materials (realistic.ts). */
+  /** Realistic look: shadows, reflections, bloom and PBR materials (realistic.ts). On at the start on computers. */
   realistic: boolean;
   /** Show the OpenStreetMap outlines (sanctuary boundary, parks). */
   outlines: boolean;
@@ -423,7 +424,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   categoryFilter: 'all',
   autoRotate: false,
   lens: true,
-  realistic: false,
+  realistic: realisticAtStart(),
   outlines: true,
   buildingData: false,
   retry: 0,

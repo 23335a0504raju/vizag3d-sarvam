@@ -32,7 +32,7 @@ interface Option {
   onClick: () => void;
   /** Toggle state: undefined for one-shot actions. */
   active?: boolean;
-  /** Left out of the group's dot: a look that is on by default (the lens), so the dot would never go out. */
+  /** Left out of the group's dot: a look that is on by default (the lens, the realistic look), so the dot would never go out. */
   quiet?: boolean;
 }
 
@@ -105,7 +105,7 @@ export function ControlRail() {
         { label: 'Reset view', desc: 'Back to the bay and Beach Road', Icon: ResetIcon, onClick: s.resetView },
         { label: 'Auto-rotate', desc: 'Slowly circle the middle of the screen', Icon: OrbitIcon, onClick: s.toggleAutoRotate, active: s.autoRotate },
         { label: 'Miniature lens', desc: 'Tilt-shift blur: the city as a scale model', Icon: LensIcon, onClick: s.toggleLens, active: s.lens, quiet: true },
-        { label: 'Realistic look', desc: 'Shadows, reflections and glow; needs a fast computer', Icon: SparkleIcon, onClick: s.toggleRealistic, active: s.realistic, quiet: true },
+        { label: 'Realistic look', desc: 'Shadows, reflections and glow; slower on phones', Icon: SparkleIcon, onClick: s.toggleRealistic, active: s.realistic, quiet: true },
       ],
     },
     {

@@ -274,6 +274,8 @@ export class GeoEngine {
     this.lighting.apply(st.timeOfDay, false);
     this.models.setNight(st.timeOfDay === 'night');
     this.realistic.setTime(st.timeOfDay);
+    // Before the first frame: switched on later, every shader would compile twice and the picture would jump.
+    this.realistic.setEnabled(st.realistic);
     this.applyCamera(st.cameraRequest, st, true);
     this.sync(st, undefined);
     this.disposers.push(useCityStore.subscribe((s, prev) => this.initialised && this.sync(s, prev)));
